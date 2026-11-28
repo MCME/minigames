@@ -7,8 +7,6 @@ import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import com.mcmiddleearth.pluginutil.DynmapUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
 import com.mcmiddleearth.pluginutil.TitleUtil;
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.boss.BarColor;
@@ -494,7 +492,6 @@ public class ManhuntGame extends AbstractGame implements Listener {
     private void setCooldown(Player player){
         BukkitRunnable jumpCooldownTask;
         setJumpCooldown(player,false);
-        //player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(ChatColor.RED+"Test"));
         jumpCooldownTask = new BukkitRunnable() {
             @Override
             public void run() {

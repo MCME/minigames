@@ -48,7 +48,6 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
 
     //private boolean points_bool = true;
 
-    private final List<String> guidebook = new ArrayList<>();
     public final List<Player> hiddenPlayer = new ArrayList<>();
     private final List<UUID> leaveMessaged = new ArrayList<>();
 
@@ -194,10 +193,13 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
             Player player_on = player.getPlayer();
             unhidePlayer(player_on);
             bar.removePlayer(player_on);
-            if (guidebook.contains(player_on.getName())) {
-                com.mcmiddleearth.guidebook.data.PluginData.include(player_on);
-            }
         }
+    }
+
+    @Override
+    public boolean hidesGuidebook(Player player) {
+        // Every player and the host: a welcome names the place they're meant to guess
+        return true;
     }
 
     @Override
@@ -245,10 +247,6 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
                     PluginData.getMessageUtil().sendErrorMessage(player, "Can't send the next Location to you as you are already in another conversation.");
                 } else {
                     giveWarpbook(player);
-                    if (!com.mcmiddleearth.guidebook.data.PluginData.isExcluded(player)) {
-                        guidebook.add(player.getName());
-                    }
-                    com.mcmiddleearth.guidebook.data.PluginData.exclude(player);
                     Conversation newConvo = geoGuessrConversation.start(player, this, warp_list[row][0]);
                     playersInRound.put(player, newConvo);
                     PluginData.getMessageUtil().sendInfoMessage(player, "Type the correct warp in.");

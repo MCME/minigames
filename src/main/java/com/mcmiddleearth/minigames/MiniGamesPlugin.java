@@ -5,10 +5,10 @@
  */
 package com.mcmiddleearth.minigames;
 
-import com.mcmiddleearth.minigames.bungee.Channel;
 import com.mcmiddleearth.minigames.command.GCCommandExecutor;
 import com.mcmiddleearth.minigames.command.GameCommandExecutor;
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.listener.GuidebookListener;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
 import com.mcmiddleearth.pluginutil.EntityUtil;
@@ -30,6 +30,10 @@ public class MiniGamesPlugin extends JavaPlugin{
         PluginData.cleanup();
         PluginData.load();
         getServer().getPluginManager().registerEvents(new PlayerListener(), this);
+        // Guidebook is a soft dependency: touching its event class without it installed would fail to load
+        if (getServer().getPluginManager().isPluginEnabled("Guidebook")) {
+            getServer().getPluginManager().registerEvents(new GuidebookListener(), this);
+        }
         getCommand("game").setExecutor(new GameCommandExecutor());
         getCommand("game").setTabCompleter(new TabComplete());
         getCommand("gc").setExecutor(new GCCommandExecutor());
