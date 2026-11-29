@@ -5,9 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.text.LegacyText;
-import net.kyori.adventure.text.Component;
-import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
 import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
@@ -20,10 +17,8 @@ import org.bukkit.entity.Player;
  *
  * @author Eriol_Eandur
  */
-public class GameDelete extends AbstractCommand implements Confirmationable{
-    
-    private File file;
-    
+public class GameDelete extends AbstractCommand {
+
     public GameDelete(String... permissionNodes) {
         super(2, true, permissionNodes);
         setShortDescription(": Deletes saved minigame files.");
@@ -47,32 +42,24 @@ public class GameDelete extends AbstractCommand implements Confirmationable{
             sendInvalidFileNameMessage(cs);
             return;
         }
-        file = resolved.get();
+        File file = resolved.get();
 
         if(file.exists()) {
-            // The confirmation conversation (Task 12) still takes a section string, so bridge here.
-            PluginData.getConfirmationFactory().start((Player) cs,
-                    LegacyText.toSection(Component.text().append(Component.text("Are you sure to delete "))
-                            .append(messages().highlightStressed(file.getName()))
-                            .append(messages().highlight("? There is no undo.")).build()), this);
+            confirm((Player) cs, "Are you sure to delete " + file.getName() + "? There is no undo.",
+                    () -> deleteFile((Player) cs, file),
+                    () -> messages().sendInfo(cs, "You cancelled deletion."));
         } else {
             sendFileNotFoundMessage(cs);
         }
     }
 
-    @Override
-    public void confirmed(Player player) {
+    private void deleteFile(Player player, File file) {
         if(file.delete()) {
             messages().sendInfo(player, "File deleted.");
         }
         else {
             messages().sendError(player, "There was an error deleting the file.");
         }
-    }
-
-    @Override
-    public void cancelled(Player player) {
-        messages().sendInfo(player, "You cancelled deletion.");
     }
 
     private void sendInvalidDataTypeMessage(CommandSender cs) {

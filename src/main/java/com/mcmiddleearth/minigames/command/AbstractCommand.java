@@ -77,6 +77,15 @@ public abstract class AbstractCommand {
         return owner.getCommands();
     }
     
+    /**
+     * Asks the player a yes/no question in a dialog (fix 1.12). The state of the action sits in the two closures. A
+     * yes is acted on only if the player still has this command's permissions when they click.
+     */
+    protected void confirm(Player p, String question, Runnable onYes, Runnable onNo) {
+        MiniGamesPlugin.getPluginInstance().confirmations().ask(p, question,
+                permissionNodes == null ? new String[0] : permissionNodes, onYes, onNo);
+    }
+
     protected Messages messages() {
         return MiniGamesPlugin.getPluginInstance().messages();
     }

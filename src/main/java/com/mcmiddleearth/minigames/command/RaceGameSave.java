@@ -5,7 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
@@ -21,14 +21,8 @@ import org.bukkit.entity.Player;
  *
  * @author Eriol_Eandur
  */
-public class RaceGameSave extends AbstractGameCommand implements Confirmationable{
-    
-    private RaceGame raceGame;
-    
-    private File file;
-    
-    private String description;
-    
+public class RaceGameSave extends AbstractGameCommand {
+
     public RaceGameSave(String... permissionNodes) {
         super(2, true, permissionNodes);
         cmdGroup = CmdGroup.RACE;
@@ -41,30 +35,35 @@ public class RaceGameSave extends AbstractGameCommand implements Confirmationabl
         AbstractGame game = getGame((Player) cs);
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.RACE)) {
-            raceGame = (RaceGame) game;
+            RaceGame raceGame = (RaceGame) game;
             Optional<File> resolved = FileNames.resolve(PluginData.getRaceDir(), args[0], "json");
             if(resolved.isEmpty()) {
                 sendInvalidFileNameMessage(cs);
                 return;
             }
-            file = resolved.get();
-            description = args[1];
+            File file = resolved.get();
+            String description = args[1];
             raceGame.setRaceName(args[0]);
             for(int i = 2; i < args.length;i++) {
                 description = description + " "+ args[i];
             }
+            String finalDescription = description;
             if(file.exists()) {
-                PluginData.getConfirmationFactory().start((Player) cs, 
-                        "A race file with that name already exists. Overwrite it?", this);
+                confirm((Player) cs, "A race file with that name already exists. Overwrite it?",
+                        () -> save((Player) cs, raceGame, file, finalDescription),
+                        () -> sendAbordMessage((Player) cs));
             }
             else {
-                confirmed((Player) cs);  
+                save((Player) cs, raceGame, file, finalDescription);
             }
         }
     }
     
-    @Override
-    public void confirmed(Player player) {
+    private void save(Player player, RaceGame raceGame, File file, String description) {
+        if (!MiniGamesPlugin.getPluginInstance().games().all().contains(raceGame)) {
+            messages().sendError(player, "That game has ended. Nothing was saved.");
+            return;
+        }
         try {
             raceGame.getCheckpointManager().saveRace(file, description);
             sendRaceSavedMessage(player);
@@ -73,11 +72,6 @@ public class RaceGameSave extends AbstractGameCommand implements Confirmationabl
         }
     }
     
-    @Override
-    public void cancelled(Player player) {
-        sendAbordMessage(player);
-    }
-
     private void sendIOErrorMessage(Player player, String msg) {
         messages().sendError(player, "There was an error: "+msg+" Nothing was saved.");
     }

@@ -11,6 +11,10 @@ import com.mcmiddleearth.minigames.core.SnapshotStore;
 import com.mcmiddleearth.minigames.command.GameCommandExecutor;
 import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.input.Confirmations;
+import com.mcmiddleearth.minigames.input.DialogPort;
+import com.mcmiddleearth.minigames.input.DialogTracker;
+import com.mcmiddleearth.minigames.input.PaperDialogPort;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
 import com.mcmiddleearth.minigames.text.Messages;
@@ -18,6 +22,7 @@ import com.mcmiddleearth.pluginutil.EntityUtil;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -36,6 +41,9 @@ public class MiniGamesPlugin extends JavaPlugin{
     private final SnapshotStore snapshots = new SnapshotStore();
     private final Messages messages = new Messages();
     private HighscoreStore highscores;
+    private DialogPort dialogs = new PaperDialogPort(this);
+    private final DialogTracker dialogTracker = new DialogTracker(this::dialogs);
+    private final Confirmations confirmations = new Confirmations(this);
 
     static String discordChannel;
     static String discordEmoji;
@@ -61,6 +69,12 @@ public class MiniGamesPlugin extends JavaPlugin{
             @EventHandler
             public void onServerLoad(ServerLoadEvent event) {
                 PluginData.cleanup();
+            }
+        }, this);
+        getServer().getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onQuit(PlayerQuitEvent event) {
+                dialogTracker.cleared(event.getPlayer().getUniqueId());
             }
         }, this);
         GameCommandExecutor gameCommands = new GameCommandExecutor();
@@ -113,6 +127,26 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** Every message to a player is built here. */
     public Messages messages() {
         return messages;
+    }
+
+    /** The dialog port: Paper's dialogs in production. */
+    public DialogPort dialogs() {
+        return dialogs;
+    }
+
+    /** Tests swap in a fake port, because MockBukkit can't build dialogs. */
+    public void setDialogPortForTests(DialogPort port) {
+        this.dialogs = port;
+    }
+
+    /** What MiniGames last showed each player, so it only ever closes its own dialog. */
+    public DialogTracker dialogTracker() {
+        return dialogTracker;
+    }
+
+    /** Yes/no questions (fix 1.12). */
+    public Confirmations confirmations() {
+        return confirmations;
     }
 
     public static MiniGamesPlugin getPluginInstance() {

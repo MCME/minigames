@@ -5,9 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
 import com.mcmiddleearth.minigames.data.FileNames;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -20,10 +18,8 @@ import org.bukkit.entity.Player;
  *
  * @author Eriol_Eandur
  */
-public class RaceGameSaveMarker extends AbstractCommand implements Confirmationable{
-    
-    private String filename;
-    
+public class RaceGameSaveMarker extends AbstractCommand {
+
     public RaceGameSaveMarker(String... permissionNodes) {
         super(1, true, permissionNodes);
         cmdGroup = CmdGroup.RACE;
@@ -41,16 +37,17 @@ public class RaceGameSaveMarker extends AbstractCommand implements Confirmationa
             Checkpoint.saveMarkerToFile(((Player) cs).getLocation(), args[0], false);
             sendMarkerSavedMessage(cs);
         } catch (FileNotFoundException ex) {
-            filename = args[0];
-            PluginData.getConfirmationFactory().start((Player) cs, 
-                        "A marker file with that name already exists. Overwrite it?", this);
+            String filename = args[0];
+            confirm((Player) cs, "A marker file with that name already exists. Overwrite it?",
+                    () -> overwrite((Player) cs, filename),
+                    () -> sendAbordMessage((Player) cs));
         } catch (IOException ex) {
             messages().sendError(cs, "Can't save marker. Check if file already exists.");
         }
     }
 
-    @Override
-    public void confirmed(Player player) {
+    /** The marker is saved from where the player stands when they confirm, as in 2.6.3. */
+    private void overwrite(Player player, String filename) {
         try {
             Checkpoint.saveMarkerToFile(player.getLocation(), filename, true);
             sendMarkerSavedMessage(player);
@@ -59,11 +56,6 @@ public class RaceGameSaveMarker extends AbstractCommand implements Confirmationa
         }
     }
 
-    @Override
-    public void cancelled(Player player) {
-        sendAbordMessage(player);
-    }
-    
     private void sendAbordMessage(Player player) {
         messages().sendInfo(player, "Saving marker cancelled.");
     }

@@ -6,7 +6,6 @@
 package com.mcmiddleearth.minigames.data;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.conversation.confirmation.ConfirmationFactory;
 import com.mcmiddleearth.minigames.core.GameRegistry;
 import com.mcmiddleearth.minigames.conversation.quiz.CreateQuestionConversationFactory;
 import com.mcmiddleearth.minigames.game.AbstractGame;
@@ -40,7 +39,6 @@ public class PluginData {
     
     private final static MessageUtil messageUtil = new MessageUtil();
     private static CreateQuestionConversationFactory createQuestionFactory;
-    private static ConfirmationFactory confirmationFactory;
     
     private static final List<OfflinePlayer> noGameChat = new ArrayList<>();
     
@@ -120,7 +118,6 @@ public class PluginData {
    
     public static void createConversationFactories() {
         createQuestionFactory = new CreateQuestionConversationFactory(MiniGamesPlugin.getPluginInstance());
-        confirmationFactory = new ConfirmationFactory(MiniGamesPlugin.getPluginInstance());
     }
     
     public static AbstractGame getGame(Player player) {
@@ -288,10 +285,6 @@ public class PluginData {
 
     public static CreateQuestionConversationFactory getCreateQuestionFactory() {
         return createQuestionFactory;
-    }
-
-    public static ConfirmationFactory getConfirmationFactory() {
-        return confirmationFactory;
     }
 
     public static List<AbstractGame> getGames() {

@@ -5,7 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
@@ -23,14 +23,8 @@ import org.bukkit.entity.Player;
  *
  * @author Eriol_Eandur
  */
-public class QuizGameSave extends AbstractGameCommand implements Confirmationable{
-    
-    private QuizGame quizGame;
-    
-    private File file;
-    
-    private String description;
-    
+public class QuizGameSave extends AbstractGameCommand {
+
     public QuizGameSave(String... permissionNodes) {
         super(2, true, permissionNodes);
         cmdGroup = CmdGroup.LORE_QUIZ;
@@ -43,29 +37,34 @@ public class QuizGameSave extends AbstractGameCommand implements Confirmationabl
         AbstractGame game = getGame((Player) cs);
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.LORE_QUIZ)) {
-            quizGame = (QuizGame) game;
+            QuizGame quizGame = (QuizGame) game;
             Optional<File> resolved = FileNames.resolve(PluginData.getQuestionDir(), args[0], "json");
             if(resolved.isEmpty()) {
                 sendInvalidFileNameMessage(cs);
                 return;
             }
-            file = resolved.get();
-            description = args[1];
+            File file = resolved.get();
+            String description = args[1];
             for(int i = 2; i < args.length;i++) {
                 description = description + " "+ args[i];
             }
+            String finalDescription = description;
             if(file.exists()) {
-                PluginData.getConfirmationFactory().start((Player) cs, 
-                        "A question file with that name already exists. Overwrite it?", this);
+                confirm((Player) cs, "A question file with that name already exists. Overwrite it?",
+                        () -> save((Player) cs, quizGame, file, finalDescription),
+                        () -> sendAbordMessage((Player) cs));
             }
             else {
-                confirmed((Player) cs);  
+                save((Player) cs, quizGame, file, finalDescription);
             }
         }
     }
     
-    @Override
-    public void confirmed(Player player) {
+    private void save(Player player, QuizGame quizGame, File file, String description) {
+        if (!MiniGamesPlugin.getPluginInstance().games().all().contains(quizGame)) {
+            messages().sendError(player, "That game has ended. Nothing was saved.");
+            return;
+        }
         try {
             quizGame.saveQuestionsToJson(file, description);
             sendQuestionsSavedMessage(player);
@@ -75,11 +74,6 @@ public class QuizGameSave extends AbstractGameCommand implements Confirmationabl
         }
     }
     
-    @Override
-    public void cancelled(Player player) {
-        sendAbordMessage(player);
-    }
-
     private void sendIOErrorMessage(Player player) {
         messages().sendError(player, "There was an error. Nothing was saved.");
     }
