@@ -17,6 +17,7 @@ import com.mcmiddleearth.minigames.input.DialogTracker;
 import com.mcmiddleearth.minigames.input.PaperDialogPort;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
+import com.mcmiddleearth.minigames.text.Announcer;
 import com.mcmiddleearth.minigames.text.Messages;
 import com.mcmiddleearth.pluginutil.EntityUtil;
 import com.mcmiddleearth.minigames.game.AbstractGame;
@@ -40,15 +41,11 @@ public class MiniGamesPlugin extends JavaPlugin{
     private final GameRegistry games = new GameRegistry();
     private final SnapshotStore snapshots = new SnapshotStore();
     private final Messages messages = new Messages();
+    private final Announcer announcer = new Announcer(this);
     private HighscoreStore highscores;
     private DialogPort dialogs = new PaperDialogPort(this);
     private final DialogTracker dialogTracker = new DialogTracker(this::dialogs);
     private final Confirmations confirmations = new Confirmations(this);
-
-    static String discordChannel;
-    static String discordEmoji;
-    static String discordTag;
-    static boolean discordEnabled;
 
     @Override
     public void onEnable() {
@@ -58,10 +55,8 @@ public class MiniGamesPlugin extends JavaPlugin{
         PluginData.createDataFolders();
         highscores = new HighscoreStore(PluginData.getHighscoreDir().toPath(), getLogger());
         PluginData.load();
-        discordEnabled = getConfig().contains("discord");
-        discordChannel = getConfig().getString("discord.channel", null);
-        discordEmoji = getConfig().getString("discord.emoji", "");
-        discordTag = getConfig().getString("discord.tag", "");
+        saveDefaultConfig();   // writes the jar's config.yml only when the file is missing; never overwrites
+        announcer.start();
         getServer().getPluginManager().registerEvents(new PlayerListener(), this);
         // R28: leftover race markers are restored once every plugin has loaded its worlds (Multiverse worlds
         // aren't there yet during onEnable). A .res naming a world that is still missing then is set aside.
@@ -124,6 +119,11 @@ public class MiniGamesPlugin extends JavaPlugin{
         return highscores;
     }
 
+    /** The chat broadcast and Discord post for a new game. */
+    public Announcer announcer() {
+        return announcer;
+    }
+
     /** Every message to a player is built here. */
     public Messages messages() {
         return messages;
@@ -151,22 +151,6 @@ public class MiniGamesPlugin extends JavaPlugin{
 
     public static MiniGamesPlugin getPluginInstance() {
         return pluginInstance;
-    }
-
-    public static String getDiscordChannel() {
-        return discordChannel;
-    }
-
-    public static String getDiscordEmoji() {
-        return discordEmoji;
-    }
-
-    public static String getDiscordTag() {
-        return discordTag;
-    }
-
-    public static boolean isDiscordEnabled() {
-        return discordEnabled;
     }
 
 }

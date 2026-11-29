@@ -1,14 +1,6 @@
-#minigames
-
-#sql connection
-sqlConnection:
-  user: minigames
-  password: minigames
-  name: minigames
-  ip: localhost
-  port: 3306
 discord:
-  channel: "Global"
-  emoji: "ringmcme"
+  channel: Global
+  emoji: ringmcme
   tag: ""
-
+geoguessr:
+  warps-folder: plugins/MCME-Warps-Paper/warps

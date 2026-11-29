@@ -87,7 +87,6 @@ public class WerewolfGame extends AbstractGame implements Listener {
         setGm2Forced(false);
         setCollision(true);
         setGlow(false);
-        announceGame();
 
         this.roles = new WerewolfRoles();
         configSetup();

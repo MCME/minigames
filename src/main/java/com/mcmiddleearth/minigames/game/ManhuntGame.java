@@ -91,7 +91,6 @@ public class ManhuntGame extends AbstractGame implements Listener {
         setCollision(true);
         setGlow(false);
         seeker.clear();
-        announceGame();
 
         BossBar bar = getBossBar();
         bar.setTitle(ChatColor.GREEN+"Manhunt");

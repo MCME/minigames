@@ -20,7 +20,6 @@ import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.minigames.scoreboard.GameScoreboard;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
-import com.mcmiddleearth.minigames.utils.DiscordUtil;
 import org.bukkit.*;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
@@ -572,9 +571,7 @@ public abstract class AbstractGame {
     
     public void announceGame() {
         announced = true;
-        if(!isPrivat()) {
-            sendAnnounceGameMessage();
-        }
+        MiniGamesPlugin.getPluginInstance().announcer().announce(this);
     }
     
     public boolean isInvited(OfflinePlayer player) {
@@ -625,37 +622,6 @@ public abstract class AbstractGame {
         else {
             return LegacyText.toSection(Component.text("<Participant ", NamedTextColor.BLUE));
         }
-    }
-    
-    protected void sendAnnounceGameMessage() {
-        Plugin connectPlugin = Bukkit.getPluginManager().getPlugin("MCME-Connect");
-        Player player = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
-        if(player !=null && connectPlugin != null && connectPlugin.isEnabled()) {
-            ByteArrayDataOutput out = ByteStreams.newDataOutput();
-            out.writeUTF("Message");
-            out.writeUTF("ALL");
-            String message = PluginData.getMessageUtil().STRESSED+manager.getName()
-                    + PluginData.getMessageUtil().INFO+" started a new "
-                    + PluginData.getMessageUtil().STRESSED+getType().toString()
-                    + PluginData.getMessageUtil().INFO+" game. "
-                    + "To play that game, type in chat: "
-                    + PluginData.getMessageUtil().STRESSED+"/game join "+getName()
-                    +  PluginData.getMessageUtil().INFO+" (If you are at another world you need to first do "
-                    +  PluginData.getMessageUtil().STRESSED+"/"+player.getWorld().getName()+ PluginData.getMessageUtil().INFO+")";
-            out.writeUTF(message);
-            player.sendPluginMessage(MiniGamesPlugin.getPluginInstance(), "BungeeCord", out.toByteArray());
-            Logger.getGlobal().info("Bungee Broadcast sent! "+message);
-        } else {
-            Messages messages = MiniGamesPlugin.getPluginInstance().messages();
-            messages.broadcast(messages.clickable(Component.text()
-                    .append(messages.stressed(manager.getName()))
-                    .append(Component.text(" started a new "))
-                    .append(messages.stressed(getType().toString()))
-                    .append(Component.text(" game. To play that game, "))
-                    .append(messages.stressed("click here "))
-                    .append(Component.text("or type in chat: /game join " + getName())).build(), "/game join " + getName()));
-        }
-        DiscordUtil.sendGameStart(this);
     }
     
     public void sendGameEndMessage(Player sender) {

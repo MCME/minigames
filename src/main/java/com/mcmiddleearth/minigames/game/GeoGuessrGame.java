@@ -117,6 +117,11 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
         this.signs = new GeoGuessrSigns();
     }
 
+    /** The world the game was created in. Unlike getWarp(), it is set from the start. */
+    public World getWorld() {
+        return world;
+    }
+
     public String[][] getWarpList(World world) {
 
         GeoGuessrWarps geoGuessrWarps = new GeoGuessrWarps();

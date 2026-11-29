@@ -47,6 +47,8 @@ public class GeoGuessrWarps {
 
     private boolean connected = false;
 
+    private boolean noDatabase = false;
+
     private ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private BukkitTask keepAliveTask;
@@ -54,12 +56,22 @@ public class GeoGuessrWarps {
     public GeoGuessrWarps() {
         Plugin plugin = MiniGamesPlugin.getPluginInstance();
         ConfigurationSection dbConfig = plugin.getConfig().getConfigurationSection("sqlConnection");
+        if(dbConfig == null) {
+            // 3.0's config.yml has no database block (no placeholder password ships). Until the SQL code goes away,
+            // a server without one simply has no warp database.
+            plugin.getLogger().warning("No sqlConnection in config.yml: GeoGuessr has no warp database.");
+            dbConfig = new org.bukkit.configuration.MemoryConfiguration();
+            noDatabase = true;
+        }
         dbUser = dbConfig.getString("user");
         dbPassword = dbConfig.getString("password");
         dbName = dbConfig.getString("name");
         dbIp = dbConfig.getString("ip");
         port = dbConfig.getInt("port");
         dataBaseUrl = "jdbc:mariadb://" + dbIp + ":" + port + "/" + dbName;
+        if(noDatabase) {
+            return;
+        }
         connect();
 
         keepAliveTask = new BukkitRunnable() {
@@ -77,7 +89,9 @@ public class GeoGuessrWarps {
             keepAliveTask.cancel();
         }
         try {
-            dbConnection.close();
+            if(dbConnection != null) {
+                dbConnection.close();
+            }
         } catch (SQLException ex) {
             Logger.getLogger(GeoGuessrWarps.class.getName()).log(Level.SEVERE, null, ex);
         }

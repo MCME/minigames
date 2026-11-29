@@ -55,6 +55,7 @@ public class GameCreate extends AbstractGameCommand{
                 case HIDE_AND_SEEK:
                     PluginData.stopSpectating((Player)cs);
                     game = new HideAndSeekGame((Player) cs, args[1]);
+                    announceUnlessPrivate(game, args);
                     game.addPlayer((Player) cs);
                     PluginData.setGameChat((Player) cs,true);
                     sendPlayerJoinMessage(cs, game);
@@ -80,6 +81,7 @@ public class GameCreate extends AbstractGameCommand{
                 case WEREWOLF:
                     PluginData.stopSpectating((Player)cs);
                     game = new WerewolfGame((Player)cs,args[1]);
+                    announceUnlessPrivate(game, args);
                     //sendWerewolfGameCreateMessage(cs);
                     game.addPlayer((Player)cs);
                     PluginData.setGameChat((Player)cs,true);
@@ -88,6 +90,7 @@ public class GameCreate extends AbstractGameCommand{
                 case MANHUNT:
                     PluginData.stopSpectating((Player)cs);
                     game = new ManhuntGame((Player)cs,args[1]);
+                    announceUnlessPrivate(game, args);
                     game.addPlayer((Player)cs);
                     PluginData.setGameChat((Player)cs,true);
                     sendPlayerJoinMessage(cs,game);
@@ -101,6 +104,17 @@ public class GameCreate extends AbstractGameCommand{
             }
             PluginData.addGame(game);
         }
+    }
+
+    /**
+     * Hide and Seek, Manhunt and Werewolf announce themselves right away. 2.6.3 did that in the constructor, before
+     * "private" was applied, so private games were announced anyway (fix 2.8): private comes first now.
+     */
+    private void announceUnlessPrivate(AbstractGame game, String[] args) {
+        if(args.length>2 && args[2].equalsIgnoreCase("private")) {
+            game.setPrivat(true);
+        }
+        game.announceGame();
     }
 
     public void sendPlayerJoinMessage(CommandSender cs, AbstractGame game) {

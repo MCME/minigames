@@ -73,7 +73,6 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         setGm2Forced(true);
         setCollision(true);
         setGlow(false);
-        announceGame();
 
         BossBar bar = getBossBar();
         bar.setTitle(ChatColor.YELLOW+"Hide and Seek");
