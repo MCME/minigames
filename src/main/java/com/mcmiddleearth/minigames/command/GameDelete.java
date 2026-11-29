@@ -8,9 +8,11 @@ package com.mcmiddleearth.minigames.command;
 import com.mcmiddleearth.minigames.text.LegacyText;
 import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import java.io.File;
+import java.util.Optional;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -30,16 +32,22 @@ public class GameDelete extends AbstractCommand implements Confirmationable{
     
     @Override
     protected void execute(CommandSender cs, String... args) {
+        Optional<File> resolved;
         if (args[0].equalsIgnoreCase("quiz")) {
-            file = new File(PluginData.getQuestionDir(), args[1] + ".json");
+            resolved = FileNames.resolve(PluginData.getQuestionDir(), args[1], "json");
         } else if(args[0].equalsIgnoreCase("race")) {
-            file = new File(PluginData.getRaceDir(), args[1] + ".json");
+            resolved = FileNames.resolve(PluginData.getRaceDir(), args[1], "json");
         } else if(args[0].equalsIgnoreCase("marker")) {
-            file = new File(Checkpoint.getMarkerDir(), args[1] + "."+ Checkpoint.getMarkerExt());
+            resolved = FileNames.resolve(Checkpoint.getMarkerDir(), args[1], Checkpoint.getMarkerExt());
         } else {
             sendInvalidDataTypeMessage(cs);
             return;
         }
+        if(resolved.isEmpty()) {
+            sendInvalidFileNameMessage(cs);
+            return;
+        }
+        file = resolved.get();
 
         if(file.exists()) {
             // The confirmation conversation (Task 12) still takes a section string, so bridge here.

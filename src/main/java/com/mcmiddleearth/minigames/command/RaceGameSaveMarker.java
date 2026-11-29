@@ -6,6 +6,7 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import java.io.FileNotFoundException;
@@ -32,6 +33,10 @@ public class RaceGameSaveMarker extends AbstractCommand implements Confirmationa
     
     @Override
     protected void execute(CommandSender cs, String... args) {
+        if(FileNames.resolve(Checkpoint.getMarkerDir(), args[0], Checkpoint.getMarkerExt()).isEmpty()) {
+            sendInvalidFileNameMessage(cs);
+            return;
+        }
         try {
             Checkpoint.saveMarkerToFile(((Player) cs).getLocation(), args[0], false);
             sendMarkerSavedMessage(cs);

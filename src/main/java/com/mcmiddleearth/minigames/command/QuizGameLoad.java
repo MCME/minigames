@@ -6,11 +6,13 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import java.io.File;
+import java.util.Optional;
 import java.io.FileNotFoundException;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -39,7 +41,12 @@ public class QuizGameLoad extends AbstractGameCommand{
                 return;
             }
             QuizGame quizGame = (QuizGame) game;
-            File file = new File(PluginData.getQuestionDir(), args[0] + ".json");
+            Optional<File> resolved = FileNames.resolve(PluginData.getQuestionDir(), args[0], "json");
+            if(resolved.isEmpty()) {
+                sendInvalidFileNameMessage(cs);
+                return;
+            }
+            File file = resolved.get();
             try {
                 quizGame.loadQuestionsFromJson(file);
                 sendQuestionsLoadedMessage(cs);

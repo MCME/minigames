@@ -26,6 +26,7 @@ import org.json.simple.parser.ParseException;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import com.mcmiddleearth.minigames.data.AtomicFiles;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.LinkedList;
@@ -260,9 +261,7 @@ public class CheckpointManager {
         jRace.put("start", jStart);
         jRace.put("finish", jFinish);
         jRace.put("checkpoints", jCheckpointArray);
-        try(FileWriter fw = new FileWriter(file)) {
-            jRace.writeJSONString(fw);
-        }
+        AtomicFiles.writeString(file.toPath(), jRace.toJSONString());
     }
     
     public JSONObject jCheckpoint(Checkpoint check) {

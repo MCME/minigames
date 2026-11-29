@@ -6,11 +6,13 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import java.io.File;
+import java.util.Optional;
 import java.io.IOException;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -40,7 +42,12 @@ public class RaceGameSave extends AbstractGameCommand implements Confirmationabl
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.RACE)) {
             raceGame = (RaceGame) game;
-            file = new File(PluginData.getRaceDir(), args[0] + ".json");
+            Optional<File> resolved = FileNames.resolve(PluginData.getRaceDir(), args[0], "json");
+            if(resolved.isEmpty()) {
+                sendInvalidFileNameMessage(cs);
+                return;
+            }
+            file = resolved.get();
             description = args[1];
             raceGame.setRaceName(args[0]);
             for(int i = 2; i < args.length;i++) {

@@ -89,6 +89,11 @@ public abstract class AbstractCommand {
         messages().sendError(cs, "You don't have permission to run this command.");
     }
     
+    /** Fix 1.20: the answer to a file name that is empty or leaves the folder. Nothing is created, read or deleted. */
+    protected void sendInvalidFileNameMessage(CommandSender cs) {
+        messages().sendError(cs, "Invalid file name.");
+    }
+
     private void sendMissingArgumentErrorMessage(CommandSender cs) {
         messages().sendError(cs, "You're missing arguments for this command.");
     }

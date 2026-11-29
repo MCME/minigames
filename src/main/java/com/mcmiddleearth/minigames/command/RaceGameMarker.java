@@ -5,7 +5,9 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.game.AbstractGame;
+import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import com.mcmiddleearth.minigames.raceCheckpoint.CheckpointManager;
@@ -36,6 +38,10 @@ public class RaceGameMarker extends AbstractGameCommand {
             RaceGame raceGame = (RaceGame) game;
             if(raceGame.isSteady()){
                 sendNotWhileSteadyMessage(cs);
+                return;
+            }
+            if(FileNames.resolve(Checkpoint.getMarkerDir(), args[0], Checkpoint.getMarkerExt()).isEmpty()) {
+                sendInvalidFileNameMessage(cs);
                 return;
             }
             CheckpointManager checkpointManager = raceGame.getCheckpointManager();

@@ -6,11 +6,13 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import java.io.File;
+import java.util.Optional;
 import java.io.FileNotFoundException;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -39,7 +41,12 @@ public class RaceGameLoad extends AbstractGameCommand{
                 return;
             }
             RaceGame raceGame = (RaceGame) game;
-            File file = new File(PluginData.getRaceDir(), args[0] + ".json");
+            Optional<File> resolved = FileNames.resolve(PluginData.getRaceDir(), args[0], "json");
+            if(resolved.isEmpty()) {
+                sendInvalidFileNameMessage(cs);
+                return;
+            }
+            File file = resolved.get();
             try {
                 raceGame.getCheckpointManager().loadRace(file);
                 raceGame.setRaceName(args[0]);
