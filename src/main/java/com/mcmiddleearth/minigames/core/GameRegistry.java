@@ -1,0 +1,51 @@
+package com.mcmiddleearth.minigames.core;
+
+import com.mcmiddleearth.minigames.game.AbstractGame;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** The games that exist on this server, in creation order. Owned by the plugin instance. */
+public class GameRegistry {
+
+    private final List<AbstractGame> games = new ArrayList<>();
+
+    public void add(AbstractGame game) {
+        games.add(game);
+    }
+
+    public void remove(AbstractGame game) {
+        games.remove(game);
+    }
+
+    /** The game the player takes part in, as a player or as a spectator. */
+    public Optional<AbstractGame> gameOf(UUID player) {
+        for (AbstractGame game : games) {
+            if (game.isInGame(player) || game.isSpectating(player)) {
+                return Optional.of(game);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Name lookup as in 2.6.3: case-insensitive. */
+    public Optional<AbstractGame> byName(String name) {
+        for (AbstractGame game : games) {
+            if (game.getName().equalsIgnoreCase(name)) {
+                return Optional.of(game);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The live list in creation order (2.6.3's PluginData.getGames() handed out the same list). */
+    public List<AbstractGame> all() {
+        return games;
+    }
+
+    public boolean isInAnyGame(UUID player) {
+        return gameOf(player).isPresent();
+    }
+}

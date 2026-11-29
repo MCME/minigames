@@ -23,7 +23,7 @@ import java.util.logging.Logger;
 
 public class GeoGuessrSigns implements IStoragePlot {
 
-    private static final File restoreDir = new File(PluginData.getGeoGuessrDir(),"restoreData");
+    private static File restoreDir() { return new File(PluginData.getGeoGuessrDir(),"restoreData"); }
 
     private Location location;
     private Location lowCorner;
@@ -57,10 +57,10 @@ public class GeoGuessrSigns implements IStoragePlot {
     // other things to do: new minigame catch
 
     public void removeSigns(Location location,double radius) {
-        if(!restoreDir.exists()) {
-            restoreDir.mkdir();
+        if(!restoreDir().exists()) {
+            restoreDir().mkdir();
         }
-        File restoreFile = new File(restoreDir+"."+restoreExt);
+        File restoreFile = new File(restoreDir()+"."+restoreExt);
         if(restoreFile.exists()) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "RestoreFile already exists.");
             return;

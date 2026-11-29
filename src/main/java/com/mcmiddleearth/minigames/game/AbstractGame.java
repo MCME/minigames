@@ -248,6 +248,14 @@ public abstract class AbstractGame {
         return players.contains(player.getUniqueId());
     }
 
+    public boolean isInGame(UUID player) {
+        return players.contains(player);
+    }
+
+    public boolean isSpectating(UUID player) {
+        return spectators.contains(player);
+    }
+
     public void setBanned(OfflinePlayer player) {
         bannedPlayers.add(player.getUniqueId());
     }

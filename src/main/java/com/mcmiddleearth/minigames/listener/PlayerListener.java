@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.listener;
 
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 //import com.mcmiddleearth.minigames.game.CatchGame;
@@ -16,56 +17,49 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.*;
 
+import java.util.Optional;
+
 /**
  * @author Eriol_Eandur
  */
 public class PlayerListener implements Listener{
+
+    private Optional<AbstractGame> gameOf(Player player) {
+        return MiniGamesPlugin.getPluginInstance().games().gameOf(player.getUniqueId());
+    }
     
     @EventHandler
     public void playerMove(PlayerMoveEvent event) {
-        if(PluginData.isInGame(event.getPlayer())) {
-            AbstractGame game = PluginData.getGame(event.getPlayer());
-            game.playerMove(event);
-        }
+        gameOf(event.getPlayer()).ifPresent(game -> game.playerMove(event));
     }
 
     @EventHandler
     public void playerInteract(PlayerInteractEntityEvent event){
-        if(PluginData.isInGame(event.getPlayer())){
-            AbstractGame game = PluginData.getGame(event.getPlayer());
-            game.playerInteract(event);
-        }
+        gameOf(event.getPlayer()).ifPresent(game -> game.playerInteract(event));
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if(PluginData.isInGame((Player)event.getWhoClicked())){
-            AbstractGame game = PluginData.getGame((Player)event.getWhoClicked());
-            game.onClick(event);
-        }
+        gameOf((Player)event.getWhoClicked()).ifPresent(game -> game.onClick(event));
     }
 
 
     @EventHandler
     public void itemInteract(PlayerInteractEvent event){
-        if(PluginData.isInGame(event.getPlayer())){
-            AbstractGame game = PluginData.getGame(event.getPlayer());
-            game.itemInteract(event);
-        }
+        gameOf(event.getPlayer()).ifPresent(game -> game.itemInteract(event));
     }
 
 
     @EventHandler
     public void playerQuit(PlayerQuitEvent event) {
-        if(PluginData.isInGame(event.getPlayer())) {
-            PluginData.getGame(event.getPlayer()).playerLeaveServer(event);
-        }
+        gameOf(event.getPlayer()).ifPresent(game -> game.playerLeaveServer(event));
     }
     
     @EventHandler
     public void playerJoin(PlayerJoinEvent event) {
-        if(PluginData.isInGame(event.getPlayer())) {
-            PluginData.getGame(event.getPlayer()).playerJoinServer(event);
+        Optional<AbstractGame> game = gameOf(event.getPlayer());
+        if(game.isPresent()) {
+            game.get().playerJoinServer(event);
         }
         else if(PluginData.gameRunning()) {
             new FancyMessage(MessageType.INFO,PluginData.getMessageUtil())
@@ -78,25 +72,16 @@ public class PlayerListener implements Listener{
     
     @EventHandler
     public void playerTeleport(PlayerTeleportEvent event) {
-        if(PluginData.isInGame(event.getPlayer())) {
-            AbstractGame game = PluginData.getGame(event.getPlayer());
-            game.playerTeleport(event);
-        }
+        gameOf(event.getPlayer()).ifPresent(game -> game.playerTeleport(event));
     }
     
     @EventHandler
     public void playerToggleFlight(PlayerToggleFlightEvent event) {
-        if(PluginData.isInGame(event.getPlayer())) {
-            AbstractGame game = PluginData.getGame(event.getPlayer());
-            game.playerToggleFlight(event);
-        }
+        gameOf(event.getPlayer()).ifPresent(game -> game.playerToggleFlight(event));
     }
     
     @EventHandler
     public void playerChangeGameMode(PlayerGameModeChangeEvent event) {
-        if(PluginData.isInGame(event.getPlayer())) {
-            AbstractGame game = PluginData.getGame(event.getPlayer());
-            game.playerChangeGameMode(event);
-        }
+        gameOf(event.getPlayer()).ifPresent(game -> game.playerChangeGameMode(event));
     }
 }

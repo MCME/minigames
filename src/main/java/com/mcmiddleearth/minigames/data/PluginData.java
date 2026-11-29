@@ -9,6 +9,7 @@ import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.conversation.confirmation.ConfirmationFactory;
+import com.mcmiddleearth.minigames.core.GameRegistry;
 import com.mcmiddleearth.minigames.conversation.quiz.CreateQuestionConversationFactory;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.QuizGame;
@@ -46,49 +47,36 @@ public class PluginData {
     private static ConfirmationFactory confirmationFactory;
     
     private static final List<OfflinePlayer> noGameChat = new ArrayList<>();
-    private static final List<AbstractGame> games = new ArrayList<>();
     
-    private static final File questionDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-                                                    + File.separator + "QuizQuestions");
-    private static final File questionDataTable = new File(questionDir,"questionTable.dat");
-    private static final File submittedQuestionsFile = new File(questionDir,"submitted.json");
     static final QuizGame questionSubmitGame = new QuizGame(null, "submitQuestions");
-    private static final File questionCategoriesFile = new File(questionDir,"questionCategories.dat");
     private static final List<String> questionCategories = new ArrayList<>();
-    private static final File raceDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-                                                    + File.separator + "Races");
-    private static final File highscoreDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "Highscore");
-    private static final File geoGuessrDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "GeoGuessr");
-    private static final File werewolfDir = new File (MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "Werewolf");
-
-    private static final File geoGuessrBlacklist = new File(geoGuessrDir,"blacklist.yml");
-    private static final File geoGuessrRestoreDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "GeoGuessrRestore");
 
     public static Integer startTimer = 0;
     private static BukkitRunnable timerTask;
 
     private static FileConfiguration werewolfBooksConfig;
     
-    static {
-        if(!MiniGamesPlugin.getPluginInstance().getDataFolder().exists()) {
-            MiniGamesPlugin.getPluginInstance().getDataFolder().mkdirs();
+    /** Creates the data folders and files on first run. Called from onEnable. */
+    public static void createDataFolders() {
+        if(!dataFolder().exists()) {
+            dataFolder().mkdirs();
         }
 
-        if(!questionDir.exists()) {
-            questionDir.mkdirs();
+        if(!getQuestionDir().exists()) {
+            getQuestionDir().mkdirs();
         }
 
-        if(!raceDir.exists()) {
-            raceDir.mkdirs();
+        if(!getRaceDir().exists()) {
+            getRaceDir().mkdirs();
         }
 
-        if(!geoGuessrDir.exists()){
-            geoGuessrDir.mkdirs();
+        if(!getGeoGuessrDir().exists()){
+            getGeoGuessrDir().mkdirs();
         }
 
-        if(!werewolfDir.exists()){
-            werewolfDir.mkdirs();
-            File werewolfConfig = new File(werewolfDir,"werewolfConfig.yml");
+        if(!getWerewolfDir().exists()){
+            getWerewolfDir().mkdirs();
+            File werewolfConfig = new File(getWerewolfDir(),"werewolfConfig.yml");
             try {
                 werewolfConfig.createNewFile();
             } catch (IOException e) {
@@ -96,9 +84,9 @@ public class PluginData {
             }
         }
 
-        if(!geoGuessrRestoreDir.exists()){
-            geoGuessrRestoreDir.mkdirs();
-            File restore = new File(geoGuessrRestoreDir,"restoreGeo.yml");
+        if(!getGeoGuessrRestoreDir().exists()){
+            getGeoGuessrRestoreDir().mkdirs();
+            File restore = new File(getGeoGuessrRestoreDir(),"restoreGeo.yml");
             try {
                 restore.createNewFile();
             } catch (IOException e) {
@@ -106,17 +94,17 @@ public class PluginData {
             }
         }
 
-        if(!geoGuessrBlacklist.exists()){
+        if(!getGeoGuessrBlacklist().exists()){
             try {
-                geoGuessrBlacklist.createNewFile();
+                getGeoGuessrBlacklist().createNewFile();
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
         }
 
-        if(!highscoreDir.exists()){
-            highscoreDir.mkdirs();
-            File highscore = new File(highscoreDir,"highscore.yml");
+        if(!getHighscoreDir().exists()){
+            getHighscoreDir().mkdirs();
+            File highscore = new File(getHighscoreDir(),"highscore.yml");
             try {
                 highscore.createNewFile();
                 FileConfiguration config = YamlConfiguration.loadConfiguration(highscore);
@@ -127,7 +115,7 @@ public class PluginData {
             } catch (IOException e) {
                 e.printStackTrace();
             }
-            File racetime = new File(highscoreDir,"racetime.yml");
+            File racetime = new File(getHighscoreDir(),"racetime.yml");
             try {
                 racetime.createNewFile();
             } catch (IOException e) {
@@ -142,7 +130,7 @@ public class PluginData {
     }
     
     public static AbstractGame getGame(Player player) {
-        for(AbstractGame game : games) {
+        for(AbstractGame game : games().all()) {
             if(PlayerUtil.isSame(game.getManager(),player)) {
                 return game;
             }
@@ -154,16 +142,11 @@ public class PluginData {
     }
     
     public static AbstractGame getGame(String name) {
-        for(AbstractGame game : games) {
-            if(game.getName().equalsIgnoreCase(name)) {
-                return game;
-            }
-        }
-        return null;
+        return games().byName(name).orElse(null);
     }
     
     public static boolean gameRunning() {
-        for(AbstractGame game : games) {
+        for(AbstractGame game : games().all()) {
             if(game.isAnnounced()) {
                 return true;
             }
@@ -172,22 +155,23 @@ public class PluginData {
     }
     
     public static void addGame(AbstractGame game) {
-        games.add(game);
+        games().add(game);
     }
     
     public static void removeGame(AbstractGame game) {
-        games.remove(game);
+        games().remove(game);
+    }
+
+    private static GameRegistry games() {
+        return MiniGamesPlugin.getPluginInstance().games();
     }
     
     public static boolean isInGame(Player player) {
-        for(AbstractGame game : games) {
-            return game.isInGame(player);
-        }
-        return false;
+        return games().isInAnyGame(player.getUniqueId());
     }
     
     public static boolean isManager(Player player) {
-        for(AbstractGame game : games) {
+        for(AbstractGame game : games().all()) {
             if(PlayerUtil.isSame(game.getManager(),player)) {
                 return true;
             }
@@ -214,7 +198,7 @@ public class PluginData {
     }
     
     public static void stopSpectating(Player player) {
-        for(AbstractGame game: games) {
+        for(AbstractGame game: games().all()) {
             if(game.isSpectating(player)) {
                 GameChatUtil.sendAllInfoMessage(player, game, player.getName()+" stopped spectating.");
                 PluginData.getMessageUtil().sendInfoMessage(player, "You stopped spectating.");
@@ -225,7 +209,7 @@ public class PluginData {
     }
     
     public static boolean isSpectating(Player player) {
-        for(AbstractGame game: games) {
+        for(AbstractGame game: games().all()) {
             if(game.isSpectating(player)) {
                 return true;
             }
@@ -239,7 +223,7 @@ public class PluginData {
     
     public static void load() {
         try {
-            try (Scanner reader = new Scanner(questionCategoriesFile, StandardCharsets.UTF_8.name())) {
+            try (Scanner reader = new Scanner(getQuestionCategoriesFile(), StandardCharsets.UTF_8.name())) {
                 questionCategories.clear();
                 if(reader.hasNext()) {
                     reader.nextLine();
@@ -252,7 +236,7 @@ public class PluginData {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
         }
         try {
-            questionSubmitGame.loadQuestionsFromJson(submittedQuestionsFile);
+            questionSubmitGame.loadQuestionsFromJson(getSubmittedQuestionsFile());
         } catch (FileNotFoundException | ParseException ex) {
             Logger.getLogger(PluginData.class.getName()).log(Level.INFO, "No submitted questions found.");
         }
@@ -327,23 +311,23 @@ public class PluginData {
     }
 
     public static List<AbstractGame> getGames() {
-        return games;
+        return games().all();
     }
 
     public static File getQuestionDir() {
-        return questionDir;
+        return new File(dataFolder(), "QuizQuestions");
     }
 
     public static File getWerewolfDir(){
-        return werewolfDir;
+        return new File(dataFolder(), "Werewolf");
     }
 
     public static File getQuestionDataTable() {
-        return questionDataTable;
+        return new File(getQuestionDir(), "questionTable.dat");
     }
 
     public static File getSubmittedQuestionsFile() {
-        return submittedQuestionsFile;
+        return new File(getQuestionDir(), "submitted.json");
     }
 
     public static QuizGame getQuestionSubmitGame() {
@@ -351,7 +335,7 @@ public class PluginData {
     }
 
     public static File getQuestionCategoriesFile() {
-        return questionCategoriesFile;
+        return new File(getQuestionDir(), "questionCategories.dat");
     }
 
     public static List<String> getQuestionCategories() {
@@ -359,15 +343,24 @@ public class PluginData {
     }
 
     public static File getRaceDir() {
-        return raceDir;
+        return new File(dataFolder(), "Races");
     }
 
-    public static File getGeoGuessrDir(){return geoGuessrDir;}
+    public static File getGeoGuessrDir(){return new File(dataFolder(), "GeoGuessr");}
 
-    public static File getGeoGuessrRestoreDir(){return geoGuessrRestoreDir;}
+    public static File getGeoGuessrRestoreDir(){return new File(dataFolder(), "GeoGuessrRestore");}
 
     public static File getHighscoreDir(){
-        return highscoreDir;
+        return new File(dataFolder(), "Highscore");
+    }
+
+    private static File getGeoGuessrBlacklist() {
+        return new File(getGeoGuessrDir(), "blacklist.yml");
+    }
+
+    /** All data paths resolve from the current plugin instance, never from a cached File. */
+    private static File dataFolder() {
+        return MiniGamesPlugin.getPluginInstance().getDataFolder();
     }
 
 }

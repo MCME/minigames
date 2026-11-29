@@ -60,8 +60,8 @@ public class Checkpoint implements IStoragePlot {
     private Location lowCorner;
     private Location highCorner;
     
-    private static final File restoreDir = new File(PluginData.getRaceDir(),"restoreData");
-    private static final File markerDir = new File(PluginData.getRaceDir(),"markerData");
+    private static File restoreDir() { return new File(PluginData.getRaceDir(),"restoreData"); }
+    private static File markerDir() { return new File(PluginData.getRaceDir(),"markerData"); }
     
     private static final String restoreExt = "res";
     private static final String restoreEntityExt = "ent";
@@ -125,7 +125,7 @@ public class Checkpoint implements IStoragePlot {
     
     private final void setMarker(String name, boolean removeOldMarker) throws FileNotFoundException {
         if(name != null) {
-            if(! new File(markerDir,markerName+"."+markerExt).exists()) {
+            if(! new File(markerDir(),markerName+"."+markerExt).exists()) {
                 throw new FileNotFoundException(markerName+".mkr file not found.");
             }
             markerName = name;
@@ -150,10 +150,10 @@ public class Checkpoint implements IStoragePlot {
     }
     
     private void placeMarker() {
-        if(!restoreDir.exists()) {
-            restoreDir.mkdir();
+        if(!restoreDir().exists()) {
+            restoreDir().mkdir();
         }
-        File restoreFile = new File(restoreDir, name+"."+restoreExt);
+        File restoreFile = new File(restoreDir(), name+"."+restoreExt);
         if(restoreFile.exists()) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "RestoreFile already exists.");
             return;
@@ -227,7 +227,7 @@ public class Checkpoint implements IStoragePlot {
     
     private void removeMarker() {
 //Logger.getGlobal().info("remove Marker");
-        File restoreFile = new File(restoreDir, name+"."+restoreExt);
+        File restoreFile = new File(restoreDir(), name+"."+restoreExt);
         if(!restoreFile.exists()) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "RestoreFile is missing.");
             return;
@@ -283,7 +283,7 @@ public class Checkpoint implements IStoragePlot {
     
     private void loadMarkerFromFile() throws FileNotFoundException{
 //Logger.getGlobal().info("load marker");
-        File file = new File(markerDir,markerName+"."+markerExt);
+        File file = new File(markerDir(),markerName+"."+markerExt);
         List<BlockState> checkTemp = new ArrayList<>();
         if(!file.exists()) {
             throw new FileNotFoundException(markerName+".mkr file not found.");
@@ -297,7 +297,7 @@ public class Checkpoint implements IStoragePlot {
                 double originalYaw = yaw;
                 BlockRotation rotation = getRotation(yaw);
                 if(rotation.isDiagonal()) {
-                    file = new File(markerDir,markerName+"_d."+markerExt);
+                    file = new File(markerDir(),markerName+"_d."+markerExt);
                     if(file.exists()) {
                         marker.clear();
                         scanner.close();
@@ -476,10 +476,10 @@ public class Checkpoint implements IStoragePlot {
     }
     
     public static void saveMarkerToFile(Location loc, String markerName, boolean overwrite) throws IOException  {
-        if(!markerDir.exists()) {
-            markerDir.mkdir();
+        if(!markerDir().exists()) {
+            markerDir().mkdir();
         }
-        File file = new File(markerDir, markerName+"."+markerExt);
+        File file = new File(markerDir(), markerName+"."+markerExt);
         if(file.exists()) {
             if(!overwrite) {
                 Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "MarkerFile already exisits.");
@@ -513,8 +513,8 @@ public class Checkpoint implements IStoragePlot {
     }
     
     public static void cleanup() {
-        if(restoreDir.exists()) {
-            File[] files = restoreDir.listFiles(FileUtil.getFileExtFilter(restoreExt));
+        if(restoreDir().exists()) {
+            File[] files = restoreDir().listFiles(FileUtil.getFileExtFilter(restoreExt));
             for(File file: files) {
                 try(DataInputStream in = new DataInputStream(
                         new BufferedInputStream(
@@ -535,7 +535,7 @@ public class Checkpoint implements IStoragePlot {
     }
     
     public static boolean markerExists(String filename) {
-        return new File(markerDir,filename+"."+markerExt).exists();
+        return new File(markerDir(),filename+"."+markerExt).exists();
     }
     
     public void addIfNotInMarker(List<Location> list, Location loc) {
@@ -572,7 +572,7 @@ public class Checkpoint implements IStoragePlot {
     }
 
     public static File getMarkerDir() {
-        return markerDir;
+        return markerDir();
     }
 
     public static String getMarkerExt() {

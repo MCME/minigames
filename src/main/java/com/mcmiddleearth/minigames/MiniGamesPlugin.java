@@ -6,6 +6,7 @@
 package com.mcmiddleearth.minigames;
 
 import com.mcmiddleearth.minigames.command.GCCommandExecutor;
+import com.mcmiddleearth.minigames.core.GameRegistry;
 import com.mcmiddleearth.minigames.command.GameCommandExecutor;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
@@ -21,6 +22,8 @@ public class MiniGamesPlugin extends JavaPlugin{
  
     private static MiniGamesPlugin pluginInstance;
 
+    private final GameRegistry games = new GameRegistry();
+
     static String discordChannel;
     static String discordEmoji;
     static String discordTag;
@@ -32,6 +35,7 @@ public class MiniGamesPlugin extends JavaPlugin{
         EntityUtil.init(this);
         PluginData.getMessageUtil().setPluginName("MiniGames");
         PluginData.cleanup();
+        PluginData.createDataFolders();
         PluginData.load();
         discordEnabled = getConfig().contains("discord");
         discordChannel = getConfig().getString("discord.channel", null);
@@ -44,6 +48,11 @@ public class MiniGamesPlugin extends JavaPlugin{
         PluginData.createConversationFactories();
         this.getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getLogger().info("Enabled!");
+    }
+
+    /** The registry of all games on this server. */
+    public GameRegistry games() {
+        return games;
     }
 
     public static MiniGamesPlugin getPluginInstance() {

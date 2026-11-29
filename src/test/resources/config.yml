@@ -1,0 +1,9 @@
+# Test config: shadows src/main/resources/config.yml on the test classpath.
+# No "discord" section, so announcing a game never touches DiscordSRV
+# (its classes need log4j-core, which a MockBukkit run does not have).
+sqlConnection:
+  user: minigames
+  password: minigames
+  name: minigames
+  ip: localhost
+  port: 3306

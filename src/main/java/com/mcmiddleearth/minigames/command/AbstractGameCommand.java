@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
@@ -32,7 +33,7 @@ public abstract class AbstractGameCommand extends AbstractCommand {
     }
     
     protected boolean isAlreadyInGame(Player player) {
-        if(PluginData.isInGame(player)) {
+        if(MiniGamesPlugin.getPluginInstance().games().isInAnyGame(player.getUniqueId())) {
             sendAlreadyInGameErrorMessage(player);
             return true;
         }
