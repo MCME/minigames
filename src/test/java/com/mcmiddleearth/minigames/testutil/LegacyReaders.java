@@ -1,5 +1,10 @@
 package com.mcmiddleearth.minigames.testutil;
 
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Sign;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -88,5 +93,29 @@ public final class LegacyReaders {
     /** racetime.yml: {@code <race>.Best.Time}. */
     public static int raceBestTime(YamlConfiguration raceTimes, String race) {
         return (Integer) raceTimes.getConfigurationSection(race).getConfigurationSection("Best").get("Time");
+    }
+
+    /**
+     * 2.6.3's {@code GeoGuessrSigns.restoreSigns}: reads {@code restoreGeo.yml} entry by entry from key "0" until one
+     * is missing, and writes each entry's four {@code §} lines back with the legacy {@code Sign.setLine}, in the
+     * given world (the file holds none). Returns how many entries were not a sign any more.
+     */
+    @SuppressWarnings("deprecation")
+    public static int restoreGeoSigns(File file, World world) {
+        int skipped = 0;
+        FileConfiguration config = YamlConfiguration.loadConfiguration(file);
+        for (int i = 0; config.contains(String.valueOf(i)); i++) {
+            ConfigurationSection entry = config.getConfigurationSection(String.valueOf(i));
+            Location loc = new Location(world, entry.getDouble("x"), entry.getDouble("y"), entry.getDouble("z"));
+            if (!(loc.getBlock().getState() instanceof Sign sign)) {
+                skipped++;
+                continue;
+            }
+            for (int line = 0; line < 4; line++) {
+                sign.setLine(line, entry.getString(String.valueOf(line)));
+            }
+            sign.update();
+        }
+        return skipped;
     }
 }

@@ -1,9 +1,12 @@
 package com.mcmiddleearth.minigames.scoreboard;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import org.bukkit.ChatColor;
+import com.mcmiddleearth.minigames.game.AbstractGame;
+import com.mcmiddleearth.minigames.text.LegacyText;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.boss.BossBar;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
@@ -28,43 +31,46 @@ public class GeoGuessrGameScoreboard extends GameScoreboard{
 
     private final List<String> players = new ArrayList<>();
 
-    private BukkitRunnable timerTask;
+    /** The countdown: it runs in the game's lifecycle, so it stops when the game ends. */
+    private BukkitTask timerTask;
 
     public GeoGuessrGameScoreboard() {
         super("GeoGuessr");
-        geoObjective = scoreboard.registerNewObjective("geo", "dummy");
-        timerObjective = scoreboard.registerNewObjective("timer", "dummy");
+        geoObjective = scoreboard.registerNewObjective("geo", Criteria.DUMMY, Component.text("geo"));
+        timerObjective = scoreboard.registerNewObjective("timer", Criteria.DUMMY, Component.text("timer"));
         setRoundDisplay();
         timerObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
-        answerTimeScore = timerObjective.getScore(ChatColor.YELLOW+" time remaining: ");
+        // Score entries are plain strings; the colour codes are 2.6.3's, written through the legacy bridge (R31).
+        answerTimeScore = timerObjective.getScore(entry(" time remaining: ", NamedTextColor.YELLOW));
         answerTimeScore.setScore(0);
-        unfinishedScore = timerObjective.getScore(ChatColor.RED+" players thinking: ");
+        unfinishedScore = timerObjective.getScore(entry(" players thinking: ", NamedTextColor.RED));
         unfinishedScore.setScore(0);
     }
 
-    public void startRound(int time, int players, BossBar bar){
+    private static String entry(String text, NamedTextColor color) {
+        return LegacyText.toSection(Component.text(text, color));
+    }
+
+    public void startRound(int time, int players, BossBar bar, AbstractGame game){
         answerTimeScore.setScore(time);
         unfinishedScore.setScore(players);
         setRoundDisplay();
-        bar.setTitle(ChatColor.YELLOW+"GeoGuessr: Round "+(currentRound+1));
+        bar.setTitle(LegacyText.toSection(Component.text("GeoGuessr: Round "+(currentRound+1), NamedTextColor.YELLOW)));
         double progress = 1.0 / time;
         if(timerTask!=null){
             timerTask.cancel();
         }
         timerObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
-        timerTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                answerTimeScore.setScore(answerTimeScore.getScore()-1);
-                if(answerTimeScore.getScore()<1) {
-                    geoObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
-                    bar.setProgress(1.0);
-                    cancel();
-                }else{
-                    bar.setProgress(bar.getProgress()-progress);
-                }
-            }};
-        timerTask.runTaskTimer(MiniGamesPlugin.getPluginInstance(), 20, 20);
+        timerTask = game.runRepeating(() -> {
+            answerTimeScore.setScore(answerTimeScore.getScore()-1);
+            if(answerTimeScore.getScore()<1) {
+                geoObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
+                bar.setProgress(1.0);
+                timerTask.cancel();
+            }else{
+                bar.setProgress(bar.getProgress()-progress);
+            }
+        }, 20, 20);
     }
 
     public void addPlayer(String player){
@@ -91,8 +97,8 @@ public class GeoGuessrGameScoreboard extends GameScoreboard{
     }
 
     private void setRoundDisplay(){
-        geoObjective.setDisplayName("Round "+currentRound+" / " + roundCount);
-        timerObjective.setDisplayName("Round "+currentRound+" / "+ roundCount);
+        geoObjective.displayName(Component.text("Round "+currentRound+" / " + roundCount));
+        timerObjective.displayName(Component.text("Round "+currentRound+" / "+ roundCount));
     }
 
     public void addRound() {
