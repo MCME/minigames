@@ -29,13 +29,18 @@ public class WerewolfGameRevive extends AbstractGameCommand{
             OfflinePlayer player = Bukkit.getPlayer(args[0]);
             if(player == null){
                 sendPlayerNotFoundErrorMessage(cs);
-            }else if(player.isOnline()){
-                werewolf.Revive((Player)player);
+            }else if(player.isOnline() && !werewolf.Revive((Player)player)){
+                sendInAnotherGameErrorMessage(cs, player.getName());
             }
         }
     }
 
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
         messages().sendError(cs, "Player not found.");
+    }
+
+    /** R46: in the style of 2.6.3's "You are already part of a mini game.", for the manager. */
+    private void sendInAnotherGameErrorMessage(CommandSender cs, String player) {
+        messages().sendError(cs, player+" is already part of a mini game.");
     }
 }

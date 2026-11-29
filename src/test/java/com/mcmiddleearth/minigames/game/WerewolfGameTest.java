@@ -1162,6 +1162,38 @@ class WerewolfGameTest extends MiniGamesTest {
     }
 
     /**
+     * R46 (a) with fix 2.1: a player is in at most one game. 2.6.3's {@code /game revive} added any online player,
+     * so a player of another game ended up in both, and the Werewolf game changed their game mode and teleported
+     * them away from the other game.
+     */
+    @Test
+    void reviveRefusesAPlayerInAnotherGame() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer m2 = member("M2", 100, 100);
+        RecordingPlayer b = member("B", 100, 100);
+        WerewolfGame game = gameWith("w1", m, a);
+        run(m2, "game create hide g2");
+        run(b, "game join g2");
+        AbstractGame other = plugin.games().byName("g2").orElseThrow();
+        assertTrue(other.isInGame(b.getUniqueId()));
+        plainMessages(m);
+
+        run(m, "game revive B");
+
+        assertEquals(List.of("[MiniGames] B is already part of a mini game."), plainMessages(m));
+        assertFalse(game.isInGame(b.getUniqueId()), "B is not added to the Werewolf game");
+        assertTrue(other.isInGame(b.getUniqueId()), "B stays in the game they are in");
+        assertEquals(2, playerCount(game));
+        assertFalse(game.getBossBar().getPlayers().contains(b));
+        assertEquals(0.0, b.getLocation().distance(at(100, 100)), 0.01, "B is not teleported to the Werewolf warp");
+        assertFalse(b.isSilent());
+
+        run(m2, "game end");
+        assertEquals(GameMode.SURVIVAL, b.getGameMode(), "the other game puts B back as usual");
+    }
+
+    /**
      * R23: {@code /game revive} lists a player once. 2.6.3 ran addPlayer again: the player was listed twice, the
      * player count doubled, and after one {@code /game leave} the player was still in the game.
      */

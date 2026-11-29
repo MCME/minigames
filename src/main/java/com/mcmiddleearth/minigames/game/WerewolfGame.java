@@ -42,6 +42,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -224,11 +225,17 @@ public class WerewolfGame extends AbstractGame implements Listener {
     /**
      * Brings the player back (R23). A player of the game is set up again where they stand in it, and is never listed
      * a second time; 2.6.3 ran addPlayer again, which listed them twice and doubled the player count. A dead player is
-     * alive again: the skull and the invisibility come off. A player who is not in the game is added to it, as in
-     * 2.6.3.
+     * alive again: the skull and the invisibility come off. A player who is in no game is added to it, as in 2.6.3. A
+     * player of another game is refused and left alone, since a player is in one game at most (R46, fix 2.1).
+     *
+     * @return false when the player is in another game
      */
-    public void Revive(Player player){
+    public boolean Revive(Player player){
         UUID id = player.getUniqueId();
+        Optional<AbstractGame> theirs = MiniGamesPlugin.getPluginInstance().games().gameOf(id);
+        if(theirs.isPresent() && theirs.get() != this) {
+            return false;
+        }
         boolean wasDead = eliminated.remove(id);
         if(isInGame(id)) {
             if(wasDead) {
@@ -242,6 +249,7 @@ public class WerewolfGame extends AbstractGame implements Listener {
         if(manager != null) {
             sendPlayerRevived(manager,player);
         }
+        return true;
     }
 
     public void pardon(){
@@ -672,13 +680,15 @@ public class WerewolfGame extends AbstractGame implements Listener {
 
     // ---------------------------------------------------------------- the game's players
 
+    /**
+     * With the throwable switch off, an egg, snowball or firework rocket can't be used. The player keeps them: 2.6.3
+     * also removed every one of that kind from their inventory (R46, R36).
+     */
     @Override
     public void itemInteract(PlayerInteractEvent event){
-        Player player = event.getPlayer();
         Material material = event.getMaterial();
         if((material == Material.EGG || material == Material.SNOWBALL || material == Material.FIREWORK_ROCKET) && !getThrowable()){
-            player.getInventory().remove(material);
-            sendYouCantDoThisMessage(player);
+            sendYouCantDoThisMessage(event.getPlayer());
             event.setCancelled(true);
         }
     }

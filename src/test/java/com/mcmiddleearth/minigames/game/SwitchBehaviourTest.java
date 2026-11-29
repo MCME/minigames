@@ -160,8 +160,29 @@ class SwitchBehaviourTest extends MiniGamesTest {
 
         // a click on air has no block, so isCancelled() is always true; the item use is what the handler denies
         assertEquals(org.bukkit.event.Event.Result.DENY, event.useItemInHand());
-        assertFalse(manager.getInventory().contains(Material.SNOWBALL));
+        // R46 (b) with R36: the throw is blocked, the player's own snowballs stay; 2.6.3 deleted every one of them
+        assertTrue(manager.getInventory().containsAtLeast(new ItemStack(Material.SNOWBALL), 4),
+                "all four snowballs are kept");
         assertEquals("[MiniGames] You can´t do this right now.", plainMessages(manager).getLast());
+    }
+
+    /** R46 (b): eggs and firework rockets too, wherever in the inventory they are. */
+    @Test
+    void werewolfThrowableOffKeepsEggsAndRockets() {
+        PlayerMock manager = player("M1");
+        WerewolfGame game = (WerewolfGame) create(manager, "werewolf", "w1");
+        game.switches().set(Switch.THROWABLE, false);
+        for (Material type : java.util.List.of(Material.EGG, Material.FIREWORK_ROCKET)) {
+            manager.getInventory().setItem(20, new ItemStack(type, 3));
+            ItemStack held = new ItemStack(type, 2);
+            manager.getInventory().setItemInMainHand(held);
+            PlayerInteractEvent event = new PlayerInteractEvent(manager, Action.RIGHT_CLICK_AIR, held, null,
+                    BlockFace.SELF);
+            server.getPluginManager().callEvent(event);
+
+            assertEquals(org.bukkit.event.Event.Result.DENY, event.useItemInHand(), type.name());
+            assertTrue(manager.getInventory().containsAtLeast(new ItemStack(type), 5), type + ": all five are kept");
+        }
     }
 
     @Test
