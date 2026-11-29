@@ -1,5 +1,6 @@
 package com.mcmiddleearth.minigames.raceCheckpoint;
 
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.bukkit.event.server.ServerLoadEvent;
 import org.junit.jupiter.api.Test;
@@ -8,8 +9,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.logging.Level;
 import java.util.zip.GZIPOutputStream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,11 +32,20 @@ class CleanupTimingTest extends MiniGamesTest {
         Files.write(restoreDir.resolve("raceAStart.res"), bytes.toByteArray());
     }
 
+    /** The server's load event, with the one WARN for the unreadable file asserted and kept out of the output. */
+    private void serverLoad(ServerLoadEvent.LoadType type) {
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            server.getPluginManager().callEvent(new ServerLoadEvent(type));
+            assertEquals(List.of("Race marker restore file raceAStart.res can't be restored (EOFException). Moved to "
+                    + "unreadable/raceAStart.res."), log.messagesAtLeast(Level.WARNING));
+        }
+    }
+
     @Test
     void cleanupRunsOnServerLoadNotOnEnable() {
         assertTrue(Files.exists(restoreDir.resolve("raceAStart.res")), "onEnable must not touch the restore files");
 
-        server.getPluginManager().callEvent(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+        serverLoad(ServerLoadEvent.LoadType.STARTUP);
 
         assertFalse(Files.exists(restoreDir.resolve("raceAStart.res")));
         assertTrue(Files.exists(restoreDir.resolve("unreadable").resolve("raceAStart.res")));
@@ -40,7 +53,7 @@ class CleanupTimingTest extends MiniGamesTest {
 
     @Test
     void cleanupAlsoRunsAfterAReload() throws IOException {
-        server.getPluginManager().callEvent(new ServerLoadEvent(ServerLoadEvent.LoadType.RELOAD));
+        serverLoad(ServerLoadEvent.LoadType.RELOAD);
 
         assertFalse(Files.exists(restoreDir.resolve("raceAStart.res")));
     }

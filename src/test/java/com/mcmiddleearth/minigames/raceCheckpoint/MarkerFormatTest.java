@@ -1,6 +1,7 @@
 package com.mcmiddleearth.minigames.raceCheckpoint;
 
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -10,9 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
@@ -29,23 +28,9 @@ class MarkerFormatTest extends MiniGamesTest {
         return Files.createDirectories(PluginData.getRaceDir().toPath().resolve("markerData"));
     }
 
-    private List<LogRecord> captureLog() {
-        List<LogRecord> records = new ArrayList<>();
-        plugin.getLogger().addHandler(new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                records.add(record);
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        });
-        return records;
+    /** The plugin's log from now on, kept out of the test output; closed by the test (R35 d). */
+    private LogCapture captureLog() {
+        return LogCapture.of(plugin.getLogger());
     }
 
     private Location spawn() {
@@ -61,9 +46,12 @@ class MarkerFormatTest extends MiniGamesTest {
         }
         byte[] before = Files.readAllBytes(markerDir().resolve("default.mkr"));
         byte[] beforeDiagonal = Files.readAllBytes(markerDir().resolve("default_d.mkr"));
-        List<LogRecord> records = captureLog();
-
-        Checkpoint checkpoint = new Checkpoint(spawn(), "legacyCheck", "default");
+        List<LogRecord> records;
+        Checkpoint checkpoint;
+        try (LogCapture log = captureLog()) {
+            checkpoint = new Checkpoint(spawn(), "legacyCheck", "default");
+            records = log.records();
+        }
 
         List<LogRecord> errors = records.stream().filter(r -> r.getLevel().intValue() >= Level.SEVERE.intValue()).toList();
         assertEquals(1, errors.size(), errors.toString());
@@ -82,11 +70,14 @@ class MarkerFormatTest extends MiniGamesTest {
                 + "1 0 0 minecraft:oak_wall_sign[facing=south,waterlogged=false]\n"
                 + "0 1 0 minecraft:netherrack\n";
         Files.writeString(markerDir().resolve("modern.mkr"), modern);
-        List<LogRecord> records = captureLog();
-        // MockBukkit can't take the chunk snapshot that placing a marker needs, so only the reading is run.
-        Checkpoint checkpoint = Checkpoint.withoutPlacing(spawn(), "modernCheck", "modern");
-
-        assertTrue(checkpoint.loadMarkerFromFile());
+        List<LogRecord> records;
+        Checkpoint checkpoint;
+        try (LogCapture log = captureLog()) {
+            // MockBukkit can't take the chunk snapshot that placing a marker needs, so only the reading is run.
+            checkpoint = Checkpoint.withoutPlacing(spawn(), "modernCheck", "modern");
+            assertTrue(checkpoint.loadMarkerFromFile());
+            records = log.records();
+        }
 
         assertTrue(records.stream().noneMatch(r -> r.getLevel().intValue() >= Level.SEVERE.intValue()), records.toString());
         assertEquals(2, checkpoint.markerBlockCount(), "stone and the sign are placed");
@@ -98,9 +89,11 @@ class MarkerFormatTest extends MiniGamesTest {
         player("Anyone");
         Files.copy(Path.of("src", "test", "resources", "fixtures", "default.mkr"), markerDir().resolve("default.mkr"));
         Path outside = dataFolder().getParent().resolve("evilStart.res");
-        List<LogRecord> records = captureLog();
-
-        new Checkpoint(spawn(), "../../evilStart", "default");
+        List<LogRecord> records;
+        try (LogCapture log = captureLog()) {
+            new Checkpoint(spawn(), "../../evilStart", "default");
+            records = log.records();
+        }
 
         assertFalse(Files.exists(outside));
         assertFalse(Files.exists(PluginData.getRaceDir().toPath().resolve("../evilStart.res")));

@@ -1,6 +1,7 @@
 package com.mcmiddleearth.minigames.input;
 
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -126,20 +127,24 @@ class ConfirmationsTest extends MiniGamesTest {
         Path a = quizFile("alpha");
         PlayerMock staff = player("Staff1");
         plugin.setDialogPortForTests(throwingPort());
-        List<java.util.logging.LogRecord> warnings = quietWarnings();
         plainMessages(staff);
 
-        run(staff, "game delete quiz alpha");
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            run(staff, "game delete quiz alpha");
+            assertShowFailureLogged(log, "Staff1");
+        }
 
         assertTrue(Files.exists(a));
         assertEquals(List.of("[MiniGames] " + DialogTracker.SHOW_FAILED, "[MiniGames] You cancelled deletion."),
                 plainMessages(staff), "the no path of 2.6.3, after the error line");
-        assertEquals(1, warnings.size());
 
         AtomicInteger yes = new AtomicInteger();
         AtomicInteger no = new AtomicInteger();
-        plugin.confirmations().ask(staff, "Sure?", yes::incrementAndGet, no::incrementAndGet);
-        server.getScheduler().performTicks(60 * 20 + 1);
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            plugin.confirmations().ask(staff, "Sure?", yes::incrementAndGet, no::incrementAndGet);
+            server.getScheduler().performTicks(60 * 20 + 1);
+            assertShowFailureLogged(log, "Staff1");
+        }
         assertEquals(0, yes.get());
         assertEquals(1, no.get(), "once: the timeout doesn't run it a second time");
     }
@@ -158,28 +163,17 @@ class ConfirmationsTest extends MiniGamesTest {
         };
     }
 
-    /** Keeps the tracker's WARNING (with its stack trace) out of the test output, and hands it to the test. */
-    private List<java.util.logging.LogRecord> quietWarnings() {
-        List<java.util.logging.LogRecord> records = new java.util.ArrayList<>();
-        java.util.logging.Logger log = plugin.getLogger();
-        log.setUseParentHandlers(false);
-        log.addHandler(new java.util.logging.Handler() {
-            @Override
-            public void publish(java.util.logging.LogRecord r) {
-                if (r.getLevel() == java.util.logging.Level.WARNING) {
-                    records.add(r);
-                }
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        });
-        return records;
+    /**
+     * The tracker's one WARNING for a dialog that could not be shown (R30 c), with the port's exception, taken out of
+     * the test output (P50). The capture used to stay on the plugin's logger, which every later test class shares by
+     * name, and silenced their output.
+     */
+    private static void assertShowFailureLogged(LogCapture log, String player) {
+        List<java.util.logging.LogRecord> warnings = log.at(java.util.logging.Level.WARNING);
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertEquals("Could not show a dialog to " + player + ".", warnings.get(0).getMessage());
+        assertInstanceOf(IllegalStateException.class, warnings.get(0).getThrown());
+        assertEquals("no dialogs here", warnings.get(0).getThrown().getMessage());
     }
 
     @Test
@@ -339,8 +333,12 @@ class ConfirmationsTest extends MiniGamesTest {
         plainMessages(p);
         AtomicInteger answered = new AtomicInteger();
 
-        boolean shown = plugin.dialogTracker().show(p, new Object(), new DialogView.Confirm("Confirm", "Sure?"),
-                response -> answered.incrementAndGet());
+        boolean shown;
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            shown = plugin.dialogTracker().show(p, new Object(), new DialogView.Confirm("Confirm", "Sure?"),
+                    response -> answered.incrementAndGet());
+            assertShowFailureLogged(log, "Staff1");
+        }
 
         assertFalse(shown);
         assertFalse(plugin.dialogTracker().hasOurForm(p.getUniqueId()), "the entry is cleared (R30)");

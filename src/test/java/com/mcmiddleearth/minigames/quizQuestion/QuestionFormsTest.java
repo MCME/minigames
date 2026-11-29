@@ -6,6 +6,7 @@ import com.mcmiddleearth.minigames.input.DialogResponse;
 import com.mcmiddleearth.minigames.input.DialogView;
 import com.mcmiddleearth.minigames.input.FakeDialogPort;
 import com.mcmiddleearth.minigames.testutil.LegacyReaders;
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionAttachmentInfo;
@@ -185,8 +186,14 @@ class QuestionFormsTest extends MiniGamesTest {
         // a stacked file from 2.6.3's append writer: its union is the submit quiz at enable (R27)
         Path file = PluginData.getSubmittedQuestionsFile().toPath();
         Files.writeString(file, doc(1) + doc(1, 2));
-        server.getPluginManager().disablePlugin(plugin);
-        server.getPluginManager().enablePlugin(plugin);
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            server.getPluginManager().disablePlugin(plugin);
+            server.getPluginManager().enablePlugin(plugin);
+            // R27's one WARN for a stacked submissions file, taken out of the test output (R35 d)
+            assertEquals(List.of("Submission file submitted.json holds 2 complete JSON documents. Loading the "
+                    + "questions of all of them."), log.messagesAtLeast(java.util.logging.Level.WARNING).stream()
+                    .filter(m -> m.startsWith("Submission file")).toList());
+        }
         plugin.setDialogPortForTests(dialogs);
         assertEquals(2, plugin.submissions().countQuestions());
         PlayerMock user = user("U1");
@@ -738,11 +745,17 @@ class QuestionFormsTest extends MiniGamesTest {
         Path file = PluginData.getSubmittedQuestionsFile().toPath();
         Files.delete(file);
         Files.createDirectories(file.resolve("blocker"));
-        java.util.logging.Logger log = plugin.getLogger();
-        log.setUseParentHandlers(false);
 
         run(user, "game submitquestion free");
-        save(user, freeValues("Second?", "B", "a"));
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            save(user, freeValues("Second?", "B", "a"));
+            // the SEVERE is asserted, and the capture closed: the plugin's logger is shared with every later test
+            // class, and setting it silent here hid their output (R35 d)
+            List<java.util.logging.LogRecord> severe = log.at(java.util.logging.Level.SEVERE);
+            assertEquals(1, severe.size(), severe.toString());
+            assertEquals("Could not save a submitted question.", severe.get(0).getMessage());
+            assertInstanceOf(java.io.IOException.class, severe.get(0).getThrown());
+        }
 
         DialogView.Form again = form(user);
         assertEquals("There was an error. Nothing was saved.", again.error());

@@ -90,10 +90,19 @@ class QuizFilesTest extends MiniGamesTest {
         QuizGame game = quizGame(manager);
         plainMessages(manager);
 
-        run(manager, "game loadquiz r2024_3_7");
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            run(manager, "game loadquiz r2024_3_7");
+            assertEquals(List.of("Submission file r2024_3_7.json holds 3 complete JSON documents. Loading the "
+                    + "questions of all of them."), warnings(log));
+        }
 
         assertEquals(List.of("[MiniGames] Questions loaded from file."), plainMessages(manager));
         assertEquals(3, game.countQuestions());
+    }
+
+    /** What the plugin logged at WARNING or above: asserted by each test that causes it, so none reaches the output. */
+    private static List<String> warnings(LogCapture log) {
+        return log.messagesAtLeast(Level.WARNING);
     }
 
     @Test
@@ -217,29 +226,14 @@ class QuizFilesTest extends MiniGamesTest {
     @Test
     void tableLoadWarnsWhenReadingStoppedOnMalformedInput() throws Exception {
         Path table = tableWithALatin1Byte();
-        List<String> warnings = new ArrayList<>();
-        plugin.getLogger().addHandler(new java.util.logging.Handler() {
-            @Override
-            public void publish(java.util.logging.LogRecord r) {
-                if (r.getLevel() == java.util.logging.Level.WARNING) {
-                    warnings.add(r.getMessage());
-                }
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        });
         PlayerMock manager = player("Mgr1");
         QuizGame game = quizGame(manager);
 
-        game.loadQuestionsFromDataFile(table.toFile(), new ArrayList<>(List.of(1, 2, 3, 4, 5)));
-
-        assertTrue(warnings.stream().anyMatch(w -> w.contains("questionTable.dat")), warnings.toString());
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            game.loadQuestionsFromDataFile(table.toFile(), new ArrayList<>(List.of(1, 2, 3, 4, 5)));
+            assertEquals(List.of("Question table questionTable.dat holds bytes that are not UTF-8; reading stopped "
+                    + "early, later questions were not loaded."), warnings(log));
+        }
     }
 
     private static String doc(int... numbers) {
@@ -251,10 +245,16 @@ class QuizFilesTest extends MiniGamesTest {
         return sb.append("],\"description\":\"Submitted quiz questions.\"}").toString();
     }
 
+    /** What the last {@link #submitted} load logged at WARNING or above; each test that causes one asserts it. */
+    private List<String> loadWarnings = List.of();
+
     private int submitted(String content) throws Exception {
         Files.writeString(PluginData.getSubmittedQuestionsFile().toPath(), content);
         plugin.submissions().clearQuestions();
-        PluginData.loadSubmittedQuestions(plugin.submissions());
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            PluginData.loadSubmittedQuestions(plugin.submissions());
+            loadWarnings = warnings(log);
+        }
         return plugin.submissions().countQuestions();
     }
 
@@ -278,6 +278,8 @@ class QuizFilesTest extends MiniGamesTest {
     void stackedSubmissionsLoadTheUnion() throws Exception {
         // {q1}{q1,q2} across a restart, then a new document {q3}: nothing may be lost
         assertEquals(3, submitted(doc(1) + doc(1, 2) + doc(3)));
+        assertEquals(List.of("Submission file submitted.json holds 3 complete JSON documents. Loading the questions "
+                + "of all of them."), loadWarnings);
         assertTrue(PluginData.getSubmittedQuestionsFile().exists(), "a complete stack stays in place");
         plugin.submissions().clearQuestions();
     }
@@ -286,6 +288,10 @@ class QuizFilesTest extends MiniGamesTest {
     void unreadableSubmissionsFileIsRenamedAsideNotOverwritten() throws Exception {
         String bad = "{\"questions\":[{\"Question\":\"Q?\",\"Type\":\"Nonsense\",\"Answer\":\"A\"}]}";
         assertEquals(0, submitted(bad));
+        assertEquals(1, loadWarnings.size(), loadWarnings.toString());
+        assertTrue(loadWarnings.get(0).startsWith("submitted.json could not be loaded: java.lang.NullPointerException"),
+                loadWarnings.get(0));
+        assertTrue(loadWarnings.get(0).contains(". Moved to submitted.json.unreadable-"), loadWarnings.get(0));
         Path dir = PluginData.getQuestionDir().toPath();
         assertTrue(!Files.exists(PluginData.getSubmittedQuestionsFile().toPath()));
         List<Path> aside;
@@ -306,6 +312,11 @@ class QuizFilesTest extends MiniGamesTest {
     void cutOffLastDocumentLoadsTheCompleteOnesAndSetsTheFileAside() throws Exception {
         String content = doc(1, 2) + doc(3, 4).substring(0, 60);
         assertEquals(2, submitted(content));
+        assertEquals(2, loadWarnings.size(), loadWarnings.toString());
+        assertEquals("Submission file submitted.json holds 1 complete JSON documents and a cut-off one. Loading the "
+                + "questions of all of them.", loadWarnings.get(0));
+        assertTrue(loadWarnings.get(1).startsWith("submitted.json ends in a cut-off document (the complete ones were "
+                + "loaded). Moved to submitted.json.unreadable-"), loadWarnings.get(1));
         Path dir = PluginData.getQuestionDir().toPath();
         assertTrue(!Files.exists(PluginData.getSubmittedQuestionsFile().toPath()));
         try (Stream<Path> files = Files.list(dir)) {
@@ -360,12 +371,12 @@ class QuizFilesTest extends MiniGamesTest {
         plugin.data().setMoveAsideForTests((from, to) -> {
             throw new java.io.IOException("the folder is read-only");
         });
-        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
-            submitted("{\"questions\":[{\"Type\":\"Nonsense\"}]}");
-        }
+        submitted("{\"questions\":[{\"Type\":\"Nonsense\"}]}");
+        assertEquals(1, loadWarnings.size(), "the SEVERE: " + loadWarnings);
         assertTrue(PluginData.submissionsReadOnly());
 
         assertEquals(2, submitted(doc(1, 2)));
+        assertEquals(List.of(), loadWarnings);
 
         assertFalse(PluginData.submissionsReadOnly());
         plugin.submissions().clearQuestions();
@@ -375,7 +386,13 @@ class QuizFilesTest extends MiniGamesTest {
     void badBytesInASubmissionsFileSetItAside() throws Exception {
         Files.write(PluginData.getSubmittedQuestionsFile().toPath(), new byte[] {'{', (byte) 0xE9, '}'});
         plugin.submissions().clearQuestions();
-        PluginData.loadSubmittedQuestions(plugin.submissions());
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            PluginData.loadSubmittedQuestions(plugin.submissions());
+            List<String> warnings = warnings(log);
+            assertEquals(1, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(0).startsWith("submitted.json could not be loaded: "
+                    + "java.nio.charset.MalformedInputException"), warnings.get(0));
+        }
         assertTrue(!Files.exists(PluginData.getSubmittedQuestionsFile().toPath()));
     }
 
@@ -386,7 +403,11 @@ class QuizFilesTest extends MiniGamesTest {
         QuizGame game = quizGame(manager);
         plainMessages(manager);
 
-        run(manager, "game loadquiz r2026_10_29");
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            run(manager, "game loadquiz r2026_10_29");
+            assertEquals(List.of("Submission file r2026_10_29.json holds 2 complete JSON documents. Loading the "
+                    + "questions of all of them."), warnings(log));
+        }
 
         assertEquals(2, game.countQuestions());
     }

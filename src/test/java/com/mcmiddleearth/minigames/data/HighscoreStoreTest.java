@@ -2,6 +2,7 @@ package com.mcmiddleearth.minigames.data;
 
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.testutil.LegacyReaders;
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -137,7 +139,17 @@ class HighscoreStoreTest extends MiniGamesTest {
         byte[] broken = "hide: [unclosed seek: {: : bad: ] ] }}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         Files.write(dir.resolve("highscore.yml"), broken);
         Files.write(dir.resolve("racetime.yml"), broken);
-        HighscoreStore store = new HighscoreStore(dir, Logger.getLogger("HighscoreStoreTest.unreadable"));
+        Logger log = Logger.getLogger("HighscoreStoreTest.unreadable");
+        HighscoreStore store;
+        try (LogCapture capture = LogCapture.of(log)) {
+            store = new HighscoreStore(dir, log);
+            // one SEVERE per file, asserted here and kept out of the test output (R35 d)
+            List<String> severe = capture.messagesAtLeast(java.util.logging.Level.SEVERE);
+            assertEquals(2, severe.size(), severe.toString());
+            assertTrue(severe.get(0).startsWith("highscore.yml could not be read, so it will not be changed while the "
+                    + "server runs. Fix or move the file and restart."), severe.get(0));
+            assertTrue(severe.get(1).startsWith("racetime.yml could not be read"), severe.get(1));
+        }
 
         store.setSeekWin(UUID.randomUUID());
         store.getWins(UUID.randomUUID());

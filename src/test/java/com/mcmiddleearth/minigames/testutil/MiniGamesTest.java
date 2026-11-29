@@ -1,7 +1,9 @@
 package com.mcmiddleearth.minigames.testutil;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.game.MapVisibility;
 import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -23,22 +25,42 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /** Base class for MiniGames tests: mocks a server, loads the plugin and unmocks afterwards. */
 public abstract class MiniGamesTest {
 
     protected ServerMock server;
     protected MiniGamesPlugin plugin;
 
+    /**
+     * Dynmap is absent in tests, and PluginUtils logs "Dynmap not found" for every hide and show; the games get this
+     * map instead (R35 p). A test that looks at the map calls hands a game its own.
+     */
+    private static final class NoMap implements MapVisibility {
+        @Override
+        public void hide(Player player) {
+        }
+
+        @Override
+        public void show(Player player) {
+        }
+    }
+
     @BeforeEach
     void setUp() {
         server = MockBukkit.mock();
         seedDataFolder();
         plugin = MockBukkit.load(MiniGamesPlugin.class);
+        plugin.setMapVisibilityForTests(new NoMap());
     }
 
     @AfterEach
     void tearDown() {
+        // the plugin's logger is shared by name with every later test class; left silent, it would hide their output
+        boolean loggerLeftAsItWas = plugin.getLogger().getUseParentHandlers();
         MockBukkit.unmock();
+        assertTrue(loggerLeftAsItWas, "the test left the plugin's logger silenced: capture it with LogCapture");
     }
 
     /**
@@ -50,6 +72,7 @@ public abstract class MiniGamesTest {
         server = MockBukkit.mock();
         seedDataFolder();
         plugin = MockBukkit.load(MiniGamesPlugin.class);
+        plugin.setMapVisibilityForTests(new NoMap());
     }
 
     /**

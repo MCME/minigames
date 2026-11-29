@@ -1,6 +1,7 @@
 package com.mcmiddleearth.minigames.text;
 
 import com.mcmiddleearth.minigames.game.AbstractGame;
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
@@ -11,9 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.logging.Handler;
 import java.util.logging.Level;
-import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,26 +42,9 @@ class AnnouncerTest extends MiniGamesTest {
         }
     }
 
-    private static final class Records extends Handler {
-        final List<LogRecord> records = new ArrayList<>();
-
-        @Override
-        public void publish(LogRecord record) {
-            records.add(record);
-        }
-
-        @Override
-        public void flush() {
-        }
-
-        @Override
-        public void close() {
-        }
-
-        long warnings(String containing) {
-            return records.stream()
-                    .filter(r -> r.getLevel() == Level.WARNING && r.getMessage().contains(containing)).count();
-        }
+    /** The WARNINGs in the captured log that contain the text. */
+    private static long warnings(LogCapture log, String containing) {
+        return log.at(Level.WARNING).stream().filter(r -> r.getMessage().contains(containing)).count();
     }
 
     private void reenable() {
@@ -128,30 +110,32 @@ class AnnouncerTest extends MiniGamesTest {
 
     @Test
     void missingDiscordSrvWarnsOnceAtEnable() {
-        Records log = new Records();
-        plugin.getLogger().addHandler(log);
-        reenable();
-        assertEquals(1, log.warnings("DiscordSRV not found"));
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            reenable();
+            assertEquals(1, warnings(log, "DiscordSRV not found"));
 
-        run(player("Mgr1"), "game create hide h1");
-        run(player("Mgr2"), "game create hide h2");
-        run(player("Mgr3"), "game create hide h3");
+            run(player("Mgr1"), "game create hide h1");
+            run(player("Mgr2"), "game create hide h2");
+            run(player("Mgr3"), "game create hide h3");
 
-        assertEquals(1, log.warnings("DiscordSRV"), "never once per game");
+            assertEquals(1, warnings(log, "DiscordSRV"), "never once per game");
+        }
     }
 
     @Test
     void unresolvedChannelWarnsOncePerRun() {
-        Records log = new Records();
-        plugin.getLogger().addHandler(log);
         FakePoster poster = new FakePoster();
         poster.resolves = false;
         plugin.announcer().setPosterForTests(poster);
 
-        run(player("Mgr1"), "game create hide h1");
-        run(player("Mgr2"), "game create hide h2");
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            run(player("Mgr1"), "game create hide h1");
+            run(player("Mgr2"), "game create hide h2");
 
-        assertEquals(1, log.warnings("Discord channel"));
+            assertEquals(1, warnings(log, "Discord channel"));
+            assertEquals(List.of("Discord channel 'Global' not found (is DiscordSRV connected yet?). New-game posts are "
+                    + "skipped until it is."), log.messagesAtLeast(Level.WARNING));
+        }
     }
 
     @Test

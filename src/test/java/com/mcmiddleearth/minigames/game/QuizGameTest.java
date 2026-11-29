@@ -10,6 +10,7 @@ import com.mcmiddleearth.minigames.quizQuestion.FreeQuestion;
 import com.mcmiddleearth.minigames.quizQuestion.NumberQuestion;
 import com.mcmiddleearth.minigames.quizQuestion.SingleChoiceQuestion;
 import com.mcmiddleearth.minigames.scoreboard.QuizGameScoreboard;
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import com.mcmiddleearth.minigames.testutil.PaperChat;
 import com.mcmiddleearth.minigames.testutil.TestClickCallbackProvider;
@@ -886,7 +887,16 @@ class QuizGameTest extends MiniGamesTest {
             }
             @Override public void close(Player p) { }
         });
-        send();
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            send();
+            // the tracker's WARNING for each player, with the port's exception, out of the test output (P50)
+            List<LogRecord> warnings = log.at(java.util.logging.Level.WARNING);
+            assertEquals(List.of("Could not show a dialog to P1.", "Could not show a dialog to P2."),
+                    warnings.stream().map(LogRecord::getMessage).toList());
+            for (LogRecord warning : warnings) {
+                assertEquals("client can't show dialogs", warning.getThrown().getMessage());
+            }
+        }
 
         List<String> got = lines(p1);
         assertEquals(List.of("[Question] " + GANDALF + " [Answer]",

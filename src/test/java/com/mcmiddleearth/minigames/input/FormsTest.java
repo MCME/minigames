@@ -1,5 +1,6 @@
 package com.mcmiddleearth.minigames.input;
 
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,6 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
@@ -169,17 +169,6 @@ class FormsTest extends MiniGamesTest {
 
     @Test
     void aFormThatCannotBeShownSaysSoAndLeavesNoEntry() {
-        List<LogRecord> warnings = new ArrayList<>();
-        plugin.getLogger().setUseParentHandlers(false);
-        plugin.getLogger().addHandler(new Handler() {
-            @Override public void publish(LogRecord r) {
-                if (r.getLevel() == Level.WARNING) {
-                    warnings.add(r);
-                }
-            }
-            @Override public void flush() { }
-            @Override public void close() { }
-        });
         plugin.setDialogPortForTests(new DialogPort() {
             @Override public void show(org.bukkit.entity.Player who, DialogView view,
                                        java.util.function.Consumer<DialogResponse> onResponse) {
@@ -189,11 +178,18 @@ class FormsTest extends MiniGamesTest {
         });
         plainMessages(p);
 
-        show(plugin.forms());
+        List<LogRecord> warnings;
+        // the capture is closed again: the plugin's logger is shared by name with every later test class
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            show(plugin.forms());
+            warnings = log.at(Level.WARNING);
+        }
 
         assertEquals(List.of("[MiniGames] " + DialogTracker.SHOW_FAILED), plainMessages(p));
         assertFalse(plugin.dialogTracker().hasOurForm(p.getUniqueId()));
         assertEquals(1, warnings.size());
+        assertEquals("Could not show a dialog to " + p.getName() + ".", warnings.get(0).getMessage());
+        assertInstanceOf(IllegalStateException.class, warnings.get(0).getThrown());
         server.getScheduler().performTicks(600 * 20 + 1);
         assertTrue(plainMessages(p).isEmpty());
     }
