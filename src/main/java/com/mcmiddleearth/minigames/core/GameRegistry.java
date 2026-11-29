@@ -20,10 +20,20 @@ public class GameRegistry {
         games.remove(game);
     }
 
-    /** The game the player takes part in, as a player or as a spectator. */
+    /** The game the player takes part in as a player (2.6.3's isInGame, over all games). Spectators are not counted. */
     public Optional<AbstractGame> gameOf(UUID player) {
         for (AbstractGame game : games) {
-            if (game.isInGame(player) || game.isSpectating(player)) {
+            if (game.isInGame(player)) {
+                return Optional.of(game);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The game the player spectates. */
+    public Optional<AbstractGame> gameSpectatedBy(UUID player) {
+        for (AbstractGame game : games) {
+            if (game.isSpectating(player)) {
                 return Optional.of(game);
             }
         }

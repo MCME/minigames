@@ -79,14 +79,45 @@ class GameRegistryTest extends MiniGamesTest {
     }
 
     @Test
-    void spectatorsAreFoundAndRemovedGamesAreForgotten() {
+    void gameSpectatedByFindsSecondGamesSpectator() {
+        create(player("M1"), "g1");
+        AbstractGame g2 = create(player("M2"), "g2");
+        PlayerMock s = player("S");
+        g2.addSpectator(s);
+
+        assertEquals(g2, plugin.games().gameSpectatedBy(s.getUniqueId()).orElseThrow());
+        assertTrue(plugin.games().gameOf(s.getUniqueId()).isEmpty());
+        assertFalse(plugin.games().isInAnyGame(s.getUniqueId()));
+
+        plugin.games().remove(g2);
+        assertTrue(plugin.games().gameSpectatedBy(s.getUniqueId()).isEmpty());
+    }
+
+    @Test
+    void spectatorCanStillCreateAGame() {
         AbstractGame g1 = create(player("M1"), "g1");
         PlayerMock s = player("S");
         g1.addSpectator(s);
-        assertEquals(g1, plugin.games().gameOf(s.getUniqueId()).orElseThrow());
 
-        plugin.games().remove(g1);
-        assertTrue(plugin.games().gameOf(s.getUniqueId()).isEmpty());
-        assertFalse(plugin.games().isInAnyGame(s.getUniqueId()));
+        run(s, "game create hide g3");
+
+        AbstractGame g3 = plugin.games().byName("g3").orElseThrow();
+        assertEquals(g3, plugin.games().gameOf(s.getUniqueId()).orElseThrow());
+        assertTrue(plugin.games().gameSpectatedBy(s.getUniqueId()).isEmpty());
+    }
+
+    @Test
+    void flightRuleDoesNotApplyToSpectators() {
+        AbstractGame g1 = create(player("M1"), "g1");
+        PlayerMock s = player("S");
+        g1.addSpectator(s);
+        s.setAllowFlight(true);
+        s.setFlying(true);
+
+        PlayerToggleFlightEvent event = new PlayerToggleFlightEvent(s, true);
+        server.getPluginManager().callEvent(event);
+
+        assertFalse(event.isCancelled());
+        assertTrue(s.isFlying());
     }
 }

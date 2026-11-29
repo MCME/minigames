@@ -198,23 +198,15 @@ public class PluginData {
     }
     
     public static void stopSpectating(Player player) {
-        for(AbstractGame game: games().all()) {
-            if(game.isSpectating(player)) {
-                GameChatUtil.sendAllInfoMessage(player, game, player.getName()+" stopped spectating.");
-                PluginData.getMessageUtil().sendInfoMessage(player, "You stopped spectating.");
-                game.removeSpectator(player);
-                return;
-            }
-        }
+        games().gameSpectatedBy(player.getUniqueId()).ifPresent(game -> {
+            GameChatUtil.sendAllInfoMessage(player, game, player.getName()+" stopped spectating.");
+            PluginData.getMessageUtil().sendInfoMessage(player, "You stopped spectating.");
+            game.removeSpectator(player);
+        });
     }
     
     public static boolean isSpectating(Player player) {
-        for(AbstractGame game: games().all()) {
-            if(game.isSpectating(player)) {
-                return true;
-            }
-        }
-        return false;
+        return games().gameSpectatedBy(player.getUniqueId()).isPresent();
     }
     
     public static void cleanup() {
