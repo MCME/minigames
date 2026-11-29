@@ -38,7 +38,6 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.Stairs;
 import org.bukkit.block.data.type.WallSign;
-import org.bukkit.entity.Entity;
 
 import java.io.*;
 import java.util.*;
@@ -66,7 +65,6 @@ public class Checkpoint implements IStoragePlot {
     }
     
     private static final String restoreExt = "res";
-    private static final String restoreEntityExt = "ent";
     private static final String markerExt = "mkr";
     
     private String name;
@@ -222,24 +220,6 @@ public class Checkpoint implements IStoragePlot {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "saving restore data failed.", ex);
             return;
         }
-        /*List<Object> objects = new ArrayList<>();
-        for(BlockState blockState: marker) {
-            Block block = blockState.getBlock();
-            objects.add(block);
-        }
-        List<Entity> nearEntities = getNearEntities(Painting.class);
-        nearEntities.addAll(getNearEntities(ItemFrame.class));
-        nearEntities.addAll(getNearEntities(ArmorStand.class));
-        objects.addAll(nearEntities);
-        try {
-            BlockUtil.store(restoreFile, objects);
-        } catch (IOException ex) {
-            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Error at saving restore data", ex);
-            return;
-        }
-        for(Entity entity: nearEntities) {
-            entity.remove();
-        }*/
         for(BlockState blockState : marker) {
             if (!isSign(blockState.getBlockData()) && !isWallSign(blockState.getBlockData())
                     && !blockState.getType().equals(Material.WALL_TORCH)) {
@@ -275,47 +255,15 @@ public class Checkpoint implements IStoragePlot {
                                 new FileInputStream(restoreFile))))) {
             new MCMEPlotFormat().load(in);
 //Logger.getGlobal().info("done");
-            restoreFile.delete();
         } catch (IOException | InvalidRestoreDataException ex) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Failed to restore blocks when removing marker!", ex);
+            return;
         }
-        /*for(BlockState state : marker) {
-            if(isSign(state.getBlockData())
-                    || isWallSign(state.getBlockData())
-                    || state.getType().equals(Material.TORCH)) {
-                state.setType(Material.AIR);
-                state.update(true, false);
-            }
+        // Deleted once the stream is closed: Windows can't delete a file that is still open.
+        if(!restoreFile.delete()) {
+            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Restored the blocks of marker "+name
+                    +", but could not delete "+restoreFile.getName()+".");
         }
-        try {
-            BlockUtil.restore(restoreFile, new ArrayList<>(), new ArrayList<>(),true);
-            restoreFile.delete();
-        } catch (IOException | InvalidConfigurationException ex) {
-            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Error at removing marker", ex);
-        }*/
-    }
-
-    private static void addNewEntity(List<Entity> entityList, Entity newEntity) {
-        for(Entity search: entityList) {
-            if(newEntity.getUniqueId().equals(search.getUniqueId())) {
-                return;
-            }
-        }
-        entityList.add(newEntity);
-    }
-    
-    private List<Entity> getNearEntities(Class entityClass) {
-        List<Entity> entityList = new ArrayList<>();
-        List<Entity> nearEntities = new ArrayList<>();
-        entityList.addAll(location.getWorld().getEntitiesByClass(entityClass));
-        for(Entity entity: entityList) {
-            for(BlockState markerBlock: marker) {
-                if(entity.getLocation().distance(markerBlock.getLocation())<2.1) {
-                    addNewEntity(nearEntities,entity);
-                }
-            }
-        }
-        return nearEntities;
     }
     
     /**

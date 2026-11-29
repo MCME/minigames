@@ -141,8 +141,9 @@ class HighscoreStoreTest extends MiniGamesTest {
 
         store.setSeekWin(UUID.randomUUID());
         store.getWins(UUID.randomUUID());
-        store.raceTimes().set("race.PB.x", 1);
-        store.saveRaceTimes();
+        UUID racer = UUID.randomUUID();
+        store.addRace("race", racer);
+        store.setRacePersonalBest("race", racer, 1);
 
         org.junit.jupiter.api.Assertions.assertArrayEquals(broken, Files.readAllBytes(dir.resolve("highscore.yml")));
         org.junit.jupiter.api.Assertions.assertArrayEquals(broken, Files.readAllBytes(dir.resolve("racetime.yml")));

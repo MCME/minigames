@@ -63,14 +63,10 @@ class RollbackFormatTest extends MiniGamesTest {
         store.setQuizWin(uuid);
         store.setHuntWin(uuid);
         store.setManhuntHide(uuid);
-        // racetime.yml, laid out as raceHighscoreAbstract writes it
-        store.raceTimes().createSection("raceOne");
-        store.raceTimes().getConfigurationSection("raceOne").createSection("PB");
-        store.raceTimes().getConfigurationSection("raceOne").createSection("Best");
-        store.raceTimes().getConfigurationSection("raceOne").getConfigurationSection("PB").set(uuid.toString(), 75);
-        store.raceTimes().getConfigurationSection("raceOne").getConfigurationSection("Best").set("UUID", other.toString());
-        store.raceTimes().getConfigurationSection("raceOne").getConfigurationSection("Best").set("Time", 61);
-        store.saveRaceTimes();
+        // racetime.yml, through the race methods a race uses
+        store.addRace("raceOne", uuid);
+        store.setRacePersonalBest("raceOne", uuid, 75);
+        store.setRaceRecord("raceOne", other, 61);
 
         YamlConfiguration wins = LegacyReaders.yaml(new File(PluginData.getHighscoreDir(), "highscore.yml"));
         for (String path : new String[] {"hide.seek", "hide.hide", "geo", "race", "quiz", "manhunt.hunt",

@@ -30,8 +30,7 @@ import java.util.logging.Logger;
  *                manhunt: {hunt: {uuid: n}, manhunthide: {uuid: n}}
  * racetime.yml   &lt;race&gt;: {PB: {uuid: seconds}, Best: {UUID: uuid, Time: seconds}}
  * </pre>
- * The race times are read and written by {@code raceHighscoreAbstract} on {@link #raceTimes()}, and saved with
- * {@link #saveRaceTimes()}, so every race shares this one copy too.
+ * Every race reads and writes its times through the race methods here, so the races share this one copy too.
  */
 public class HighscoreStore {
 
@@ -171,12 +170,98 @@ public class HighscoreStore {
         return leaderboard;
     }
 
-    /** The shared race times ({@code racetime.yml}); change it in place, then call {@link #saveRaceTimes()}. */
-    public FileConfiguration raceTimes() {
-        return raceTimes;
+    /** A race's record: the holder's UUID as written in {@code Best.UUID}, and {@code Best.Time} in seconds. */
+    public record RaceRecord(String holder, int seconds) {
     }
 
-    public synchronized void saveRaceTimes() {
+    /**
+     * Adds the race's section when it is missing, as 2.6.3 did at {@code /game ready}: no personal bests yet, and
+     * the manager holding an empty record of {@code Integer.MAX_VALUE - 1} seconds, so any finish beats it.
+     */
+    public synchronized void addRace(String race, UUID manager) {
+        if (raceTimes.contains(race)) {
+            return;
+        }
+        ConfigurationSection section = raceTimes.createSection(race);
+        section.createSection("PB");
+        ConfigurationSection best = section.createSection("Best");
+        best.set("UUID", String.valueOf(manager));
+        best.set("Time", Integer.MAX_VALUE - 1);
+        saveRaceTimes();
+    }
+
+    /** The player's personal best in seconds. One who has none gets {@code Integer.MAX_VALUE} written, as in 2.6.3. */
+    public synchronized int racePersonalBest(String race, UUID player) {
+        ConfigurationSection pbs = personalBests(race);
+        String key = String.valueOf(player);
+        if (pbs.contains(key)) {
+            return pbs.getInt(key);
+        }
+        pbs.set(key, Integer.MAX_VALUE);
+        saveRaceTimes();
+        return Integer.MAX_VALUE;
+    }
+
+    public synchronized void setRacePersonalBest(String race, UUID player, int seconds) {
+        personalBests(race).set(String.valueOf(player), seconds);
+        saveRaceTimes();
+    }
+
+    public synchronized RaceRecord raceRecord(String race) {
+        ConfigurationSection best = best(race);
+        return new RaceRecord(best.getString("UUID"), best.getInt("Time"));
+    }
+
+    public synchronized void setRaceRecord(String race, UUID holder, int seconds) {
+        ConfigurationSection best = best(race);
+        best.set("UUID", String.valueOf(holder));
+        best.set("Time", seconds);
+        saveRaceTimes();
+    }
+
+    /** {@code /game resetscores}: the resetter holds a record of {@code MAX_VALUE}, and every personal best is reset. */
+    public synchronized void resetRace(String race, UUID resetter) {
+        ConfigurationSection best = best(race);
+        best.set("UUID", String.valueOf(resetter));
+        best.set("Time", Integer.MAX_VALUE);
+        ConfigurationSection pbs = personalBests(race);
+        for (String key : pbs.getKeys(false)) {
+            pbs.set(key, Integer.MAX_VALUE);
+        }
+        saveRaceTimes();
+    }
+
+    /**
+     * The five best personal bests, player name to seconds, picked as 2.6.3 picked them (unfinished racers count
+     * with {@code MAX_VALUE}). It is a HashMap as in 2.6.3, because {@code /game racestats} prints its toString.
+     */
+    public synchronized Map<String, Object> raceTopFive(String race) {
+        Map<String, Object> all = personalBests(race).getValues(false);
+        Map<String, Object> top5 = new HashMap<>();
+        int count = Math.min(5, all.size());
+        for (int i = 1; i <= count; i++) {
+            Map.Entry<String, Object> top = null;
+            for (Map.Entry<String, Object> entry : all.entrySet()) {
+                if (top == null || (Integer) entry.getValue() < (Integer) top.getValue()) {
+                    top = entry;
+                }
+            }
+            OfflinePlayer op = Bukkit.getOfflinePlayer(UUID.fromString(top.getKey()));
+            top5.put(String.valueOf(op.getName()), top.getValue());
+            all.remove(top.getKey());
+        }
+        return top5;
+    }
+
+    private ConfigurationSection personalBests(String race) {
+        return raceTimes.getConfigurationSection(race).getConfigurationSection("PB");
+    }
+
+    private ConfigurationSection best(String race) {
+        return raceTimes.getConfigurationSection(race).getConfigurationSection("Best");
+    }
+
+    private void saveRaceTimes() {
         save(raceTimes, raceTimesFile);
     }
 

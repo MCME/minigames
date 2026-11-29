@@ -6,16 +6,20 @@
 package com.mcmiddleearth.minigames.game;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.core.HandedOutItems;
+import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.minigames.data.PluginData;
-import com.mcmiddleearth.minigames.highscores.raceHighscoreAbstract;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import com.mcmiddleearth.minigames.raceCheckpoint.CheckpointManager;
 import com.mcmiddleearth.minigames.scoreboard.RaceGameScoreboard;
-import com.mcmiddleearth.pluginutil.TitleUtil;
+import com.mcmiddleearth.minigames.text.LegacyText;
+import com.mcmiddleearth.minigames.text.Messages;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+import net.kyori.adventure.title.TitlePart;
+import net.kyori.adventure.util.Ticks;
 import org.bukkit.*;
-//import org.bukkit.boss.BarColor;
-//import org.bukkit.boss.BarStyle;
-//import org.bukkit.boss.BossBar;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -28,12 +32,27 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.*;
 
 /**
+ * A race (games.md §3.3). The manager sets a start, checkpoints and a finish, each of which places a marker in the
+ * world, or loads them from a race file. {@code /game start} cages the racers on the start and counts down from 10;
+ * from GO the race clock counts seconds, checkpoints count only in order, and the first finisher wins.
+ * <p>
+ * Racers are kept by UUID (fix 1.14). Everything a race changes on a player is put back by the player's snapshot
+ * (fix 1.16): the elytra moved off the chest and the helmet taken at the start come back with the armour, the
+ * invisibility with the effects, and the compass and the plain elytra the race hands out are marked and taken back.
+ * Titles go out as Adventure titles with TitleUtil's times.
  *
  * @author Eriol_Eandur
  */
 public class RaceGame extends AbstractGame {
     
+    private static final UUID GAME_MASTER = UUID.fromString("b8d1ce5c-2b38-428c-9bb8-c8ee6ad58c4b");
+    /** TitleUtil's times, which 2.6.3's titles used unless they named their own. */
+    private static final Title.Times TITLE_TIMES = times(20, 80, 20);
+
     private final CheckpointManager checkpointManager = new CheckpointManager(getName());
+
+    /** The plugin this game runs in. */
+    private final MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
 
     private boolean started = false;
     private boolean steady = false;
@@ -47,22 +66,19 @@ public class RaceGame extends AbstractGame {
     
     private final Map<UUID,Integer> nextCheckpoints = new HashMap<>();
 
-    private final Map<UUID,ItemStack> helmet_save = new HashMap<>();
+    /** Helmets taken at the start while the invisible switch is on, given back at the finish. */
+    private final Map<UUID,ItemStack> takenHelmets = new HashMap<>();
 
-    //private final Map<UUID,BossBar> bar = new HashMap<>();
+    /** Where /game tpcp takes each racer: the last checkpoint they reached, or the warp. */
+    private final Map<UUID,Location> savePoints = new HashMap<>();
 
-    private Map<UUID,Location> tp_save = new HashMap<>();
-
-    private List<Player> save = new ArrayList<>();
-
-    //private boolean save_allowed = true;
+    /** The racers who still have their one /game tpcp. */
+    private final Set<UUID> savesLeft = new HashSet<>();
 
     private String raceName = "temporaryRace";
 
-    private raceHighscoreAbstract highscore;
-
-    //Visibility default off because its still buggy for non donors
-    //private boolean invisibile_allowed = true;
+    /** The race in racetime.yml whose times this game keeps: the race name when /game ready ran. */
+    private String timesRace;
     
     public RaceGame(Player manager, String name) {
         super(manager, name, GameType.RACE, new RaceGameScoreboard());
@@ -71,104 +87,94 @@ public class RaceGame extends AbstractGame {
         setGm2Forced(true);
         setCollision(false);
         setGlow(false);
-        ((RaceGameScoreboard)getBoard()).init(this);
+        board().init(this);
     }
 
+    /** Called by /game ready: adds the race to racetime.yml if it is new, and shows its record on the start board. */
     public void setHighscore(){
-        raceHighscoreAbstract highscore = new raceHighscoreAbstract(raceName, getManager().getPlayer());
-        this.highscore = highscore;
-        Map.Entry<String,Object> no1 = highscore.getHighscore();
-        OfflinePlayer op = Bukkit.getOfflinePlayer(UUID.fromString(no1.getKey()));
-        ((RaceGameScoreboard)getBoard()).addHighscore(op.getName(),(int) no1.getValue());
+        timesRace = raceName;
+        store().addRace(timesRace, getManager().getUniqueId());
+        HighscoreStore.RaceRecord record = store().raceRecord(timesRace);
+        OfflinePlayer holder = Bukkit.getOfflinePlayer(UUID.fromString(record.holder()));
+        board().addHighscore(holder.getName(), record.seconds());
     }
 
     public void resetHighscore(Player player){
-        highscore.resetHighscore(player.getUniqueId());
+        store().resetRace(timesRace, player.getUniqueId());
         sendReset(player);
     }
 
     public void getStats(Player player){
-        int pb = highscore.getPB(player.getUniqueId());
+        int pb = store().racePersonalBest(timesRace, player.getUniqueId());
         sendPB(player,pb);
-        Map<String,Object> top5 = highscore.getTop5();
+        Map<String,Object> top5 = store().raceTopFive(timesRace);
         sendTop5(player,String.valueOf(top5));
     }
-
-    /*
-    public void setSave(boolean allowed){
-        save_allowed = allowed;
-    }
-     */
-
-    //public void setInvisbile(boolean allowed){ invisibile_allowed = allowed;}
 
     @Override
     public void playerMove(PlayerMoveEvent event) {
         if(started) {
-            if(checkpointManager.getFinish().isCheckLocation(event.getPlayer().getLocation())
-                    && getNextCheckpoint(event.getPlayer())==checkpointManager.getCheckpoints().size()+1) {
-                incrementCheckpoint(event.getPlayer());
-                event.getPlayer().playEffect(checkpointManager.getFinish().getLocation(),Effect.CLICK2,0);
+            Player player = event.getPlayer();
+            UUID id = player.getUniqueId();
+            if(checkpointManager.getFinish().isCheckLocation(player.getLocation())
+                    && getNextCheckpoint(id)==checkpointManager.getCheckpoints().size()+1) {
+                incrementCheckpoint(id);
+                player.playEffect(checkpointManager.getFinish().getLocation(),Effect.DISPENSER_DISPENSE,0);
                 if(autoShow) {
-                    ((RaceGameScoreboard)getBoard()).showFinish();
+                    board().showFinish();
                 }
-                ((RaceGameScoreboard)getBoard()).finish(event.getPlayer().getName());
+                board().finish(player.getName());
                 finished ++;
-                TitleUtil.showTitle(event.getPlayer(),ChatColor.GOLD+"FINISH", 
-                                            "You are placed "+getPlace()+".");
-                int currentTime = ((RaceGameScoreboard)getBoard()).getTime(event.getPlayer().getName());
+                player.showTitle(Title.title(Component.text("FINISH", NamedTextColor.GOLD),
+                                             Component.text("You are placed "+getPlace()+"."), TITLE_TIMES));
+                int currentTime = board().getTime(player.getName());
                 if(finished==1) {
-                    Map.Entry<String,Object> no1 = highscore.getHighscore();
-                    getWinHighscore().setRaceWin(event.getPlayer().getUniqueId());
-                    if((int) no1.getValue() > currentTime){
-                        TitleUtil.showTitleAll(getOnlinePlayers(),event.getPlayer(),
-                                ChatColor.BLUE+event.getPlayer().getName(),"broke the record of the race and won.");
-                        newRecord(event.getPlayer());
-                        highscore.setHighscore(event.getPlayer().getUniqueId(),currentTime);
+                    HighscoreStore.RaceRecord record = store().raceRecord(timesRace);
+                    getWinHighscore().setRaceWin(id);
+                    Component winner = Component.text(player.getName(), NamedTextColor.BLUE);
+                    if(record.seconds() > currentTime){
+                        showTitleToAll(player, winner, Component.text("broke the record of the race and won."),
+                                       TITLE_TIMES);
+                        newRecord(player);
+                        store().setRaceRecord(timesRace, id, currentTime);
                     }else{
-                        TitleUtil.showTitleAll(getOnlinePlayers(),event.getPlayer(),
-                                ChatColor.BLUE+event.getPlayer().getName(),"won the race.");
+                        showTitleToAll(player, winner, Component.text("won the race."), TITLE_TIMES);
                     }
                 }
                 if(getInvisible()) {
-                    event.getPlayer().removePotionEffect(PotionEffectType.INVISIBILITY);
-                    if(helmet_save.containsKey(event.getPlayer().getUniqueId())){
-                        event.getPlayer().getInventory().setHelmet(helmet_save.get(event.getPlayer().getUniqueId()));
-                        helmet_save.remove(event.getPlayer().getUniqueId());
+                    player.removePotionEffect(PotionEffectType.INVISIBILITY);
+                    ItemStack helmet = takenHelmets.remove(id);
+                    if(helmet != null) {
+                        player.getInventory().setHelmet(helmet);
                     }
                 }
-                int pb = highscore.getPB(event.getPlayer().getUniqueId());
+                int pb = store().racePersonalBest(timesRace, id);
                 if(currentTime < pb){
-                    highscore.setPB(event.getPlayer().getUniqueId(),currentTime);
-                    sendNewPB(event.getPlayer(),currentTime);
+                    store().setRacePersonalBest(timesRace, id, currentTime);
+                    sendNewPB(player,currentTime);
                 }
-                //bar.get(event.getPlayer().getUniqueId()).setProgress(0.0);
-                //bar.get(event.getPlayer().getUniqueId()).setTitle("Race: Finish");
             }
             for(Checkpoint check:checkpointManager.getCheckpoints()) {
                 int checkId = checkpointManager.getId(check);
-                if(check.isCheckLocation(event.getPlayer().getLocation())
-                        && checkId == getNextCheckpoint(event.getPlayer())) {
-                    tp_save.replace(event.getPlayer().getUniqueId(),event.getPlayer().getLocation());
-                    incrementCheckpoint(event.getPlayer());
-                    //bar.get(event.getPlayer().getUniqueId()).setProgress(bar.get(event.getPlayer().getUniqueId()).getProgress()+(double)(1/checkpointManager.getCheckpoints().size()));
-                    //bar.get(event.getPlayer().getUniqueId()).setTitle("Race: Checkpoint "+checkId);
-                    PluginData.getMessageUtil().sendInfoMessage(event.getPlayer(),"You reached checkpoint "+checkId+".");
-                    event.getPlayer().playEffect(check.getLocation(),Effect.CLICK2,0);
+                if(check.isCheckLocation(player.getLocation())
+                        && checkId == getNextCheckpoint(id)) {
+                    savePoints.replace(id, player.getLocation());
+                    incrementCheckpoint(id);
+                    messages().sendInfo(player,"You reached checkpoint "+checkId+".");
+                    player.playEffect(check.getLocation(),Effect.DISPENSER_DISPENSE,0);
                     if(autoShow) {
-                        ((RaceGameScoreboard)getBoard()).showCheckpoint(checkId);
+                        board().showCheckpoint(checkId);
                     }
-                    ((RaceGameScoreboard)getBoard()).
-                                chechpointReached(event.getPlayer().getName(), checkId);
+                    board().chechpointReached(player.getName(), checkId);
 
                     //Check what happens when last checkpoint is reached
                     LinkedList<Checkpoint> length_check = checkpointManager.getCheckpoints();
                     if(length_check.size() > checkId) {
                         Checkpoint check_compass = checkpointManager.getCheckpoint(checkId + 1);
-                        event.getPlayer().setCompassTarget(check_compass.getLocation());
+                        player.setCompassTarget(check_compass.getLocation());
                     } else {
                         Checkpoint finish = checkpointManager.getFinish();
-                        event.getPlayer().setCompassTarget(finish.getLocation());
+                        player.setCompassTarget(finish.getLocation());
                     }
                 }
             }
@@ -195,43 +201,48 @@ public class RaceGame extends AbstractGame {
         return finished+"th";
     }
 
+    /**
+     * Joins the race. The snapshot is taken first (in {@code super.addPlayer}), so it holds the player as they came:
+     * a worn elytra is moved into the inventory as a plain one, and a compass is added, both marked as handed out.
+     */
     @Override
     public void addPlayer(Player player) {
         super.addPlayer(player);
-        int i = highscore.getPB(player.getUniqueId());
+        UUID id = player.getUniqueId();
+        if(timesRace != null) {
+            store().racePersonalBest(timesRace, id);   // writes MAX_VALUE for a new racer, as 2.6.3 did
+        }
         forceTeleport(player,getWarp());
-        ((RaceGameScoreboard) getBoard()).addPlayer(player.getName());
-        if(!save.contains(player)) {   //That it doesnt bug when a Player joins, leaves and joins again
-            tp_save.put(player.getUniqueId(),getWarp());
-            save.add(player);
+        board().addPlayer(player.getName());
+        if(savesLeft.add(id)) {   //That it doesnt bug when a Player joins, leaves and joins again
+            savePoints.put(id,getWarp());
         }
 
-        if(player.getInventory().getChestplate() != null){
-            Material chestplate = player.getInventory().getChestplate().getType();
-            if(chestplate == Material.ELYTRA) {
-                player.getInventory().setChestplate(new ItemStack(Material.AIR));
-                player.getInventory().addItem(new ItemStack(chestplate));
-                sendElytraRemoved(player);
-            }
+        ItemStack chestplate = player.getInventory().getChestplate();
+        if(chestplate != null && chestplate.getType() == Material.ELYTRA) {
+            player.getInventory().setChestplate(null);
+            player.getInventory().addItem(HandedOutItems.mark(new ItemStack(Material.ELYTRA)));
+            sendElytraRemoved(player);
         }
-        player.getInventory().addItem(new ItemStack(Material.COMPASS,1));
+        player.getInventory().addItem(HandedOutItems.mark(new ItemStack(Material.COMPASS,1)));
     }
 
+    /**
+     * Leaves the race. The snapshot gives the player back their armour (the elytra and a helmet taken at the start
+     * included), their effects and their compass target, and takes back the items the race handed out. A racer who
+     * leaves during the countdown also stops seeing the cage.
+     */
     @Override
     public void removePlayer(OfflinePlayer player) {
+        boolean racer = isInGame(player);
         super.removePlayer(player);
-        if(getInvisible()) {
-            if (player.isOnline()) {
-                Player player_on = (Player) player;
-                if(helmet_save.containsKey(player.getUniqueId())){
-                    ((Player) player).getInventory().setHelmet(helmet_save.get(player.getUniqueId()));
-                    helmet_save.remove(player.getUniqueId());
-                }
-            }
-        }
-        if(save.contains((Player) player)){
-            tp_save.remove((Player) player);
-            save.remove((Player) player);
+        UUID id = player.getUniqueId();
+        takenHelmets.remove(id);
+        savesLeft.remove(id);
+        savePoints.remove(id);
+        Player online = Bukkit.getPlayer(id);
+        if(racer && steady && online != null) {
+            showCage(online, false);
         }
     }
 
@@ -239,7 +250,10 @@ public class RaceGame extends AbstractGame {
     public void end(Player player) {
         if(hasEnded()) return;
         checkpointManager.deleteCheckpoints();
-        if(steady) cagePlayer(false);
+        if(steady) {
+            cagePlayer(false);
+            steady = false;
+        }
         super.end(player);
     }
     
@@ -263,9 +277,10 @@ public class RaceGame extends AbstractGame {
             for (Player player : getOnlinePlayers()) {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 15));
                 ItemStack helmet = player.getInventory().getHelmet();
-                if(helmet != null) {
-                    player.getInventory().setHelmet(new ItemStack(Material.AIR));
-                    helmet_save.put(player.getUniqueId(),helmet);
+                // Paper returns an empty item for no helmet, where 1.18 returned null
+                if(helmet != null && !helmet.getType().isAir()) {
+                    player.getInventory().setHelmet(null);
+                    takenHelmets.put(player.getUniqueId(),helmet);
                     sendHelmetRemoved(player);
                 }
             }
@@ -273,17 +288,16 @@ public class RaceGame extends AbstractGame {
         resetNextCheckpoints();
         cageLocations = getCageLocations(checkpointManager.getStart());
         cagePlayer(true);
-        final String title = ChatColor.RED+"start in";
-        TitleUtil.showTitleAll(getOnlinePlayers(), null, title,"",20,300,0);
+        showTitleToAll(null, Component.text("start in", NamedTextColor.RED), Component.empty(), times(20,300,0));
         timer = 11;
         goTask = lifecycle().repeat(() -> {
             if(timer>1) {
                 timer--;
-                TitleUtil.showTitleAll(getOnlinePlayers(), null, null, timer+"",0,300,0);
+                showSubtitleToAll(Component.text(timer+""), times(0,300,0));
             }
             else {
                 goTask.cancel();
-                TitleUtil.showTitleAll(getOnlinePlayers(), null, ChatColor.GREEN+"GO","",0,30,60);
+                showTitleToAll(null, Component.text("GO", NamedTextColor.GREEN), Component.empty(), times(0,30,60));
                 go();
             }
         }, 20, 20);
@@ -292,7 +306,7 @@ public class RaceGame extends AbstractGame {
     public void go() {
         steady = false;
         cagePlayer(false);
-        ((RaceGameScoreboard)getBoard()).startRace();
+        board().startRace();
     }
     
     public void stop() {
@@ -303,7 +317,7 @@ public class RaceGame extends AbstractGame {
         started = false;
         steady = false;
         finished = 0;
-        ((RaceGameScoreboard)getBoard()).stopRace();
+        board().stopRace();
     }
 
     public void TpToStart(Player player){
@@ -317,10 +331,11 @@ public class RaceGame extends AbstractGame {
 
     public void tp_Save(Player player) {
         if (getTPSave()) {
-            if (save.contains(player)) {
-                if (tp_save.containsKey(player.getUniqueId())) {
-                    forceTeleport(player, tp_save.get(player.getUniqueId()));
-                    save.remove(player);
+            UUID id = player.getUniqueId();
+            if (savesLeft.contains(id)) {
+                if (savePoints.containsKey(id)) {
+                    forceTeleport(player, savePoints.get(id));
+                    savesLeft.remove(id);
                 }
             } else {
                 sendNoSaveLeft(player);
@@ -329,8 +344,6 @@ public class RaceGame extends AbstractGame {
             sendNotAllowed(player);
         }
     }
-
-
 
     private void cagePlayer(boolean cage) {
         Checkpoint start = checkpointManager.getStart();
@@ -346,21 +359,7 @@ public class RaceGame extends AbstractGame {
                     teleportLoc.setYaw(start.getLocation().getYaw());
                     forceTeleport(player,teleportLoc);
                 }
-                for(Location loc: cageLocations) {
-                    BlockData blockData;
-                    if(cage) {
-                        if(loc.getBlock().isPassable()) {
-                            blockData=Material.BARRIER.createBlockData();
-                        }
-                        else {
-                            blockData=Material.BEDROCK.createBlockData();
-                        }
-                    }
-                    else {
-                        blockData=loc.getBlock().getBlockData();
-                    }
-                    player.sendBlockChange(loc, blockData);
-                }
+                showCage(player, cage);
                 if(!listIterator.hasNext()) {
                     listIterator=checkList.listIterator();
                 }
@@ -380,6 +379,25 @@ public class RaceGame extends AbstractGame {
 
 
             }
+        }
+    }
+
+    /** Sends the cage to the player's client (barrier where passable, else bedrock), or the real blocks again. */
+    private void showCage(Player player, boolean cage) {
+        for(Location loc: cageLocations) {
+            BlockData blockData;
+            if(cage) {
+                if(loc.getBlock().isPassable()) {
+                    blockData=Material.BARRIER.createBlockData();
+                }
+                else {
+                    blockData=Material.BEDROCK.createBlockData();
+                }
+            }
+            else {
+                blockData=loc.getBlock().getBlockData();
+            }
+            player.sendBlockChange(loc, blockData);
         }
     }
 
@@ -403,15 +421,15 @@ public class RaceGame extends AbstractGame {
     
     public void showStart() {
         autoShow = false;
-        ((RaceGameScoreboard) getBoard()).showStart();
+        board().showStart();
     }
     public void showFinish() {
         autoShow = false;
-        ((RaceGameScoreboard) getBoard()).showFinish();
+        board().showFinish();
     }
     public void showCheckpoint(int checkId) {
         autoShow = false;
-        ((RaceGameScoreboard) getBoard()).showCheckpoint(checkId);
+        board().showCheckpoint(checkId);
     }
     
     public void showAuto() {
@@ -425,29 +443,17 @@ public class RaceGame extends AbstractGame {
         }
     }
     
-    private int getNextCheckpoint(OfflinePlayer player) {
-        for(UUID search: nextCheckpoints.keySet()) {
-            if(player.getUniqueId().equals(search)) {
-                return nextCheckpoints.get(search);
-            }
-        }
-        nextCheckpoints.put(player.getUniqueId(), 1);
-        return 1;
+    private int getNextCheckpoint(UUID player) {
+        return nextCheckpoints.computeIfAbsent(player, p -> 1);
     }
     
-    private void incrementCheckpoint(OfflinePlayer player) {
-        for(UUID search: nextCheckpoints.keySet()) {
-            if(player.getUniqueId().equals(search)) {
-                nextCheckpoints.put(search, nextCheckpoints.get(search)+1);
-                return;
-            }
-        }
-        nextCheckpoints.put(player.getUniqueId(), 2);
+    private void incrementCheckpoint(UUID player) {
+        nextCheckpoints.merge(player, 2, (next, ignored) -> next + 1);
     }
     
     public boolean playerRacing() {
         for(Player player: getOnlinePlayers()) {
-            if(getNextCheckpoint(player)<checkpointManager.getCheckpoints().size()+2) {
+            if(getNextCheckpoint(player.getUniqueId())<checkpointManager.getCheckpoints().size()+2) {
                 return true;
             }
         }
@@ -456,13 +462,13 @@ public class RaceGame extends AbstractGame {
     
     @Override
     public String getGameChatTag(Player player) {
-        if(player.getUniqueId().equals(UUID.fromString("b8d1ce5c-2b38-428c-9bb8-c8ee6ad58c4b")))
-            return ChatColor.DARK_RED + "<Game Master ";
+        if(player.getUniqueId().equals(GAME_MASTER))
+            return LegacyText.toSection(Component.text("<Game Master ", NamedTextColor.DARK_RED));
         if(PluginData.isManager(player)) {
-            return ChatColor.DARK_AQUA + "<Manager "; 
+            return LegacyText.toSection(Component.text("<Manager ", NamedTextColor.DARK_AQUA));
         }
         else {
-            return ChatColor.BLUE + "<Racer: "; 
+            return LegacyText.toSection(Component.text("<Racer: ", NamedTextColor.BLUE));
         }
     }
     
@@ -485,41 +491,75 @@ public class RaceGame extends AbstractGame {
         return steady;
     }
 
+    private static Title.Times times(int fadeIn, int stay, int fadeOut) {
+        return Title.Times.times(Ticks.duration(fadeIn), Ticks.duration(stay), Ticks.duration(fadeOut));
+    }
+
+    /** A title to every racer online but one ({@code except}, which may be null), as TitleUtil's showTitleAll. */
+    private void showTitleToAll(Player except, Component title, Component subtitle, Title.Times times) {
+        Title shown = Title.title(title, subtitle, times);
+        for(Player player : getOnlinePlayers()) {
+            if(except == null || !player.getUniqueId().equals(except.getUniqueId())) {
+                player.showTitle(shown);
+            }
+        }
+    }
+
+    /** The times and a new subtitle, but no title: the title on screen stays, as 2.6.3's countdown did. */
+    private void showSubtitleToAll(Component subtitle, Title.Times times) {
+        for(Player player : getOnlinePlayers()) {
+            player.sendTitlePart(TitlePart.TIMES, times);
+            player.sendTitlePart(TitlePart.SUBTITLE, subtitle);
+        }
+    }
+
+    private RaceGameScoreboard board() {
+        return (RaceGameScoreboard) getBoard();
+    }
+
+    private HighscoreStore store() {
+        return plugin.highscores();
+    }
+
+    private Messages messages() {
+        return plugin.messages();
+    }
+
     private void sendNoSaveLeft(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You don´t have a save left.");
+        messages().sendError(player, "You don´t have a save left.");
     }
 
     private void sendHelmetRemoved(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "You will get your helmet back after the race.");
+        messages().sendInfo(player, "You will get your helmet back after the race.");
     }
 
     private void sendElytraRemoved(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "The elytra was put into your inventory.");
+        messages().sendInfo(player, "The elytra was put into your inventory.");
     }
 
     private void sendNotAllowed(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "This is not allowed.");
+        messages().sendError(player, "This is not allowed.");
     }
 
     private void sendNewPB(Player player, Integer PB){
         player.playEffect(player.getLocation(),Effect.FIREWORK_SHOOT,2);
-        PluginData.getMessageUtil().sendInfoMessage(player, "You got a new personal best with "+PB);
+        messages().sendInfo(player, "You got a new personal best with "+PB);
     }
 
     private void sendPB(Player player, Integer PB){
-        PluginData.getMessageUtil().sendInfoMessage(player, "Your personal best for this race is "+PB);
+        messages().sendInfo(player, "Your personal best for this race is "+PB);
     }
 
     private void sendTop5(Player player, String top5){
-        PluginData.getMessageUtil().sendInfoMessage(player, "These are the Top 5 "+top5);
+        messages().sendInfo(player, "These are the Top 5 "+top5);
     }
 
     private void newRecord(Player player){
-        PluginData.getMessageUtil().sendInfoMessage(player,"You broke the record of the race.");
+        messages().sendInfo(player,"You broke the record of the race.");
     }
 
     private void sendReset(Player player){
-        PluginData.getMessageUtil().sendInfoMessage(player,"Record of the race was reset.");
+        messages().sendInfo(player,"Record of the race was reset.");
     }
 
     public void setRaceName(String name){

@@ -306,32 +306,39 @@ public class CheckpointManager {
         return jCheckpoint;
     }
     
+    /**
+     * Loads the race file. A name with no file throws FileNotFoundException and logs nothing: the command answers
+     * "File not found.", and 2.6.3's stack trace for it (prod log, 2026-10-03) said nothing more. A file that can't
+     * be read or parsed is still logged.
+     */
     public void loadRace(File file) throws FileNotFoundException, ParseException{
+        String input;
         try {
-            String input;
-            try {
-                input = Files.readString(file.toPath(), StandardCharsets.UTF_8);
-            } catch (NoSuchFileException ex) {
-                throw new FileNotFoundException(file+" (No such file)");
-            } catch (IOException ex) {
-                throw new FileNotFoundException(ex.getMessage());
-            }
-            JSONObject jInput = (JSONObject) new JSONParser().parse(input);
-            
-            deleteCheckpoints();
-            checkpointCount = 0;
-            
-            start = loadCheckpoint((JSONObject)jInput.get("start"), gameName+"Start");
-            finish = loadCheckpoint((JSONObject)jInput.get("finish"), gameName+"Finish");
-            JSONArray jCheckpoints = (JSONArray) jInput.get("checkpoints");
-            for (Object jCheck : jCheckpoints) {
-                checkpoints.add(loadCheckpoint((JSONObject)jCheck,gameName+nextCheckpointName()));
-            }
-            setLables();
-        } catch (FileNotFoundException | ParseException ex) {
+            input = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        } catch (NoSuchFileException ex) {
+            throw new FileNotFoundException(file+" (No such file)");
+        } catch (IOException ex) {
+            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
+            throw new FileNotFoundException(ex.getMessage());
+        }
+        JSONObject jInput;
+        try {
+            jInput = (JSONObject) new JSONParser().parse(input);
+        } catch (ParseException ex) {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
             throw ex;
         }
+
+        deleteCheckpoints();
+        checkpointCount = 0;
+
+        start = loadCheckpoint((JSONObject)jInput.get("start"), gameName+"Start");
+        finish = loadCheckpoint((JSONObject)jInput.get("finish"), gameName+"Finish");
+        JSONArray jCheckpoints = (JSONArray) jInput.get("checkpoints");
+        for (Object jCheck : jCheckpoints) {
+            checkpoints.add(loadCheckpoint((JSONObject)jCheck,gameName+nextCheckpointName()));
+        }
+        setLables();
     }
     
     private Checkpoint loadCheckpoint(JSONObject jCheck, String name) {

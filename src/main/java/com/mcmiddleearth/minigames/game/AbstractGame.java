@@ -141,6 +141,11 @@ public abstract class AbstractGame {
         return lifecycle.later(runnable, delayTicks);
     }
 
+    /** Repeats the task until it is cancelled or this game ends. Returns null if nothing could be scheduled. */
+    public BukkitTask runRepeating(Runnable runnable, long delayTicks, long periodTicks) {
+        return lifecycle.repeat(runnable, delayTicks, periodTicks);
+    }
+
     public boolean hasEnded() {
         return ended;
     }
