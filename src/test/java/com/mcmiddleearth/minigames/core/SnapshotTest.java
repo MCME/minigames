@@ -197,6 +197,33 @@ class SnapshotTest extends MiniGamesTest {
         assertDressed(p);
     }
 
+    /**
+     * R35 (f, g): work a game owes with the snapshot runs at the rejoin, before the restore, once. When it fails, the
+     * player is restored all the same.
+     */
+    @Test
+    void workOwedWithTheSnapshotRunsOnceBeforeTheRestoreAndNeverBlocksIt() {
+        AbstractGame game = create(player("M1"), "hide", "g1");
+        PlayerMock p = player("P1");
+        dress(p);
+        game.addPlayer(p);
+        scramble(p);
+        p.disconnect();
+        game.end(null);
+        List<String> done = new java.util.ArrayList<>();
+        plugin.snapshots().oweBeforeRestore(p.getUniqueId(), back -> done.add("before: " + back.getGameMode()));
+        plugin.snapshots().oweBeforeRestore(p.getUniqueId(), back -> {
+            throw new IllegalStateException("a game's work failed");
+        });
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> server.addPlayer(p));
+
+        assertEquals(List.of("before: ADVENTURE"), done, "run before the restore");
+        assertDressed(p);
+        server.getPluginManager().callEvent(new PlayerJoinEvent(p, Component.empty()));
+        assertEquals(1, done.size(), "once");
+    }
+
     @Test
     void ownedSnapshotRestoredOnceOnRejoin() {
         AbstractGame game = create(player("M1"), "hide", "g1");

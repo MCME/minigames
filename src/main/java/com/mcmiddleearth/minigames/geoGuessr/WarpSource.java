@@ -59,8 +59,8 @@ public final class WarpSource {
 
     /**
      * Every warp file under the folder, links followed. A file or folder the walk can't read (an unreadable folder,
-     * a broken link, a link that loops back up the tree) is noted and skipped, and the walk goes on (R35 h): the
-     * whole read no longer comes back empty for one bad entry.
+     * a link that loops back up the tree) is noted and skipped, and the walk goes on (R35 h): the whole read no
+     * longer comes back empty for one bad entry. A broken link is no file, and is passed over as before.
      */
     private List<WarpPoint> read(Path folder, String worldName) {
         List<WarpPoint> warps = new ArrayList<>();

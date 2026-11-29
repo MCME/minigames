@@ -76,13 +76,17 @@ public final class SnapshotStore {
         owed.remove(p.getUniqueId());
         PlayerSnapshot snapshot = held.remove(p.getUniqueId());
         List<Consumer<Player>> work = beforeRestore.remove(p.getUniqueId());
-        if (work != null) {
-            for (Consumer<Player> owedWork : work) {
-                owedWork.accept(p);
+        try {
+            if (work != null) {
+                for (Consumer<Player> owedWork : work) {
+                    owedWork.accept(p);
+                }
             }
-        }
-        if (snapshot != null) {
-            snapshot.restore(p);
+        } finally {
+            // work that fails never keeps the player from getting their own state back
+            if (snapshot != null) {
+                snapshot.restore(p);
+            }
         }
     }
 }
