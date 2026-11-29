@@ -223,6 +223,19 @@ class GameLifecycleTest extends MiniGamesTest {
     }
 
     @Test
+    void scoreboardTimerStopsWhenGameEnds() {
+        PlayerMock manager = player("M1");
+        AbstractGame game = create(manager, "race", "r1");
+        long idle = pending();
+        ((com.mcmiddleearth.minigames.scoreboard.RaceGameScoreboard) game.getBoard()).startRace();
+        assertEquals(idle + 1, pending(), "the scoreboard's 20-tick timer is running");
+
+        run(manager, "game end");
+
+        assertEquals(0, pending(), "no task of the ended game is left, before its first run could cancel it");
+    }
+
+    @Test
     void lifecycleRefusesToScheduleOnceItsPluginIsDisabled() {
         Plugin other = MockBukkit.createMockPlugin("Other");
         GameLifecycle lifecycle = new GameLifecycle(other);

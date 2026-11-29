@@ -159,6 +159,7 @@ public abstract class AbstractGame {
         }
         PluginData.removeGame(this);
         lifecycle.close();
+        board.cancelTimers();
     }
 
     public int startTimer() {

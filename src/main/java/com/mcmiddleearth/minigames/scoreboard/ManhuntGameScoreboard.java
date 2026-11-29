@@ -103,4 +103,11 @@ public class ManhuntGameScoreboard extends GameScoreboard{
         hiddenPlayerScore.setScore(hiddenPlayerScore.getScore()-1);
         locatedPlayerScore.setScore(locatedPlayerScore.getScore()+1);
     }
+
+    @Override
+    public void cancelTimers() {
+        if(timerTask!=null) {
+            timerTask.cancel();
+        }
+    }
 }

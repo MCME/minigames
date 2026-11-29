@@ -122,4 +122,11 @@ public class GeoGuessrGameScoreboard extends GameScoreboard{
         }
         setRoundDisplay();
     }
+
+    @Override
+    public void cancelTimers() {
+        if(timerTask!=null) {
+            timerTask.cancel();
+        }
+    }
 }

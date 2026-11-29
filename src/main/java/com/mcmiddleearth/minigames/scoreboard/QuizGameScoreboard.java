@@ -142,4 +142,11 @@ public class QuizGameScoreboard extends GameScoreboard{
         unfinishedScore.setScore(unfinishedScore.getScore()-1);
     }
 
+
+    @Override
+    public void cancelTimers() {
+        if(timerTask!=null) {
+            timerTask.cancel();
+        }
+    }
 }

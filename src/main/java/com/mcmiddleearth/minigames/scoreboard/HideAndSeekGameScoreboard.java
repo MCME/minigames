@@ -116,4 +116,11 @@ public class HideAndSeekGameScoreboard extends GameScoreboard {
     }
     
 
+
+    @Override
+    public void cancelTimers() {
+        if(timerTask!=null) {
+            timerTask.cancel();
+        }
+    }
 }

@@ -146,4 +146,11 @@ public class RaceGameScoreboard extends GameScoreboard{
         checkObjectives.get(checkId-1).setDisplaySlot(DisplaySlot.SIDEBAR);
     }
     
+
+    @Override
+    public void cancelTimers() {
+        if(timerTask!=null) {
+            timerTask.cancel();
+        }
+    }
 }

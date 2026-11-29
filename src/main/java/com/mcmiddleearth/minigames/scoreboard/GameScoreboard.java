@@ -52,4 +52,8 @@ public class GameScoreboard {
     public Scoreboard getScoreboard() {
         return scoreboard;
     }
+
+    /** Cancels the repeating tasks this scoreboard started. Called when its game ends. */
+    public void cancelTimers() {
+    }
 }
