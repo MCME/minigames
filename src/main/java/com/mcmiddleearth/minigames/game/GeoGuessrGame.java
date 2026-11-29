@@ -35,6 +35,7 @@ import org.bukkit.scheduler.BukkitTask;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import static com.mcmiddleearth.minigames.data.PluginData.getGame;
@@ -79,6 +80,9 @@ public class GeoGuessrGame extends AbstractGame {
     private List<WarpPoint> picked = new ArrayList<>();
 
     private boolean loadingWarps = false;
+
+    /** The last warp read, done once its hop back to the main thread is scheduled. Tests wait on it. */
+    private CompletableFuture<?> warpRead = CompletableFuture.completedFuture(null);
 
     private final int defaultRoundNumber = 5;
 
@@ -215,7 +219,7 @@ public class GeoGuessrGame extends AbstractGame {
         }
         MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
         loadingWarps = true;
-        new WarpSource(plugin).load(warpsFolder(plugin), world.getName()).whenComplete((warps, error) -> {
+        warpRead = new WarpSource(plugin).load(warpsFolder(plugin), world.getName()).whenComplete((warps, error) -> {
             try {
                 if(!plugin.isEnabled()) {
                     return;
@@ -235,6 +239,19 @@ public class GeoGuessrGame extends AbstractGame {
             }
         });
         return true;
+    }
+
+    /** True from {@code /game ready} or a restart until the warps read off the main thread are back on it. */
+    boolean isLoadingWarps() {
+        return loadingWarps;
+    }
+
+    /**
+     * The last warp read: complete once the files are read and the hop back to the main thread is scheduled, so a
+     * test can wait for it instead of sleeping, then run one tick for the hop.
+     */
+    CompletableFuture<?> warpRead() {
+        return warpRead;
     }
 
     /** The world the game was created in. Unlike getWarp(), it is set from the start. */

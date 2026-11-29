@@ -12,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -71,12 +73,18 @@ class GeoGuessrReadyTest extends MiniGamesTest {
         }
     }
 
-    /** Lets the async read finish and the main-thread continuation run. */
-    private void settle() throws InterruptedException {
-        for (int i = 0; i < 50; i++) {
-            server.getScheduler().performTicks(1);
-            Thread.sleep(10);
+    /**
+     * Waits for the async read to finish and its hop to the main thread to be scheduled, then runs the tick that does
+     * the hop (R35 j: a wait on the result, where 50 ticks with a sleep each hoped the read was done by then).
+     */
+    private void settle() throws Exception {
+        try {
+            game.warpRead().get(10, TimeUnit.SECONDS);
+        } catch (ExecutionException readFailed) {
+            // the game logs it in the hop, and the test looks at what the game did
         }
+        server.getScheduler().performOneTick();
+        assertFalse(game.isLoadingWarps(), "the read is back on the main thread");
     }
 
     private List<String> ready() throws Exception {

@@ -114,16 +114,27 @@ class GeoGuessrGameTest extends MiniGamesTest {
                 + "\n  yaw: 0.0\n  pitch: 0.0\n");
     }
 
+    /**
+     * Waits for the game's async warp read and runs the tick of its hop back to the main thread (R35 j: a wait on
+     * the result, not a number of ticks with a sleep each).
+     */
+    private void settle(GeoGuessrGame g) throws Exception {
+        try {
+            g.warpRead().get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException readFailed) {
+            // the game logs it in the hop
+        }
+        server.getScheduler().performOneTick();
+        assertFalse(g.isLoadingWarps(), "the read is back on the main thread");
+    }
+
     /** Creates g1, readies it (the warp read is async), and lets P1 and P2 join. The host plays too. */
-    private void start() throws InterruptedException {
+    private void start() throws Exception {
         run(host, "game create geo g1");
         game = (GeoGuessrGame) PluginData.getGame("g1");
         assertNotNull(game);
         run(host, "game ready");
-        for (int i = 0; i < 50 && !game.isAnnounced(); i++) {
-            server.getScheduler().performTicks(1);
-            Thread.sleep(10);
-        }
+        settle(game);
         assertTrue(game.isAnnounced());
         p1 = member("P1");
         p2 = member("P2");
@@ -141,7 +152,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
 
     /** Another GeoGuessr game on the same server, readied by its own host in the area given ("a" = all). */
     private GeoGuessrGame otherGame(String name, RecordingPlayer manager, String area, RecordingPlayer... players)
-            throws InterruptedException {
+            throws Exception {
         run(manager, "game create geo " + name);
         GeoGuessrGame other = (GeoGuessrGame) PluginData.getGame(name);
         assertNotNull(other);
@@ -149,10 +160,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
             run(manager, "game setarea " + area);
         }
         run(manager, "game ready");
-        for (int i = 0; i < 50 && !other.isAnnounced(); i++) {
-            server.getScheduler().performTicks(1);
-            Thread.sleep(10);
-        }
+        settle(other);
         assertTrue(other.isAnnounced());
         for (RecordingPlayer p : players) {
             run(p, "game join " + name);
@@ -1192,10 +1200,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
         brightSign();
         round();
         run(host, "game restart");
-        for (int i = 0; i < 50; i++) {
-            server.getScheduler().performTicks(1);
-            Thread.sleep(10);
-        }
+        settle(game);
 
         server.getScheduler().performTicks(30 * 20);
 

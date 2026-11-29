@@ -1,5 +1,6 @@
 package com.mcmiddleearth.minigames.geoGuessr;
 
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -7,12 +8,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Handler;
 import java.util.logging.Level;
-import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -54,15 +52,49 @@ class WarpSourceTest extends MiniGamesTest {
         assertEquals(List.of("Moria Gate"), names(load(FIXTURES, "moria")));
     }
 
-    @Test
-    void followsSymlinks() throws Exception {
-        Path link = temp.resolve("warps");
+    /** A symbolic link, or the test is skipped where this system can't make one (Windows without developer mode). */
+    private static void link(Path link, Path target) {
         try {
-            Files.createSymbolicLink(link, FIXTURES.toAbsolutePath());
+            Files.createSymbolicLink(link, target);
         } catch (IOException | UnsupportedOperationException | SecurityException e) {
             assumeTrue(false, "cannot create a symlink here: " + e);
         }
-        assertEquals(3, load(link, "world").size());
+    }
+
+    @Test
+    void followsSymlinks() throws Exception {
+        Path link = temp.resolve("warps");
+        link(link, FIXTURES.toAbsolutePath());
+        try {
+            assertEquals(3, load(link, "world").size());
+        } finally {
+            // removed here, so JUnit's clean-up doesn't warn about a link that leads out of the temp folder
+            Files.delete(link);
+        }
+    }
+
+    /**
+     * R35 (h): one folder the walk can't enter (here a link back up the tree, a loop) is skipped, and the rest is
+     * read. Files.walk threw on it and the whole read came back empty.
+     */
+    @Test
+    void aFolderThatCannotBeReadIsSkippedAndTheRestRead() throws Exception {
+        Path folder = temp.resolve("loop");
+        Files.createDirectories(folder.resolve("survival"));
+        Files.copy(FIXTURES.resolve("survival").resolve("crossroads.yml"), folder.resolve("survival").resolve("a.yml"));
+        Files.copy(FIXTURES.resolve("survival").resolve("helms-deep.yml"), folder.resolve("z.yml"));
+        link(folder.resolve("survival").resolve("back"), folder.toAbsolutePath());
+        List<String> warnings;
+        List<WarpPoint> warps;
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            warps = load(folder, "world");
+            warnings = log.messagesAtLeast(Level.WARNING);
+        }
+
+        assertEquals(List.of("Crossroads", "Helm's Deep"), names(warps));
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).startsWith("GeoGuessr skipped 1 warp file(s) it could not read; the first was back: "
+                + "could not be read (java.nio.file.FileSystemLoopException"), warnings.get(0));
     }
 
     @Test
@@ -73,31 +105,31 @@ class WarpSourceTest extends MiniGamesTest {
         Files.writeString(folder.resolve("b-broken.yml"), "just text");
         Files.writeString(folder.resolve("c-nolocation.yml"), "name: X\ntype: PUBLIC\n");
         Files.copy(FIXTURES.resolve("survival").resolve("crossroads.yml"), folder.resolve("ok.yml"));
-        List<LogRecord> warnings = new ArrayList<>();
-        Handler handler = new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                if (record.getLevel().intValue() >= Level.WARNING.intValue()) {
-                    warnings.add(record);
-                }
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        plugin.getLogger().addHandler(handler);
-        try {
+        List<String> warnings;
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
             assertEquals(List.of("Crossroads"), names(load(folder, "world")));
-        } finally {
-            plugin.getLogger().removeHandler(handler);
+            warnings = log.messagesAtLeast(Level.WARNING);
         }
         assertEquals(1, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).getMessage().contains("a-broken.yml"), warnings.get(0).getMessage());
+        // R35 (i): the first failure's cause, not only its name
+        assertEquals("GeoGuessr skipped 3 warp file(s) it could not read; the first was a-broken.yml: not valid YAML "
+                + "(while parsing a flow sequence).", warnings.get(0));
+    }
+
+    /** R35 (i): a file that is YAML but no warp says so. */
+    @Test
+    void theWarnNamesAMissingKeyAsTheCause() throws Exception {
+        Path folder = temp.resolve("bad");
+        Files.createDirectories(folder);
+        Files.writeString(folder.resolve("a-nolocation.yml"), String.join("\n", "name: X", "type: PUBLIC", ""));
+        Files.writeString(folder.resolve("b-broken.yml"), "just text");
+        List<String> warnings;
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            assertEquals(List.of(), load(folder, "world"));
+            warnings = log.messagesAtLeast(Level.WARNING);
+        }
+        assertEquals(List.of("GeoGuessr skipped 2 warp file(s) it could not read; the first was a-nolocation.yml: "
+                + "it has no name, type or location (world, x, y and z)."), warnings);
     }
 
     @Test
