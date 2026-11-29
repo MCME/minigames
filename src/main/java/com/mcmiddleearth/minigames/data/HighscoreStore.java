@@ -3,12 +3,16 @@ package com.mcmiddleearth.minigames.data;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,14 +48,16 @@ public class HighscoreStore {
     private final Logger log;
     private final FileConfiguration wins;
     private final FileConfiguration raceTimes;
+    /** Files that failed to load: they are never written during this run, so the unreadable data survives. */
+    private final Set<Path> unreadable = new HashSet<>();
 
     /** Loads {@code highscore.yml} and {@code racetime.yml} from {@code dir}, adding the sections that are missing. */
     public HighscoreStore(Path dir, Logger log) {
         this.log = log;
         this.winsFile = dir.resolve("highscore.yml");
         this.raceTimesFile = dir.resolve("racetime.yml");
-        this.wins = YamlConfiguration.loadConfiguration(winsFile.toFile());
-        this.raceTimes = YamlConfiguration.loadConfiguration(raceTimesFile.toFile());
+        this.wins = load(winsFile);
+        this.raceTimes = load(raceTimesFile);
         boolean changed = false;
         List<String> games = Arrays.asList("hide", "geo", "race", "quiz", "manhunt");
         for (String game : games) {
@@ -70,7 +76,7 @@ public class HighscoreStore {
                 changed = true;
             }
         }
-        if (changed || !winsFile.toFile().exists()) {
+        if (changed || !Files.exists(winsFile)) {
             saveWins();
         }
     }
@@ -196,7 +202,25 @@ public class HighscoreStore {
         save(wins, winsFile);
     }
 
+    private FileConfiguration load(Path file) {
+        YamlConfiguration config = new YamlConfiguration();
+        if (Files.exists(file)) {
+            try {
+                config.load(file.toFile());
+            } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+                log.log(Level.SEVERE, file.getFileName() + " could not be read, so it will not be changed while the "
+                        + "server runs. Fix or move the file and restart. " + e);
+                unreadable.add(file);
+                return new YamlConfiguration();
+            }
+        }
+        return config;
+    }
+
     private void save(FileConfiguration config, Path file) {
+        if (unreadable.contains(file)) {
+            return;
+        }
         try {
             AtomicFiles.writeString(file, config.saveToString());
         } catch (IOException e) {

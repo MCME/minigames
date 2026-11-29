@@ -221,14 +221,45 @@ public class PluginData {
         } catch (FileNotFoundException ex) {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
         }
-        try {
-            questionSubmitGame.loadQuestionsFromJson(getSubmittedQuestionsFile());
-        } catch (FileNotFoundException | ParseException ex) {
-            Logger.getLogger(PluginData.class.getName()).log(Level.INFO, "No submitted questions found.");
-        }
+        loadSubmittedQuestions();
         werewolfBooksConfig = YamlConfiguration.loadConfiguration(new File(PluginData.getWerewolfDir(),"werewolfConfig.yml"));
     }
     
+    /**
+     * Loads submitted.json (the union of all its documents). The next submission rewrites the whole file from
+     * memory, so a file that did not load completely is first set aside as {@code submitted.json.unreadable-<time>},
+     * and is never overwritten.
+     */
+    static void loadSubmittedQuestions() {
+        File file = getSubmittedQuestionsFile();
+        Logger log = MiniGamesPlugin.getPluginInstance().getLogger();
+        if(!file.exists()) {
+            log.info("No submitted questions found.");
+            return;
+        }
+        try {
+            if(questionSubmitGame.loadSubmissionFile(file)) {
+                setAside(file, "ends in a cut-off document (the complete ones were loaded)", log);
+            }
+        } catch (IOException | ParseException | RuntimeException ex) {
+            setAside(file, "could not be loaded: "+ex, log);
+        }
+    }
+
+    private static void setAside(File file, String why, Logger log) {
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
+        java.nio.file.Path target = file.toPath().resolveSibling(file.getName()+".unreadable-"+stamp);
+        try {
+            for(int i = 1; java.nio.file.Files.exists(target); i++) {
+                target = file.toPath().resolveSibling(file.getName()+".unreadable-"+stamp+"-"+i);
+            }
+            java.nio.file.Files.move(file.toPath(), target);
+            log.warning(file.getName()+" "+why+". Moved to "+target.getFileName()+".");
+        } catch (IOException e) {
+            log.severe(file.getName()+" "+why+", and could not be moved aside: "+e);
+        }
+    }
+
     public static boolean areValidCategories(String categories) {
         for(Character letter: categories.toCharArray()) {
             boolean found = false;

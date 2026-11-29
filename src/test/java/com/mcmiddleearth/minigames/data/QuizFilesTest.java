@@ -127,4 +127,144 @@ class QuizFilesTest extends MiniGamesTest {
             assertTrue(files.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")));
         }
     }
+
+    private Path tableWithALatin1Byte() throws Exception {
+        Path table = PluginData.getQuestionDataTable().toPath();
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        for (int i = 1; i <= 5; i++) {
+            String line = "abc;3;Question " + i + (i == 3 ? " caf" : "?") + (i == 3 ? "" : ";c1;c2;c3;c4;B");
+            bytes.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (i == 3) {
+                bytes.write(0xE9); // Latin-1 e-acute: not UTF-8
+                bytes.write("?;c1;c2;c3;c4;B".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            bytes.write(10);
+        }
+        Files.write(table, bytes.toByteArray());
+        return table;
+    }
+
+    @Test
+    void tableRewriteRefusesAfterMalformedInput() throws Exception {
+        Path table = PluginData.getQuestionDataTable().toPath();
+        Files.copy(FIXTURES.resolve("questionTable.dat"), table, StandardCopyOption.REPLACE_EXISTING);
+        PlayerMock manager = player("Mgr1");
+        QuizGame game = quizGame(manager);
+        game.loadQuestionsFromDataFile(table.toFile(), new ArrayList<>(List.of(2)));
+        game.getQuestions().get(0).setQuestion("Edited?");
+        // the table gets a bad byte after the question was loaded (a Scanner reads nothing at all from such a file)
+        tableWithALatin1Byte();
+        byte[] before = Files.readAllBytes(table);
+
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> game.saveQuestionsToDataFile(table.toFile()));
+
+        org.junit.jupiter.api.Assertions.assertArrayEquals(before, Files.readAllBytes(table));
+    }
+
+    @Test
+    void tableLoadWarnsWhenReadingStoppedOnMalformedInput() throws Exception {
+        Path table = tableWithALatin1Byte();
+        List<String> warnings = new ArrayList<>();
+        plugin.getLogger().addHandler(new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                if (r.getLevel() == java.util.logging.Level.WARNING) {
+                    warnings.add(r.getMessage());
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        PlayerMock manager = player("Mgr1");
+        QuizGame game = quizGame(manager);
+
+        game.loadQuestionsFromDataFile(table.toFile(), new ArrayList<>(List.of(1, 2, 3, 4, 5)));
+
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("questionTable.dat")), warnings.toString());
+    }
+
+    private static String doc(int... numbers) {
+        StringBuilder sb = new StringBuilder("{\"questions\":[");
+        for (int i = 0; i < numbers.length; i++) {
+            sb.append(i == 0 ? "" : ",").append("{\"Question\":\"Q").append(numbers[i])
+                    .append("?\",\"Type\":\"Free\",\"Categories\":\"abc\",\"Answer\":\"A\"}");
+        }
+        return sb.append("],\"description\":\"Submitted quiz questions.\"}").toString();
+    }
+
+    private int submitted(String content) throws Exception {
+        Files.writeString(PluginData.getSubmittedQuestionsFile().toPath(), content);
+        PluginData.getQuestionSubmitGame().clearQuestions();
+        PluginData.loadSubmittedQuestions();
+        return PluginData.getQuestionSubmitGame().countQuestions();
+    }
+
+    @Test
+    void stackedSubmissionsLoadTheUnion() throws Exception {
+        // {q1}{q1,q2} across a restart, then a new document {q3}: nothing may be lost
+        assertEquals(3, submitted(doc(1) + doc(1, 2) + doc(3)));
+        assertTrue(PluginData.getSubmittedQuestionsFile().exists(), "a complete stack stays in place");
+        PluginData.getQuestionSubmitGame().clearQuestions();
+    }
+
+    @Test
+    void unreadableSubmissionsFileIsRenamedAsideNotOverwritten() throws Exception {
+        String bad = "{\"questions\":[{\"Question\":\"Q?\",\"Type\":\"Nonsense\",\"Answer\":\"A\"}]}";
+        assertEquals(0, submitted(bad));
+        Path dir = PluginData.getQuestionDir().toPath();
+        assertTrue(!Files.exists(PluginData.getSubmittedQuestionsFile().toPath()));
+        List<Path> aside;
+        try (Stream<Path> files = Files.list(dir)) {
+            aside = files.filter(p -> p.getFileName().toString().startsWith("submitted.json.unreadable-")).toList();
+        }
+        assertEquals(1, aside.size());
+        assertEquals(bad, Files.readString(aside.get(0)));
+
+        // a new submission now writes a fresh file and leaves the one set aside alone
+        PluginData.getQuestionSubmitGame().addQuestion(free(7), -1);
+        PluginData.getQuestionSubmitGame().saveQuestionsToJson(PluginData.getSubmittedQuestionsFile(), "d");
+        assertEquals(bad, Files.readString(aside.get(0)));
+        PluginData.getQuestionSubmitGame().clearQuestions();
+    }
+
+    @Test
+    void cutOffLastDocumentLoadsTheCompleteOnesAndSetsTheFileAside() throws Exception {
+        String content = doc(1, 2) + doc(3, 4).substring(0, 60);
+        assertEquals(2, submitted(content));
+        Path dir = PluginData.getQuestionDir().toPath();
+        assertTrue(!Files.exists(PluginData.getSubmittedQuestionsFile().toPath()));
+        try (Stream<Path> files = Files.list(dir)) {
+            List<Path> aside = files.filter(p -> p.getFileName().toString().startsWith("submitted.json.unreadable-")).toList();
+            assertEquals(1, aside.size());
+            assertEquals(content, Files.readString(aside.get(0)));
+        }
+        PluginData.getQuestionSubmitGame().clearQuestions();
+    }
+
+    @Test
+    void badBytesInASubmissionsFileSetItAside() throws Exception {
+        Files.write(PluginData.getSubmittedQuestionsFile().toPath(), new byte[] {'{', (byte) 0xE9, '}'});
+        PluginData.getQuestionSubmitGame().clearQuestions();
+        PluginData.loadSubmittedQuestions();
+        assertTrue(!Files.exists(PluginData.getSubmittedQuestionsFile().toPath()));
+    }
+
+    @Test
+    void reviewFilesLoadTheUnionToo() throws Exception {
+        Files.writeString(PluginData.getQuestionDir().toPath().resolve("r2026_10_29.json"), doc(1) + doc(1, 2));
+        PlayerMock manager = player("Mgr1");
+        QuizGame game = quizGame(manager);
+        plainMessages(manager);
+
+        run(manager, "game loadquiz r2026_10_29");
+
+        assertEquals(2, game.countQuestions());
+    }
 }

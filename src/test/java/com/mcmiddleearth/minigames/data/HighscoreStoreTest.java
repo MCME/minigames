@@ -131,4 +131,20 @@ class HighscoreStoreTest extends MiniGamesTest {
         assertEquals(1, top.size());
         assertEquals(2, top.values().iterator().next());
     }
+
+    @Test
+    void unreadableHighscoreFileIsNeverOverwritten() throws Exception {
+        byte[] broken = "hide: [unclosed seek: {: : bad: ] ] }}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Files.write(dir.resolve("highscore.yml"), broken);
+        Files.write(dir.resolve("racetime.yml"), broken);
+        HighscoreStore store = new HighscoreStore(dir, Logger.getLogger("HighscoreStoreTest.unreadable"));
+
+        store.setSeekWin(UUID.randomUUID());
+        store.getWins(UUID.randomUUID());
+        store.raceTimes().set("race.PB.x", 1);
+        store.saveRaceTimes();
+
+        org.junit.jupiter.api.Assertions.assertArrayEquals(broken, Files.readAllBytes(dir.resolve("highscore.yml")));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(broken, Files.readAllBytes(dir.resolve("racetime.yml")));
+    }
 }

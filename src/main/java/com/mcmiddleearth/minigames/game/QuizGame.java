@@ -396,8 +396,46 @@ public class QuizGame extends AbstractGame {
     public static void loadQuestionsFromJson(File file, List<AbstractQuestion> questions) 
                                         throws FileNotFoundException, ParseException {
         try {
-            JSONObject jInput = QuizJson.readLast(file.toPath(), MiniGamesPlugin.getPluginInstance().getLogger());
-            JSONArray jQuestions = (JSONArray) jInput.get("questions");
+            // R27: submission files hold the union of all their documents; quiz save files the last one.
+            JSONArray jQuestions = QuizJson.isSubmissionFile(file.getName())
+                    ? QuizJson.readUnion(file.toPath(), MiniGamesPlugin.getPluginInstance().getLogger()).questions()
+                    : (JSONArray) QuizJson.readLast(file.toPath(), MiniGamesPlugin.getPluginInstance().getLogger())
+                            .get("questions");
+            jsonToQuestions(jQuestions, questions);
+        } catch (FileNotFoundException | ParseException ex) {
+            //MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
+            throw ex;
+        } catch (IOException ex) {
+            // Any other read problem answers as an invalid file, as an unreadable file did before.
+            throw new FileNotFoundException(ex.getMessage());
+        }
+    }
+
+    /**
+     * Loads a submission file ({@code submitted.json}) into {@code questions}: the union of all its documents.
+     * Returns true when the file ends in a cut-off document, so the caller can set the original aside.
+     * Unlike the command's loader this lets every failure through, so nothing is ever overwritten after one.
+     */
+    public static boolean loadSubmissionFile(File file, List<AbstractQuestion> questions)
+            throws IOException, ParseException {
+        QuizJson.Union union = QuizJson.readUnion(file.toPath(), MiniGamesPlugin.getPluginInstance().getLogger());
+        List<AbstractQuestion> read = new ArrayList<>();
+        jsonToQuestions(union.questions(), read);
+        questions.addAll(read);
+        return union.incomplete();
+    }
+
+    public boolean loadSubmissionFile(File file) throws IOException, ParseException {
+        List<AbstractQuestion> read = new ArrayList<>();
+        boolean incomplete = loadSubmissionFile(file, read);
+        for(AbstractQuestion question : read) {
+            addQuestion(question, -1);
+        }
+        return incomplete;
+    }
+
+    private static void jsonToQuestions(JSONArray jQuestions, List<AbstractQuestion> questions) throws ParseException {
+        {
             for (Object questionObject : jQuestions) {
                     JSONObject jQuestion = (JSONObject) questionObject;
                 QuestionType type = QuestionType.getQuestionType((String) jQuestion.get("Type"));
@@ -431,12 +469,6 @@ public class QuizGame extends AbstractGame {
                 }
                 questions.add(newQuestion);
             }
-        } catch (FileNotFoundException | ParseException ex) {
-            //MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
-            throw ex;
-        } catch (IOException ex) {
-            // Any other read problem answers as an invalid file, as an unreadable file did before.
-            throw new FileNotFoundException(ex.getMessage());
         }
     }
 
@@ -477,6 +509,7 @@ public class QuizGame extends AbstractGame {
                         line++;
                     }
                 }
+                warnIfStoppedEarly(reader, file);
             }
         } catch (FileNotFoundException ex) {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
@@ -510,6 +543,7 @@ public class QuizGame extends AbstractGame {
                                         +". Question skipped. ");
                     }
                 }
+                warnIfStoppedEarly(reader, file);
                 found=newQuestions.size();
                 while(newQuestions.size()>maxNumber) {
                     //int random = new Double(Math.floor(Math.random()*newQuestions.size())).intValue();
@@ -619,32 +653,57 @@ public class QuizGame extends AbstractGame {
         try (PrintWriter writer = new PrintWriter(rewritten);
              Scanner reader = new Scanner(file, StandardCharsets.UTF_8.name())) {
             int line = 1;
-            for(AbstractQuestion question: saveQuestions) {
-                int id = question.getId();
-                if(id==0) {
-                    while(reader.hasNext()) {
-                        writer.println(reader.nextLine());
-                    }
-                    writer.println(questionToString(question));
-                } else {
-                    while(line<id) {
-                        writer.println(reader.nextLine());
+            try {
+                for(AbstractQuestion question: saveQuestions) {
+                    int id = question.getId();
+                    if(id==0) {
+                        while(reader.hasNext()) {
+                            writer.println(reader.nextLine());
+                        }
+                        writer.println(questionToString(question));
+                    } else {
+                        while(line<id) {
+                            writer.println(reader.nextLine());
+                            line++;
+                        }
+                        reader.nextLine();
+                        String str = questionToString(question);
+                        writer.println(str);
                         line++;
                     }
-                    reader.nextLine();
-                    String str = questionToString(question);
-                    writer.println(str);
-                    line++;
                 }
+                while(reader.hasNext()) {
+                    String str =reader.nextLine();
+                    writer.println(str);
+                }
+            } catch (NoSuchElementException ex) {
+                refuseIfMalformed(reader, file);
+                throw ex;
             }
-            while(reader.hasNext()) {
-                String str =reader.nextLine();
-                writer.println(str);
-            }
+            refuseIfMalformed(reader, file);
         }
         AtomicFiles.writeString(file.toPath(), rewritten.toString());
     }
     
+    /**
+     * A Scanner treats malformed input (a byte that is not UTF-8) as the end of the file. A rewrite that went on
+     * would cut the table there, and question ids are line numbers, so it refuses and writes nothing.
+     */
+    private static void refuseIfMalformed(Scanner reader, File file) throws IOException {
+        if(reader.ioException()!=null) {
+            throw new IOException("Table "+file.getName()+" holds bytes that are not UTF-8 (line "
+                    +"endings aside); nothing was written.", reader.ioException());
+        }
+    }
+
+    /** The loads keep 2.6.3's Scanner reading, but say so when it stopped early on malformed input. */
+    private static void warnIfStoppedEarly(Scanner reader, File file) {
+        if(reader.ioException()!=null) {
+            MiniGamesPlugin.getPluginInstance().getLogger().warning("Question table "+file.getName()
+                    +" holds bytes that are not UTF-8; reading stopped early, later questions were not loaded.");
+        }
+    }
+
     private String questionToString(AbstractQuestion question) {
         String line = question.getCategories()+";"+
                 +getQuestionTypeNumber(question.getType())+";"

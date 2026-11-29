@@ -1,6 +1,8 @@
 package com.mcmiddleearth.minigames.data;
 
+import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
+import org.json.simple.JSONValue;
 import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 
@@ -11,7 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Logger;
 
 /**
@@ -37,7 +41,9 @@ public final class QuizJson {
         } catch (NoSuchFileException e) {
             throw new FileNotFoundException(file + " (No such file)");
         }
-        List<String> documents = split(text);
+        Split parts = split0(text);
+        // An unfinished last document (a cut-off write) is no document: the parser reports it.
+        List<String> documents = parts.truncated() ? new ArrayList<>() : parts.documents();
         if (documents.size() > 1) {
             log.warning("Quiz file " + file.getFileName() + " holds " + documents.size()
                     + " JSON documents (an older version appended on every save). Loading the last one.");
@@ -50,8 +56,60 @@ public final class QuizJson {
         return (JSONObject) parsed;
     }
 
-    /** Splits text into its top-level {...} documents, ignoring braces inside strings. Empty when none start. */
-    private static List<String> split(String text) {
+    /** A submission file: {@code submitted.json}, or a review file {@code rYYYY_M_D[_n].json} made from it. */
+    public static boolean isSubmissionFile(String fileName) {
+        return fileName.equals("submitted.json") || fileName.matches("r\\d{4}_\\d{1,2}_\\d{1,2}(_\\d+)?\\.json");
+    }
+
+    /** The questions of every document of a file, without repeats, and whether the file ends in a cut-off one. */
+    public record Union(JSONArray questions, boolean incomplete) {
+    }
+
+    /**
+     * Reads a submission file: every complete document counts, and their questions are merged without repeats
+     * (equal JSON content). A cut-off last document is ignored and reported as {@code incomplete}. One WARN
+     * names the file when it holds more than one document or a cut-off one.
+     *
+     * @throws ParseException when no complete document can be read, or one of them is not valid JSON
+     */
+    public static Union readUnion(Path file, Logger log) throws IOException, ParseException {
+        String text;
+        try {
+            text = Files.readString(file, StandardCharsets.UTF_8);
+        } catch (NoSuchFileException e) {
+            throw new FileNotFoundException(file + " (No such file)");
+        }
+        Split split = split0(text);
+        if (split.documents().isEmpty()) {
+            throw new ParseException(ParseException.ERROR_UNEXPECTED_TOKEN, "no complete JSON document");
+        }
+        JSONArray merged = new JSONArray();
+        Set<String> seen = new HashSet<>();
+        for (String document : split.documents()) {
+            Object parsed = new JSONParser().parse(document);
+            Object questions = ((JSONObject) parsed).get("questions");
+            if (!(questions instanceof JSONArray array)) {
+                throw new ParseException(ParseException.ERROR_UNEXPECTED_TOKEN, "no questions");
+            }
+            for (Object question : array) {
+                if (seen.add(JSONValue.toJSONString(question))) {
+                    merged.add(question);
+                }
+            }
+        }
+        if (split.documents().size() > 1 || split.truncated()) {
+            log.warning("Submission file " + file.getFileName() + " holds " + split.documents().size()
+                    + " complete JSON documents" + (split.truncated() ? " and a cut-off one" : "")
+                    + ". Loading the questions of all of them.");
+        }
+        return new Union(merged, split.truncated());
+    }
+
+    private record Split(List<String> documents, boolean truncated) {
+    }
+
+    /** Splits text into its top-level {...} documents, ignoring braces inside strings. */
+    private static Split split0(String text) {
         List<String> documents = new ArrayList<>();
         int depth = 0;
         int start = -1;
@@ -74,7 +132,6 @@ public final class QuizJson {
                 documents.add(text.substring(start, i + 1));
             }
         }
-        // An unfinished last document (a cut-off write) is no document: the parser reports it.
-        return depth == 0 ? documents : new ArrayList<>();
+        return new Split(documents, depth != 0);
     }
 }
