@@ -145,7 +145,7 @@ public class RaceGame extends AbstractGame {
                     player.removePotionEffect(PotionEffectType.INVISIBILITY);
                     ItemStack helmet = takenHelmets.remove(id);
                     if(helmet != null) {
-                        player.getInventory().setHelmet(helmet);
+                        putHelmetBack(player, helmet);
                     }
                 }
                 int pb = store().racePersonalBest(timesRace, id);
@@ -228,10 +228,11 @@ public class RaceGame extends AbstractGame {
     }
 
     /**
-     * Leaves the race. A helmet taken at the start goes back on first, as in 2.6.3 (R36). Then the snapshot gives
-     * the player back their armour, effects and compass target, and takes back the items the race handed out: a
-     * helmet the player changed after joining moves into the inventory there, so it is never lost, and the same
-     * helmet is not doubled. A racer who leaves during the countdown also stops seeing the cage.
+     * Leaves the race. A helmet taken at the start goes back on first, as in 2.6.3 (R36), and whatever the racer
+     * wears by then moves into the inventory. Then the snapshot gives the player back their armour, effects and
+     * compass target, and takes back the items the race handed out: a helmet the player changed after joining moves
+     * into the inventory there, so it is never lost, and the same helmet is not doubled. A racer who leaves during
+     * the countdown also stops seeing the cage.
      */
     @Override
     public void removePlayer(OfflinePlayer player) {
@@ -240,7 +241,7 @@ public class RaceGame extends AbstractGame {
         Player online = Bukkit.getPlayer(id);
         ItemStack helmet = takenHelmets.remove(id);
         if(racer && helmet != null && online != null) {
-            giveHelmetBack(online, helmet);
+            putHelmetBack(online, helmet);
         }
         super.removePlayer(player);
         savesLeft.remove(id);
@@ -250,14 +251,21 @@ public class RaceGame extends AbstractGame {
         }
     }
 
-    /** On the head when it is free, else into the inventory, else at the player's feet. */
-    private static void giveHelmetBack(Player player, ItemStack helmet) {
+    /**
+     * Puts the helmet taken at the start back on the head, at the finish and on leaving. Whatever the racer wears by
+     * then (their own: the race marks no helmet) moves into the inventory, so nothing is deleted.
+     */
+    private static void putHelmetBack(Player player, ItemStack helmet) {
         ItemStack worn = player.getInventory().getHelmet();
-        if(worn == null || worn.getType().isAir()) {
-            player.getInventory().setHelmet(helmet);
-            return;
+        player.getInventory().setHelmet(helmet);
+        if(worn != null && !worn.getType().isAir()) {
+            store(player, worn);
         }
-        for(ItemStack left : player.getInventory().addItem(helmet).values()) {
+    }
+
+    /** Into the inventory, or at the player's feet when it is full. */
+    private static void store(Player player, ItemStack item) {
+        for(ItemStack left : player.getInventory().addItem(item).values()) {
             player.getWorld().dropItem(player.getLocation(), left);
         }
     }
@@ -296,7 +304,10 @@ public class RaceGame extends AbstractGame {
                 // Paper returns an empty item for no helmet, where 1.18 returned null
                 if(helmet != null && !helmet.getType().isAir()) {
                     player.getInventory().setHelmet(null);
-                    takenHelmets.put(player.getUniqueId(),helmet);
+                    if(takenHelmets.putIfAbsent(player.getUniqueId(),helmet) != null) {
+                        // a second start (after /game stop) never replaces the helmet held from the first
+                        store(player, helmet);
+                    }
                     sendHelmetRemoved(player);
                 }
             }

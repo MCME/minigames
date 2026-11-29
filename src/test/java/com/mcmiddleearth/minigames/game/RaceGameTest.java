@@ -638,6 +638,70 @@ class RaceGameTest extends MiniGamesTest {
         assertFalse(p.hasPotionEffect(PotionEffectType.INVISIBILITY));
     }
 
+    /** Fix round 2 (I1): the helmet given back at the finish never deletes what the racer wears by then. */
+    @Test
+    void finishingWhileWearingACapKeepsTheCap() {
+        RecordingPlayer manager = racer("Mgr");
+        raceSetByHand(manager, "r1", TRACK_X);
+        run(manager, "game ready");
+        RecordingPlayer p = racer("P1");
+        p.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        run(p, "game join r1");
+        startAndGo(manager);
+        p.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));   // put on from the racer's own inventory
+
+        moveTo(p, at(TRACK_X, CHECK_Z));
+        moveTo(p, at(TRACK_X, FINISH_Z));
+
+        assertEquals("Lid", nameOf(p.getInventory().getHelmet()), "the helmet taken at the start is back on");
+        assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1), "the Cap is kept");
+        assertEquals(1, count(p.getInventory(), Material.IRON_HELMET));
+    }
+
+    /** Fix round 2 (I1): a second start (after /game stop) never replaces the helmet held from the first. */
+    @Test
+    void stopAndStartWithANewHelmetKeepsBothHelmets() {
+        RecordingPlayer manager = racer("Mgr");
+        raceSetByHand(manager, "r1", TRACK_X);
+        run(manager, "game ready");
+        RecordingPlayer p = racer("P1");
+        run(p, "game join r1");   // bareheaded at join
+        p.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        startAndGo(manager);
+        run(manager, "game stop");
+        p.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));
+        startAndGo(manager);
+
+        run(p, "game leave");
+
+        assertTrue(p.getInventory().containsAtLeast(named(Material.IRON_HELMET, "Lid"), 1), "the first helmet");
+        assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1), "the second helmet");
+        assertEquals(1, count(p.getInventory(), Material.IRON_HELMET));
+        assertEquals(1, count(p.getInventory(), Material.GOLDEN_HELMET));
+        assertNull(nameOf(p.getInventory().getHelmet()), "bareheaded, as at join");
+    }
+
+    /** Fix round 2 (I1, review Minor 1): leaving with a head that is not free doesn't double the join helmet. */
+    @Test
+    void occupiedHeadLeaveDoesNotDoubleTheJoinHelmet() {
+        RecordingPlayer manager = racer("Mgr");
+        raceSetByHand(manager, "r1", TRACK_X);
+        run(manager, "game ready");
+        RecordingPlayer p = racer("P1");
+        RecordingPlayer p2 = racer("P2");
+        p.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        run(p, "game join r1");
+        run(p2, "game join r1");
+        startAndGo(manager);
+        p.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));
+
+        run(p, "game leave");
+
+        assertEquals("Lid", nameOf(p.getInventory().getHelmet()));
+        assertEquals(1, count(p.getInventory(), Material.IRON_HELMET), "one Lid, not two");
+        assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1));
+    }
+
     /** R36: a racer who swaps helmets between joining and the start gets both back, and loses neither. */
     @Test
     void changedHelmetIsMovedToInventoryNotLost() {
