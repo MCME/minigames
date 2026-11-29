@@ -52,8 +52,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * The seeker and the hiders are kept by UUID (fix 1.14), so the rules apply to the player who rejoined, and a seeker
  * who was offline when they were chosen can seek. The game hands out no items, so its snapshots hold no hotbar
  * slots. What it changes on a player is put back by the snapshot (fix 1.16): the game mode, flight, the seeker's
- * speed and the silence of the hiders. The game itself puts back the display name everybody joined with at the end of a round (2.6.3 wiped
- * nicknames). Titles go out as Adventure titles with TitleUtil's times.
+ * speed and the silence of the hiders. The game leaves names alone, where 2.6.3 wiped nicknames at the end of a round
+ * (R39). A {@code /game end} decides a running round before anybody is taken out, and a round whose last hiders left
+ * the game gives the seeker no win (R43). Titles go out as Adventure titles with TitleUtil's times.
  *
  * @author Eriol_Eandur
  */
@@ -80,6 +81,8 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     private UUID seeker;
     /** The players who have not been found, in the order they hid. */
     private final Set<UUID> hidden = new LinkedHashSet<>();
+    /** True when the last hiders of this round left the game or were kicked, so not all were found (R43). */
+    private boolean hidersLeft = false;
 
     private BukkitTask seekTask, stopTask;
 
@@ -148,6 +151,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         }
         this.hiding = true;
         this.seeking = false;
+        this.hidersLeft = false;
 
         bar.setTitle(barTitle(": Hiding"));
         bar.setProgress(1.0);
@@ -206,12 +210,13 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
             if(hidden.contains(player.getUniqueId())) {
                 unhidePlayer(player);
             }
-            MiniGamesPlugin.getPluginInstance().snapshots().restoreNames(player);
+            // 2.6.3 reset the display name to the plain name here; names are left alone now (R39)
             forceTeleport(player,getWarp());
             //bar.removePlayer(player);
         }
         this.seeking = false;
         this.hiding = false;
+        this.hidersLeft = false;
         Player onlineSeeker = seeker == null ? null : Bukkit.getPlayer(seeker);
         // A seeker who already left the game was given their own effects back by their snapshot: the speed they
         // have now is theirs.
@@ -220,6 +225,20 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         }
         seeker = null;
         scoreboard().stop();
+    }
+
+    /**
+     * Ends the game. A round still on is decided first, before anybody is taken out (R43): the removals would
+     * otherwise empty the hidden list and give the seeker, taken out last, a win for finding nobody. The hiders still
+     * hidden win, as at a timeout; 2.6.3's hidden list kept the hiders taken out, so the seeker never won here.
+     */
+    @Override
+    public void end(Player sender) {
+        if(hasEnded()) return;
+        if(hiding || seeking) {
+            stop();
+        }
+        super.end(sender);
     }
 
     private void hidePlayer(Player player) {
@@ -265,6 +284,10 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
             if(online != null) {
                 noCollisionTeam().removeEntry(online.getName());
                 map.show(online);
+            }
+            // the last ones hidden left rather than being found: the seeker can't win this round any more (R43)
+            if(hidden.isEmpty() && (hiding || seeking)) {
+                hidersLeft = true;
             }
         }
         if(player.getUniqueId().equals(seeker)) {
@@ -478,7 +501,9 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     private void sendStopSeekingMessage() {
         Player seekerPlayer = Bukkit.getPlayer(seeker);
         String seekerName = seekerName();
-        if(hidden.isEmpty()) {
+        // nobody hidden is left; but when the last ones left the game, the seeker did not find them (R43)
+        boolean foundAll = hidden.isEmpty() && !hidersLeft;
+        if(foundAll) {
             if(seekerPlayer != null) {
                 showTitle(seekerPlayer, Component.text("YOU WON", NamedTextColor.GOLD),
                           Component.text("You found all players."));
@@ -491,7 +516,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         }
         for(Player player : getOnlinePlayers()) {
             if(!player.getUniqueId().equals(seeker)) {
-                if(hidden.isEmpty()) {
+                if(foundAll) {
                     showTitle(player, Component.text("GAME OVER", NamedTextColor.BLUE),
                               Component.text(seekerName+" found all players."));
                 }

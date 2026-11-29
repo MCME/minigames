@@ -94,7 +94,7 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
 
     /**
      * Puts the display name and the tab list name back as recorded, for a game that resets names at the end of a
-     * round, where 2.6.3 wiped them (Hide and Seek and Manhunt). A name that was not recorded is left alone.
+     * round, where 2.6.3 wiped them (only Manhunt still does). A name that was not recorded is left alone.
      */
     public void restoreNames(Player p) {
         if (displayName != null) {

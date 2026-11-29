@@ -838,21 +838,22 @@ class HideAndSeekGameTest extends MiniGamesTest {
         a.playerListName(Component.text("Strider"));
         HideAndSeekGame game = hidingRound3(m, a, b);
         startSeeking();
+        // R39: Hide and Seek never touches names, so a rename by another plugin during the round stays
+        a.displayName(Component.text("Elessar"));
+        a.playerListName(Component.text("[King] Elessar"));
         a.setLocation(at(6, 0));
         m.setLocation(at(0, 6));
         moveTo(b, at(5.5, 0));
         moveTo(b, at(0, 5.5));
         assertFalse(game.isSeeking(), "the round is over");
 
-        assertEquals("Aragorn", plain(a.displayName()), "the round end keeps the nickname");
-        assertEquals("Strider", plain(a.playerListName()));
+        assertEquals("Elessar", plain(a.displayName()), "the round end leaves the name alone");
+        assertEquals("[King] Elessar", plain(a.playerListName()));
+        assertEquals("M", plain(m.displayName()));
 
-        // R39: another plugin renames A after the round; the game end leaves the names alone
-        a.displayName(Component.text("Elessar"));
-        a.playerListName(Component.text("[King] Elessar"));
         run(m, "game end");
 
-        assertEquals("Elessar", plain(a.displayName()));
+        assertEquals("Elessar", plain(a.displayName()), "so does the game end");
         assertEquals("[King] Elessar", plain(a.playerListName()));
     }
 
@@ -880,5 +881,109 @@ class HideAndSeekGameTest extends MiniGamesTest {
 
         assertFalse(game.isSeeking());
         assertEquals(1, wins("hide.seek", b.getUniqueId()), "the seeker found everybody who was left");
+    }
+
+    // ------------------------------------------------- fix round 2 (R43, R39)
+
+    /**
+     * R43: a {@code /game end} during a round decides the round before anybody is taken out, as 2.6.3's hidden list
+     * did (it kept the hiders taken out). Taking the hiders out first emptied the hidden list (R38) and gave the
+     * seeker, taken out last, a win for finding nobody. The hiders still hidden win, as at a timeout.
+     */
+    @Test
+    void gameEndMidRoundWithSeekerLastGivesNoSeekWin() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        HideAndSeekGame game = gameWith("g1", m, a, b, c);
+        run(m, "game seeker C");          // C joined last, so /game end takes them out last
+        run(m, "game hide 20 30 5");
+        ticks(2);
+        startSeeking();
+        a.setLocation(at(6, 0));
+        moveTo(c, at(5.5, 0));            // A is found; M and B are not
+        for (RecordingPlayer p : List.of(m, a, b, c)) {
+            p.takeTitleParts();
+        }
+
+        run(m, "game end");
+
+        assertTrue(game.hasEnded());
+        assertEquals(0, wins("hide.seek", c.getUniqueId()), "C found one of three");
+        assertTrue(c.takeTitleParts().contains("subtitle You found not all players."));
+        assertEquals(1, wins("hide.hide", m.getUniqueId()), "decided before anybody was taken out");
+        assertEquals(1, wins("hide.hide", b.getUniqueId()));
+        assertTrue(b.takeTitleParts().contains("subtitle C found you not."));
+        assertEquals(0, wins("hide.hide", a.getUniqueId()));
+    }
+
+    /**
+     * R43 (P62): when every hider left the game or was kicked, the seeker found nobody, so the round's end gives no
+     * seek win. The round runs on to its time, as before.
+     */
+    @Test
+    void allHidersLeavingGivesNoSeekWin() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        HideAndSeekGame game = gameWith("g1", m, a, b);
+        run(m, "game seeker M");
+        run(m, "game hide 20 30 5");
+        ticks(2);
+        startSeeking();
+
+        run(a, "game leave");
+        run(m, "game kick B");
+        assertTrue(game.isSeeking(), "the round runs on to its time");
+        m.takeTitleParts();
+        ticks(30 * 20);
+
+        assertFalse(game.isSeeking());
+        assertEquals(0, wins("hide.seek", m.getUniqueId()), "M found nobody");
+        assertEquals(sorted(List.of("times 20/80/20", "title §9GAME OVER", "subtitle You found not all players.")),
+                sorted(m.takeTitleParts()));
+        assertEquals(0, wins("hide.hide", a.getUniqueId()), "hiders who left don't win either");
+        assertEquals(0, wins("hide.hide", b.getUniqueId()));
+    }
+
+    /** R43: the same when the seeker found some, and the hiders still hidden then left: not all were found. */
+    @Test
+    void lastHiderLeavingAfterAFindGivesNoSeekWin() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        HideAndSeekGame game = gameWith("g1", m, a, b);
+        run(m, "game seeker M");
+        run(m, "game hide 20 30 5");
+        ticks(2);
+        startSeeking();
+        a.setLocation(at(6, 0));
+        moveTo(m, at(5.5, 0));            // A is found
+        run(b, "game leave");             // the last hider leaves
+        a.takeTitleParts();
+        ticks(30 * 20);
+
+        assertFalse(game.isSeeking());
+        assertEquals(0, wins("hide.seek", m.getUniqueId()), "B was never found");
+        assertEquals(sorted(List.of("times 20/80/20", "title §9GAME OVER", "subtitle M found you but not all players.")),
+                sorted(a.takeTitleParts()));
+    }
+
+    /** R39: Hide and Seek no longer resets names at the round end, so a nickname set during the round stays. */
+    @Test
+    void aNicknameSetMidRoundSurvivesTheRoundEnd() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        HideAndSeekGame game = hidingRound3(m, a, b);
+        a.displayName(Component.text("Strider"));         // another plugin renames them while they hide
+        b.playerListName(Component.text("[Seeker] B"));
+
+        ticks(100 + 30 * 20);                              // the round runs out
+
+        assertFalse(game.isSeeking());
+        assertEquals("Strider", plain(a.displayName()));
+        assertEquals("[Seeker] B", plain(b.playerListName()));
     }
 }

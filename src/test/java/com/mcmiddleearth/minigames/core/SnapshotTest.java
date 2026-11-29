@@ -93,8 +93,8 @@ class SnapshotTest extends MiniGamesTest {
 
     /**
      * R39: the restore leaves the names alone. A nickname or rank prefix another plugin sets during a game stays.
-     * The games whose round end reset names in 2.6.3 put the recorded ones back themselves, through
-     * {@link SnapshotStore#restoreNames}.
+     * Only Manhunt's round end still resets names (it wiped them in 2.6.3), and it puts the recorded ones back
+     * itself, through {@link SnapshotStore#restoreNames}.
      */
     @Test
     void endLeavesDisplayNameAndTabListNameAlone() {
