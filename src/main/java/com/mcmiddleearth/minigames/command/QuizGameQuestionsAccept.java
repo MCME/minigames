@@ -11,6 +11,8 @@ import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import java.io.IOException;
+import java.util.List;
+import java.util.stream.Collectors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.command.CommandSender;
@@ -50,6 +52,12 @@ public class QuizGameQuestionsAccept extends AbstractGameCommand {
         if (!isManager(player, quizGame)) {
             return;
         }
+        // R35 (b): a ';' or a line break from 2.6.3-era files would split a table line, so nothing is accepted
+        List<Integer> refused = quizGame.questionsTheTableCantHold();
+        if (!refused.isEmpty()) {
+            sendCantStoreMessage(player, refused);
+            return;
+        }
         try {
             quizGame.saveQuestionsToDataFile(PluginData.getQuestionDataTable());
             sendQuestionsSavedMessage(player);
@@ -59,6 +67,14 @@ public class QuizGameQuestionsAccept extends AbstractGameCommand {
         }
     }
     
+    private void sendCantStoreMessage(Player player, List<Integer> refused) {
+        String numbers = refused.stream().map(String::valueOf).collect(Collectors.joining(", "));
+        boolean one = refused.size() == 1;
+        messages().sendError(player, (one ? "Question " : "Questions ") + numbers + (one ? " holds" : " hold")
+                + " a ';' or a line break, which the question table can't store. Edit or remove "
+                + (one ? "it" : "them") + ", then accept again. Nothing was saved.");
+    }
+
     private void sendIOErrorMessage(Player player) {
         messages().sendError(player, "There was an error. Nothing was saved.");
     }

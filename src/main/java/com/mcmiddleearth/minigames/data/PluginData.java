@@ -50,6 +50,23 @@ public class PluginData {
     /** werewolfConfig.yml, as {@link #load()} read it. */
     private FileConfiguration werewolfBooksConfig = new YamlConfiguration();
 
+    /**
+     * True when submitted.json could not be loaded and could not be moved aside either: no submission may rewrite it
+     * while the server runs (R35 c), as {@link HighscoreStore} keeps an unreadable high score file.
+     */
+    private boolean submissionsReadOnly = false;
+
+    /** How a file that could not be loaded is moved aside. A test replaces it to make the move fail. */
+    interface MoveAside {
+        void move(java.nio.file.Path from, java.nio.file.Path to) throws IOException;
+    }
+
+    private MoveAside moveAside = (from, to) -> java.nio.file.Files.move(from, to);
+
+    void setMoveAsideForTests(MoveAside moveAside) {
+        this.moveAside = moveAside;
+    }
+
     /** The data of the plugin instance that is enabled now. */
     private static PluginData current() {
         return MiniGamesPlugin.getPluginInstance().data();
@@ -229,9 +246,11 @@ public class PluginData {
     /**
      * Loads submitted.json (the union of all its documents) into the plugin's submit quiz. The next submission
      * rewrites the whole file from memory, so a file that did not load completely is first set aside as
-     * {@code submitted.json.unreadable-<time>}, and is never overwritten.
+     * {@code submitted.json.unreadable-<time>}, and is never overwritten. When it can't be moved aside either, it
+     * stays where it is and submissions are refused until the server restarts (R35 c).
      */
     static void loadSubmittedQuestions(QuizGame submissions) {
+        current().submissionsReadOnly = false;
         File file = getSubmittedQuestionsFile();
         Logger log = MiniGamesPlugin.getPluginInstance().getLogger();
         if(!file.exists()) {
@@ -254,11 +273,18 @@ public class PluginData {
             for(int i = 1; java.nio.file.Files.exists(target); i++) {
                 target = file.toPath().resolveSibling(file.getName()+".unreadable-"+stamp+"-"+i);
             }
-            java.nio.file.Files.move(file.toPath(), target);
+            current().moveAside.move(file.toPath(), target);
             log.warning(file.getName()+" "+why+". Moved to "+target.getFileName()+".");
-        } catch (IOException e) {
-            log.severe(file.getName()+" "+why+", and could not be moved aside: "+e);
+        } catch (IOException | RuntimeException e) {
+            current().submissionsReadOnly = true;
+            log.severe(file.getName()+" "+why+", and could not be moved aside: "+e+". It will not be changed while "
+                    +"the server runs, so new submissions are refused. Fix or move the file and restart.");
         }
+    }
+
+    /** True when submitted.json must not be written during this run: see {@link #loadSubmittedQuestions}. */
+    public static boolean submissionsReadOnly() {
+        return current().submissionsReadOnly;
     }
 
     /**

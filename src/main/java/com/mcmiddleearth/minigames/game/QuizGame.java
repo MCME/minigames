@@ -988,7 +988,50 @@ public class QuizGame extends AbstractGame {
         return newQuestion;
     }
     
+    /**
+     * The questions questionTable.dat can't hold, numbered from 1 as {@code /game question list} numbers them. The
+     * table is one {@code ;}-separated line per question, with no escaping, so a {@code ;} or a line break in any of a
+     * question's texts would split its line (R35 b). The forms refuse a {@code ;} (R34), but 2.6.3's
+     * {@code submitted.json} and quiz files can still hold either.
+     */
+    public List<Integer> questionsTheTableCantHold() {
+        List<Integer> refused = new ArrayList<>();
+        for(int i = 0; i < questions.size(); i++) {
+            if(!fitsTheTable(questions.get(i))) {
+                refused.add(i + 1);
+            }
+        }
+        return refused;
+    }
+
+    private static boolean fitsTheTable(AbstractQuestion question) {
+        List<String> texts = new ArrayList<>(List.of(String.valueOf(question.getCategories()),
+                String.valueOf(question.getQuestion()), String.valueOf(question.getCorrectAnswer())));
+        if(question instanceof ChoiceQuestion choice && choice.getAnswers() != null) {
+            for(String answer : choice.getAnswers()) {
+                texts.add(String.valueOf(answer));
+            }
+        }
+        for(String text : texts) {
+            // the separator, and every line break a Scanner's nextLine() ends a line at
+            if(text.chars().anyMatch(c -> c == ';' || c == '\n' || c == '\r' || c == 0x85 || c == 0x2028
+                    || c == 0x2029)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Adds the quiz's new questions to the table and rewrites the lines of the ones loaded from it. Writes nothing,
+     * and throws, when a question can't go into the table ({@link #questionsTheTableCantHold()}): acceptquestions
+     * checks that first and says which.
+     */
     public void saveQuestionsToDataFile(File file) throws FileNotFoundException, IOException {
+        if(!questionsTheTableCantHold().isEmpty()) {
+            throw new IllegalStateException("Questions " + questionsTheTableCantHold() + " hold a ';' or a line "
+                    + "break, which " + file.getName() + " can't store; nothing was written.");
+        }
         for(AbstractQuestion question: questions) {
             if(question.getId()!=0) {
                 storeQuestionsToDataFile(file);

@@ -34,9 +34,10 @@ import java.util.logging.Level;
  * now plain decimal ({@code 010} is 10): 2.6.3 stored it as octal, a quirk of the Conversation API, as for answers;</li>
  * <li>categories: every character the first letter of a line of {@code questionCategories.dat}, case-sensitive.</li>
  * </ul>
- * One rule is new (R34): no field may hold a {@code ;}. {@code questionTable.dat} is {@code ;}-separated with no
- * escaping, so 2.6.3 accepted the {@code ;} and {@code acceptquestions} later split the line. It is checked before the
- * field's own rule.
+ * Two rules are new. No changed field may be longer than 256 characters once normalised (R35 a): the box holds 256,
+ * but a modified client can send more. And no field may hold a {@code ;} (R34): {@code questionTable.dat} is
+ * {@code ;}-separated with no escaping, so 2.6.3 accepted the {@code ;} and {@code acceptquestions} later split the
+ * line. Both are checked before the field's own rule.
  * The first error in field order is shown on the form again, with the values entered. A Cancel button replaces
  * {@code !cancel}. The edit form opens with the question's values, so {@code !keep} goes away: a field still holding
  * what it opened with keeps the stored value exactly as it was, unchecked, as {@code !keep} did. Values may now contain
@@ -83,6 +84,8 @@ public final class QuestionForms {
     private static final String NO_ANSWER = "[Invalid input] You did not type in an answer.";
     // R34: the question table's separator
     private static final String SEMICOLON = "[Invalid input] A question can't contain a ';'.";
+    // R35 (a): the box's limit, which a modified client can get past
+    private static final String TOO_LONG = "[Invalid input] A field can't be longer than " + BOX + " characters.";
 
     private static final String SUBMITTED_DESCRIPTION = "Submitted quiz questions.";
 
@@ -288,7 +291,9 @@ public final class QuestionForms {
                 return stored;
             }
             String value = TextAnswers.normalise(raw(key));
-            if (value.contains(";")) {
+            if (value.length() > BOX) {
+                fail(TOO_LONG);
+            } else if (value.contains(";")) {
                 fail(SEMICOLON);
             } else if (!valid.test(value)) {
                 fail(invalid);
@@ -301,6 +306,10 @@ public final class QuestionForms {
                 return stored;
             }
             String value = TextAnswers.normalise(raw(key));
+            if (value.length() > BOX) {
+                fail(TOO_LONG);
+                return 0;
+            }
             if (value.contains(";")) {
                 fail(SEMICOLON);
                 return 0;
@@ -356,6 +365,10 @@ public final class QuestionForms {
             ParsedQuestion parsed = parse(type, r);
             if (parsed.error() != null) {
                 return parsed.error();
+            }
+            if (PluginData.submissionsReadOnly()) {
+                // R35 (c): an unreadable submitted.json that could not be moved aside is never overwritten
+                return "There was an error. Nothing was saved.";
             }
             QuizGame submissions = plugin.submissions();
             List<AbstractQuestion> all = new ArrayList<>(submissions.getQuestions());

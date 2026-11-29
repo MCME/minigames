@@ -586,6 +586,56 @@ class QuestionFormsTest extends MiniGamesTest {
         assertEquals("B", stored.getAnswer());
     }
 
+    private static final String TOO_LONG = "[Invalid input] A field can't be longer than 256 characters.";
+
+    /**
+     * R35 (a): the client keeps a box to 256 characters, but a modified client can send more. A changed value is
+     * capped on the server too, after the spaces are collapsed, in every field of every type.
+     */
+    @Test
+    void aChangedValueLongerThan256IsRefused() {
+        String tooLong = "x".repeat(257);
+        for (String key : List.of("question", "answer", "categories")) {
+            Map<String, String> typed = freeValues("Q?", "A", "a");
+            typed.put(key, tooLong);
+            assertEquals(TOO_LONG, errorOf(QuestionType.FREE, typed), key);
+        }
+        for (String key : List.of("answer", "precision")) {
+            Map<String, String> typed = numberValues("How old?", "50", "5", "a");
+            typed.put(key, "1".repeat(257));
+            assertEquals(TOO_LONG, errorOf(QuestionType.NUMBER, typed), key);
+        }
+        for (String key : List.of("choice_a", "correct")) {
+            Map<String, String> typed = gandalf("b");
+            typed.put(key, tooLong);
+            assertEquals(TOO_LONG, errorOf(QuestionType.MULTI, typed), key);
+        }
+    }
+
+    /** R35 (a): the cap counts the value as it is saved, after trimming and collapsing the spaces. */
+    @Test
+    void theCapCountsTheNormalisedValue() {
+        String exactly = "y".repeat(256);
+        assertEquals(exactly, parsed(QuestionType.FREE, freeValues("   " + exactly + "   ", "A", "a")).getQuestion());
+        String spaced = "a" + " ".repeat(10) + "b".repeat(254);   // 265 typed, 256 once the run of spaces is one
+        assertEquals("a " + "b".repeat(254), parsed(QuestionType.FREE, freeValues(spaced, "A", "a")).getQuestion());
+    }
+
+    /** R35 (a): an edit that changes a field to more than 256 characters is refused and saves nothing. */
+    @Test
+    void anEditTooLongSavesNothing() {
+        FreeQuestion stored = new FreeQuestion("Q?", "A", "a");
+        game.addQuestion(stored, -1);
+        run(manager, "game question edit 1");
+        Map<String, String> typed = new HashMap<>(initials(form(manager)));
+        typed.put("answer", "z".repeat(300));
+
+        save(manager, typed);
+
+        assertEquals(TOO_LONG, form(manager).error());
+        assertEquals("A", stored.getAnswer());
+    }
+
     @Test
     void editOfAQuestionRemovedMeanwhileSavesNothing() {
         FreeQuestion first = new FreeQuestion("First?", "a", "a");
