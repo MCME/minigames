@@ -775,6 +775,43 @@ class QuizGameTest extends MiniGamesTest {
         assertEquals(1, quizWins(p1), "2.6.3 announces the winner when the game ends on the last question");
     }
 
+    /**
+     * R35 (n), R45's rule for Quiz: a server stop on the last question settles nothing. The question closes for the
+     * players still answering, and no quiz winner is announced or recorded; only {@code /game end}, or the quiz
+     * running out of questions, decides one.
+     */
+    @Test
+    void serverStopOnTheLastQuestionRecordsNoWinner() {
+        twoShuffles();
+        game.addQuestion(gandalf(), -1);
+        send();
+        click(p1, indexOf(choice(p1), "Maia"));
+        lines(p2);
+
+        plugin.endAllGamesForShutdown();
+
+        assertTrue(game.hasEnded());
+        assertEquals(List.of("[MiniGames] Question cancelled.", "[MiniGames] The game q1 ended."), lines(p2));
+        assertTrue(dialogs.closed().contains(p2.getUniqueId()));
+        assertEquals(0, quizWins(p1), "no winner at a server stop");
+    }
+
+    /** R35 (n): the same when the game ends on its own because its manager stayed offline. */
+    @Test
+    void managerOfflineEndOnTheLastQuestionRecordsNoWinner() {
+        twoShuffles();
+        game.addQuestion(gandalf(), -1);
+        run(manager, "game send 1000");        // open long enough for the manager check to end the game first
+        server.getScheduler().performOneTick();
+        click(p1, indexOf(choice(p1), "Maia"));
+        manager.disconnect();
+
+        server.getScheduler().performTicks(6000);   // the check runs every 3000 ticks and ends at the second miss
+
+        assertTrue(game.hasEnded(), "the game ended on its own");
+        assertEquals(0, quizWins(p1), "no winner when the manager went away");
+    }
+
     @Test
     void clearOnLastQuestionAnnouncesOnce() {
         twoShuffles();

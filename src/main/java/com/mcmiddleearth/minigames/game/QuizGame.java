@@ -598,6 +598,23 @@ public class QuizGame extends AbstractGame {
      * last question announced and wrote the quiz win twice. Here it happens once (fix 1.10).
      */
     public void stopQuestion() {
+        closeQuestion();
+        if(!hasNextQuestion()) {
+            bar.setTitle(LegacyText.toSection(Component.text("Quiz", NamedTextColor.YELLOW)));
+            if(!announceWinner(false)) {
+                Player manager = onlineManager();
+                if(manager!=null) {
+                    sendManagerWinnerInfo(manager);
+                }
+            }
+        }
+    }
+
+    /**
+     * Closes the question that is out without settling it: its timer stops, and everyone still answering gets
+     * "Question cancelled." and their dialog (if ours) closes. No winner is announced.
+     */
+    private void closeQuestion() {
         board().stopQuestion();
         if(roundTimer != null) {
             roundTimer.cancel();
@@ -616,15 +633,6 @@ public class QuizGame extends AbstractGame {
             board().playerFinished();
         }
         bar.setProgress(1.0);
-        if(!hasNextQuestion()) {
-            bar.setTitle(LegacyText.toSection(Component.text("Quiz", NamedTextColor.YELLOW)));
-            if(!announceWinner(false)) {
-                Player manager = onlineManager();
-                if(manager!=null) {
-                    sendManagerWinnerInfo(manager);
-                }
-            }
-        }
     }
     
     public boolean announceWinner(boolean allowEqual) {
@@ -683,9 +691,15 @@ public class QuizGame extends AbstractGame {
     @Override
     public void end(Player sender) {
         if(hasEnded()) return;
-        // As in 2.6.3, ending the game cancels everyone's question, and on the last question that announces the winner.
+        // As in 2.6.3, a /game end cancels everyone's question, and on the last question that announces the winner. A
+        // server stop or the manager going offline closes the question without a result, as in the other games (R45's
+        // rule, R35 n): only a /game end, or the quiz running out of questions, decides the quiz.
         if(isPlayerInQuestion()) {
-            stopQuestion();
+            if(endReason() == EndReason.COMMAND) {
+                stopQuestion();
+            } else {
+                closeQuestion();
+            }
         }
         for(Player player : getOnlinePlayers()){
             bar.removePlayer(player);
