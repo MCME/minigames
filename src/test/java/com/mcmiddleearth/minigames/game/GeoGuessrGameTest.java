@@ -8,6 +8,7 @@ import com.mcmiddleearth.minigames.input.FakeDialogPort;
 import com.mcmiddleearth.minigames.scoreboard.GeoGuessrGameScoreboard;
 import com.mcmiddleearth.minigames.testutil.LegacyReaders;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
+import com.mcmiddleearth.minigames.testutil.PaperChat;
 import com.mcmiddleearth.minigames.testutil.RecordingPlayer;
 import com.mcmiddleearth.minigames.testutil.TestClickCallbackProvider;
 import net.kyori.adventure.text.Component;
@@ -30,6 +31,7 @@ import org.bukkit.scoreboard.Objective;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -279,7 +281,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
 
         for (RecordingPlayer p : List.of(host, p1, p2)) {
             assertEquals(List.of("[MiniGames] Click here to get the Warpbook", "[Hint] Click [Guess] to type your answer.",
-                    "[MiniGames] Type the correct warp in."), lines(p));
+                    "[MiniGames] Type the correct warp in the [Guess] box, not in chat."), lines(p));
             assertEquals(new Location(world, 1000, 70, 1000), p.getLocation().toBlockLocation(), "teleported first");
             assertNull(dialogs.last(p), "nothing opens by itself: the player looks around first");
         }
@@ -438,6 +440,79 @@ class GeoGuessrGameTest extends MiniGamesTest {
         assertTrue(logged.stream().noneMatch(l -> l.contains("Rivendell")), logged.toString());
     }
 
+    // ---------------------------------------------------------------- public chat (R41)
+
+    @Test
+    void publicChatDuringAnOpenGuessIsBlockedWithANotice() throws Exception {
+        start();
+        PaperChat.Relay relay = PaperChat.relay(server, MockBukkit.createMockPlugin("ChatRelay"));
+        round();
+        lines(p1);
+        lines(p2);
+        lines(host);
+
+        PaperChat.Result result = PaperChat.chat(server, p1, "Helm's Deep");
+
+        assertTrue(result.legacyCancelled(), "cancelled before a legacy chat listener can pass it on");
+        assertTrue(result.cancelled());
+        assertEquals(List.of(), relay.legacy);
+        assertEquals(List.of(), relay.modern);
+        assertEquals(List.of("[MiniGames] Your message wasn't sent: use [Guess] to answer."), lines(p1));
+        assertEquals(List.of(), lines(p2));
+        assertEquals(List.of(), lines(host));
+        assertEquals(0, score(p1), "a chat line is never taken as the guess");
+        assertNull(dialogs.last(p1));
+        clickGuess(p1);                     // the notice's own [Guess] button opens the dialog
+        assertEquals("Where are you?\n30 seconds to answer", text(p1).body());
+    }
+
+    @Test
+    void chatAfterGuessingGoesThrough() throws Exception {
+        start();
+        PaperChat.Relay relay = PaperChat.relay(server, MockBukkit.createMockPlugin("ChatRelay"));
+        round();
+        guess(p1, "Bree");
+        lines(p1);
+
+        PaperChat.Result result = PaperChat.chat(server, p1, "gg");
+
+        assertFalse(result.legacyCancelled());
+        assertFalse(result.cancelled());
+        assertEquals(List.of("P1: gg"), relay.legacy);
+        assertEquals(List.of("P1: gg"), relay.modern);
+        assertEquals(List.of(), lines(p1));
+
+        server.getScheduler().performTicks(30 * 20);    // the round ends for P2 and the host
+        assertFalse(PaperChat.chat(server, p2, "close one").cancelled());
+    }
+
+    @Test
+    void otherPlayersChatIsUntouched() throws Exception {
+        start();
+        RecordingPlayer outsider = member("Outsider");
+        RecordingPlayer spectator = member("Spec");
+        run(spectator, "game spectate g1");
+        round();
+        lines(outsider);
+        lines(spectator);
+
+        assertFalse(PaperChat.chat(server, outsider, "Helm's Deep?").cancelled());
+        assertFalse(PaperChat.chat(server, spectator, "they're at Helm's Deep").cancelled());
+        assertEquals(List.of(), lines(outsider));
+        assertEquals(List.of(), lines(spectator));
+    }
+
+    @Test
+    void chatIsFreeAgainAfterLeavingOrTheGameEnd() throws Exception {
+        start();
+        round();
+        run(p1, "game leave");
+        assertFalse(PaperChat.chat(server, p1, "bye").cancelled(), "a leaver's guess is cancelled, so is the guard");
+        run(host, "game end");
+        assertFalse(PaperChat.chat(server, p2, "gg").cancelled());
+        assertFalse(PaperChat.chat(server, host, "thanks all").cancelled());
+    }
+
     // ---------------------------------------------------------------- the time limit and the round's end
 
     @Test
@@ -582,7 +657,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
         server.getScheduler().performTicks(2 * 20 + 1);
 
         assertEquals(List.of("[MiniGames] Click here to get the Warpbook", "[Hint] Click [Guess] to type your answer.",
-                "[MiniGames] Type the correct warp in."), lines(p1));
+                "[MiniGames] Type the correct warp in the [Guess] box, not in chat."), lines(p1));
         assertEquals("Round 1 / 2", plain(game.getBoard().getScoreboard().getObjective("geo").displayName()));
     }
 
@@ -621,7 +696,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
 
         assertSame(confirmation, dialogs.last(p1), "no guess dialog on top of the form");
         assertEquals(List.of("[MiniGames] Click here to get the Warpbook", "[Hint] Click [Guess] to type your answer.",
-                "[MiniGames] Type the correct warp in."), lines(p1));
+                "[MiniGames] Type the correct warp in the [Guess] box, not in chat."), lines(p1));
         assertTrue(plugin.dialogTracker().hasOurForm(p1.getUniqueId()), "the form is still open");
 
         clickGuess(p1);

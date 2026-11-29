@@ -11,6 +11,7 @@ import com.mcmiddleearth.minigames.core.SnapshotStore;
 import com.mcmiddleearth.minigames.command.GameCommandExecutor;
 import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.input.ChatGuard;
 import com.mcmiddleearth.minigames.input.Confirmations;
 import com.mcmiddleearth.minigames.input.DialogPort;
 import com.mcmiddleearth.minigames.input.DialogTracker;
@@ -49,6 +50,7 @@ public class MiniGamesPlugin extends JavaPlugin{
     private HighscoreStore highscores;
     private DialogPort dialogs = new PaperDialogPort(this);
     private final DialogTracker dialogTracker = new DialogTracker(this::dialogs, messages, this::getLogger);
+    private final ChatGuard chatGuard = new ChatGuard();
     private final Confirmations confirmations = new Confirmations(this);
     private final Forms forms = new Forms(this);
     private final QuestionForms questionForms = new QuestionForms(this);
@@ -80,8 +82,11 @@ public class MiniGamesPlugin extends JavaPlugin{
             @EventHandler
             public void onQuit(PlayerQuitEvent event) {
                 dialogTracker.cleared(event.getPlayer().getUniqueId());
+                chatGuard.clear(event.getPlayer().getUniqueId());
             }
         }, this);
+        // R41: an open question's or guess's chat line never reaches public chat
+        getServer().getPluginManager().registerEvents(chatGuard, this);
         GameCommandExecutor gameCommands = new GameCommandExecutor();
         gameCommands.registerListeners(this);
         getCommand("game").setExecutor(gameCommands);
@@ -175,6 +180,11 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** What MiniGames last showed each player, so it only ever closes its own dialog. */
     public DialogTracker dialogTracker() {
         return dialogTracker;
+    }
+
+    /** Holds back the public chat of players who have a quiz question or a GeoGuessr guess open (R41). */
+    public ChatGuard chatGuard() {
+        return chatGuard;
     }
 
     /** Yes/no questions (fix 1.12). */

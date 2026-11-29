@@ -11,6 +11,7 @@ import com.mcmiddleearth.minigames.quizQuestion.NumberQuestion;
 import com.mcmiddleearth.minigames.quizQuestion.SingleChoiceQuestion;
 import com.mcmiddleearth.minigames.scoreboard.QuizGameScoreboard;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
+import com.mcmiddleearth.minigames.testutil.PaperChat;
 import com.mcmiddleearth.minigames.testutil.TestClickCallbackProvider;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -22,6 +23,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionAttachmentInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.ArrayDeque;
@@ -526,6 +528,57 @@ class QuizGameTest extends MiniGamesTest {
         assertEquals(List.of(), lines(spectator));
         assertNull(server.getConsoleSender().nextComponentMessage());
         assertTrue(logged.stream().noneMatch(l -> l.contains("Glamdring")), logged.toString());
+    }
+
+    @Test
+    void publicChatDuringAnOpenQuestionIsBlockedWithANotice() {
+        PaperChat.Relay relay = PaperChat.relay(server, MockBukkit.createMockPlugin("ChatRelay"));
+        twoShuffles();
+        game.addQuestion(gandalf(), -1);
+        send();
+        lines(p1);
+        lines(p2);
+        lines(manager);
+
+        PaperChat.Result result = PaperChat.chat(server, p1, "Maia");
+
+        assertTrue(result.legacyCancelled(), "cancelled before a legacy chat listener can pass it on");
+        assertTrue(result.cancelled());
+        assertEquals(List.of(), relay.legacy);
+        assertEquals(List.of(), relay.modern);
+        assertEquals(List.of("[MiniGames] Your message wasn't sent: use [Answer] to answer."), lines(p1));
+        assertEquals(List.of(), lines(p2));
+        assertEquals(List.of(), lines(manager));
+        assertEquals(0, score(p1), "a chat line is never taken as the answer");
+        assertTrue(game.getPlayersInQuestion().contains(p1));
+
+        click(p1, indexOf(choice(p1), "Maia"));
+        lines(p1);
+        assertFalse(PaperChat.chat(server, p1, "easy one").cancelled(), "after answering, chat goes through");
+        assertEquals(List.of("P1: easy one"), relay.modern);
+        assertFalse(PaperChat.chat(server, manager, "nice").cancelled(), "a manager who isn't answering chats freely");
+    }
+
+    @Test
+    void chatIsFreeAgainWhenTheQuestionTimesOut() {
+        game.addQuestion(gandalf(), -1);
+        send();
+        assertTrue(PaperChat.chat(server, p2, "Maia").cancelled());
+
+        server.getScheduler().performTicks(30 * 20);
+
+        assertFalse(PaperChat.chat(server, p2, "Maia").cancelled());
+    }
+
+    @Test
+    void chatIsFreeAgainWhenTheQuizEnds() {
+        game.addQuestion(gandalf(), -1);
+        send();
+
+        run(manager, "game end");
+
+        assertFalse(PaperChat.chat(server, p1, "gg").cancelled());
+        assertFalse(PaperChat.chat(server, p2, "gg").cancelled());
     }
 
     // ---------------------------------------------------------------- who gets the question

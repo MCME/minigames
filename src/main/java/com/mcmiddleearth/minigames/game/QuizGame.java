@@ -286,7 +286,12 @@ public class QuizGame extends AbstractGame {
             boolean busy = tracker.hasOurForm(player.getUniqueId());
             // 2.6.3's Effect.CLICK1, which paper-api 26.2 deprecates as an alias of DISPENSER_FAIL (level event 1001)
             player.playEffect(player.getLocation(), Effect.DISPENSER_FAIL,0);
-            player.sendMessage(questionLine(asked));
+            Component button = answerButton(asked);
+            player.sendMessage(questionLine(asked, button));
+            // R41: an answer typed in public chat out of habit is held back, and the player is told where to answer
+            plugin.chatGuard().guard(asked.player, asked, messages().errorLine(Component.text()
+                    .append(Component.text("Your message wasn't sent: use ")).append(button)
+                    .append(Component.text(" to answer.")).build()));
             if(!busy) {
                 showQuestion(player, asked, null, "");
             }
@@ -363,10 +368,14 @@ public class QuizGame extends AbstractGame {
         return question.getType() == QuestionType.SINGLE;
     }
 
-    /** "[Question] <question> [Answer]": the question in 2.6.3's colours, and the button that opens it again. */
-    private Component questionLine(Asked asked) {
-        Component button = ChatButtons.button(plugin, "Answer", Duration.ofSeconds(roundSeconds),
+    /** The [Answer] button that opens the player's question again. The chat-guard notice reuses it. */
+    private Component answerButton(Asked asked) {
+        return ChatButtons.button(plugin, "Answer", Duration.ofSeconds(roundSeconds),
                 ChatButtons.UNLIMITED_USES, clicker -> reopen(clicker, asked));
+    }
+
+    /** "[Question] <question> [Answer]": the question in 2.6.3's colours, and the button that opens it again. */
+    private Component questionLine(Asked asked, Component button) {
         return Component.text()
                 .append(Component.text("[Question] ", NamedTextColor.YELLOW))
                 .append(Component.text(asked.question.getQuestion(), NamedTextColor.GOLD))
@@ -546,6 +555,7 @@ public class QuizGame extends AbstractGame {
      */
     private void finish(Asked asked) {
         if(playersInQuestion.remove(asked.player, asked)) {
+            plugin.chatGuard().release(asked.player, asked);
             DialogTracker tracker = plugin.dialogTracker();
             if(tracker.isOurs(asked.player, asked)) {
                 tracker.cleared(asked.player);
@@ -602,6 +612,7 @@ public class QuizGame extends AbstractGame {
                 messages().sendInfo(p, "Question cancelled.");
             }
             playersInQuestion.remove(asked.player);
+            plugin.chatGuard().release(asked.player, asked);
             board().playerFinished();
         }
         bar.setProgress(1.0);

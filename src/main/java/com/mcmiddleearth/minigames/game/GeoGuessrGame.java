@@ -397,16 +397,26 @@ public class GeoGuessrGame extends AbstractGame {
             Guess guess = new Guess(player.getUniqueId(), thisRound);
             playersInRound.put(player.getUniqueId(), guess);
             giveWarpbook(player);
-            player.sendMessage(guessLine(guess));
-            messages().sendInfo(player, "Type the correct warp in.");
+            Component button = guessButton(guess);
+            player.sendMessage(guessLine(button));
+            // 2.6.3 said "Type the correct warp in." while its conversation took the next chat line (R41)
+            messages().sendInfo(player, "Type the correct warp in the [Guess] box, not in chat.");
+            // R41: a guess typed in public chat out of habit is held back, and the player is told where to guess
+            plugin.chatGuard().guard(guess.player, guess, messages().errorLine(Component.text()
+                    .append(Component.text("Your message wasn't sent: use ")).append(button)
+                    .append(Component.text(" to answer.")).build()));
         }
         row--;
     }
 
-    /** "[Hint] Click [Guess] to type your answer.", in 2.6.3's hint colour; the button opens the guess dialog. */
-    private Component guessLine(Guess guess) {
-        Component button = ChatButtons.button(plugin, "Guess", Duration.ofSeconds(Math.max(1, guess.round.seconds)),
+    /** The [Guess] button that opens the player's guess dialog. The chat-guard notice reuses it. */
+    private Component guessButton(Guess guess) {
+        return ChatButtons.button(plugin, "Guess", Duration.ofSeconds(Math.max(1, guess.round.seconds)),
                 ChatButtons.UNLIMITED_USES, clicker -> openGuess(clicker, guess));
+    }
+
+    /** "[Hint] Click [Guess] to type your answer.", in 2.6.3's hint colour. */
+    private Component guessLine(Component button) {
         return Component.text()
                 .append(Component.text("[Hint] Click ", NamedTextColor.DARK_GREEN))
                 .append(button)
@@ -517,6 +527,7 @@ public class GeoGuessrGame extends AbstractGame {
      */
     private void finish(Guess guess) {
         if (playersInRound.remove(guess.player, guess)) {
+            plugin.chatGuard().release(guess.player, guess);
             DialogTracker tracker = plugin.dialogTracker();
             if (tracker.isOurs(guess.player, guess)) {
                 tracker.cleared(guess.player);
@@ -579,6 +590,7 @@ public class GeoGuessrGame extends AbstractGame {
                 messages().sendInfo(p, "Round cancelled.");
             }
             playersInRound.remove(guess.player);
+            plugin.chatGuard().release(guess.player, guess);
             board().playerFinished();
         }
         endRound();
