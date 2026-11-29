@@ -6,9 +6,9 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import org.mariadb.jdbc.MySQLDataSource;
 
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -34,7 +34,7 @@ public class GeoGuessrWarps {
     private final String dbIp;
     private final int port;
 
-    private final MySQLDataSource dataBase;
+    private final String dataBaseUrl;
 
     private Connection dbConnection;
 
@@ -59,7 +59,7 @@ public class GeoGuessrWarps {
         dbName = dbConfig.getString("name");
         dbIp = dbConfig.getString("ip");
         port = dbConfig.getInt("port");
-        dataBase = new MySQLDataSource(dbIp, port, dbName);
+        dataBaseUrl = "jdbc:mariadb://" + dbIp + ":" + port + "/" + dbName;
         connect();
 
         keepAliveTask = new BukkitRunnable() {
@@ -108,7 +108,7 @@ public class GeoGuessrWarps {
 
     private synchronized void connect() {
         try {
-            dbConnection = dataBase.getConnection(dbUser, dbPassword);
+            dbConnection = DriverManager.getConnection(dataBaseUrl, dbUser, dbPassword);
             getWarp = dbConnection.prepareStatement("SELECT warp.name, warp.x, warp.y, warp.z FROM warp WHERE warp.type = 1 AND warp.world_id = ?");
             getWarp.setQueryTimeout(1);
             getRows = dbConnection.prepareStatement("SELECT COUNT(warp.name) FROM warp WHERE warp.type = 1 AND warp.world_id = ?");

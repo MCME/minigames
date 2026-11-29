@@ -23,7 +23,7 @@ public class GameDelete extends AbstractCommand implements Confirmationable{
     public GameDelete(String... permissionNodes) {
         super(2, true, permissionNodes);
         setShortDescription(": Deletes saved minigame files.");
-        setUsageDescription(" quiz|race|marker|golf|pvp <filename>: Deletes a quiz, race, marker, golf or pvp data file with name <filename>.");
+        setUsageDescription(" quiz|race|marker <filename>: Deletes a quiz, race or marker data file with name <filename>.");
     }
     
     @Override
@@ -34,10 +34,6 @@ public class GameDelete extends AbstractCommand implements Confirmationable{
             file = new File(PluginData.getRaceDir(), args[1] + ".json");
         } else if(args[0].equalsIgnoreCase("marker")) {
             file = new File(Checkpoint.getMarkerDir(), args[1] + "."+ Checkpoint.getMarkerExt());
-        } else if(args[0].equalsIgnoreCase("golf")) {
-            file = new File(PluginData.getGolfDir(), args[1] + ".json");
-        } else if(args[0].equalsIgnoreCase("pvp")) {
-            file = new File(PluginData.getPvpDirectory(), args[1] + ".json");
         } else {
             sendInvalidDataTypeMessage(cs);
             return;

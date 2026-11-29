@@ -63,14 +63,6 @@ public class PluginData {
 
     private static final File geoGuessrBlacklist = new File(geoGuessrDir,"blacklist.yml");
     private static final File geoGuessrRestoreDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "GeoGuessrRestore");
-    private static final File golfDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-            + File.separator + "Courses");
-    private static final File pvpDirectory = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-            + File.separator + "Arenas");
-    private static final File loadoutDirectory = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-            + File.separator + "Loadouts");
-
-    public static boolean pvpRunning = false;
 
     public static Integer startTimer = 0;
     private static BukkitRunnable timerTask;
@@ -92,18 +84,6 @@ public class PluginData {
 
         if(!geoGuessrDir.exists()){
             geoGuessrDir.mkdirs();
-        }
-
-        if(!golfDir.exists()) {
-            golfDir.mkdirs();
-        }
-
-        if(!pvpDirectory.exists()) {
-            pvpDirectory.mkdirs();
-        }
-
-        if(!loadoutDirectory.exists()) {
-            loadoutDirectory.mkdirs();
         }
 
         if(!werewolfDir.exists()){
@@ -390,19 +370,4 @@ public class PluginData {
         return highscoreDir;
     }
 
-    public static File getGolfDir() {
-        return golfDir;
-    }
-
-    public static File getPvpDirectory() {
-        return pvpDirectory;
-    }
-
-    public static File getLoadoutDirectory() {
-        return loadoutDirectory;
-    }
-
-    public static void setPvpRunning(boolean pvpRunning) {
-        PluginData.pvpRunning = pvpRunning;
-    }
 }

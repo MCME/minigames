@@ -1,0 +1,95 @@
+package com.mcmiddleearth.minigames.testutil;
+
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
+/** Base class for MiniGames tests: mocks a server, loads the plugin and unmocks afterwards. */
+public abstract class MiniGamesTest {
+
+    protected ServerMock server;
+    protected MiniGamesPlugin plugin;
+
+    @BeforeEach
+    void setUp() {
+        server = MockBukkit.mock();
+        plugin = MockBukkit.load(MiniGamesPlugin.class);
+    }
+
+    @AfterEach
+    void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    /** An op player in the world "world". */
+    protected PlayerMock player(String name) {
+        PlayerMock player = server.addPlayer(name);
+        World world = server.getWorld("world");
+        player.setLocation(world.getSpawnLocation());
+        player.setOp(true);
+        return player;
+    }
+
+    /** A player who has only minigames.user. */
+    protected PlayerMock user(String name) {
+        PlayerMock player = server.addPlayer(name);
+        World world = server.getWorld("world");
+        player.setLocation(world.getSpawnLocation());
+        player.setOp(false);
+        player.addAttachment(plugin, "minigames.user", true);
+        return player;
+    }
+
+    /** Runs a command line such as "game create race r1" as the sender. */
+    protected boolean run(CommandSender sender, String line) {
+        return server.dispatchCommand(sender, line);
+    }
+
+    /** Drains the player's chat queue into plain text. */
+    protected List<String> plainMessages(PlayerMock player) {
+        List<String> out = new ArrayList<>();
+        Component component;
+        while ((component = player.nextComponentMessage()) != null) {
+            out.add(PlainTextComponentSerializer.plainText().serialize(component));
+        }
+        return out;
+    }
+
+    protected Path dataFolder() {
+        return plugin.getDataFolder().toPath();
+    }
+
+    /** Copies src/test/resources/&lt;resourceDir&gt; into the plugin's data folder. */
+    protected void copyFixture(String resourceDir) {
+        Path source = Path.of("src", "test", "resources", resourceDir);
+        Path target = dataFolder();
+        try (Stream<Path> walk = Files.walk(source)) {
+            for (Path path : (Iterable<Path>) walk::iterator) {
+                Path destination = target.resolve(source.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(destination);
+                } else {
+                    Files.createDirectories(destination.getParent());
+                    Files.copy(path, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

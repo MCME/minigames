@@ -16,6 +16,7 @@ import org.bukkit.*;
 //import org.bukkit.boss.BarColor;
 //import org.bukkit.boss.BarStyle;
 //import org.bukkit.boss.BossBar;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -354,22 +355,19 @@ public class RaceGame extends AbstractGame {
                     forceTeleport(player,teleportLoc);
                 }
                 for(Location loc: cageLocations) {
-                    Material material;
-                    byte value;
+                    BlockData blockData;
                     if(cage) {
                         if(loc.getBlock().isPassable()) {
-                            material=Material.BARRIER;
+                            blockData=Material.BARRIER.createBlockData();
                         }
                         else {
-                            material=Material.BEDROCK;
+                            blockData=Material.BEDROCK.createBlockData();
                         }
-                        value = 0;
                     }
                     else {
-                        material=loc.getBlock().getType();
-                        value = loc.getBlock().getData();
+                        blockData=loc.getBlock().getBlockData();
                     }
-                    player.sendBlockChange(loc, material, value);
+                    player.sendBlockChange(loc, blockData);
                 }
                 if(!listIterator.hasNext()) {
                     listIterator=checkList.listIterator();

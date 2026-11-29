@@ -312,7 +312,6 @@ public class Checkpoint implements IStoragePlot {
                 if(rotation.isDiagonal()) {
                     rotation = rotation.subtractRotation(BlockRotation.HALF_RIGHT);
                 }
-                boolean conversion = false;
                 while(scanner.hasNext()) {
                     int x = scanner.nextInt();
                     int y = scanner.nextInt();
@@ -323,18 +322,9 @@ public class Checkpoint implements IStoragePlot {
                     try {
                         blockData = Bukkit.getServer().createBlockData(data);
                     } catch(IllegalArgumentException ex) {
-                        conversion = true;
-                        BlockState state = Bukkit.getWorlds().get(0).getBlockAt(1,1,1).getState();
-                        try {
-                            state.setType(Material.valueOf(data));
-                        } catch(IllegalArgumentException exep) {
-                            state.setType(Material.valueOf("LEGACY_"+data));
-                        }
-                        if(data.equals("WOOD_DOUBLE_STEP")) {
-                            state.setType(Material.OAK_PLANKS);
-                        }
-                        state.setRawData((byte)NumericUtil.getInt(dv));
-                        blockData = state.getBlockData();
+                        //Pre-1.13 marker lines (material name plus data value) are no longer converted.
+                        //The IOException goes to the catch below, which logs it. The file is never rewritten.
+                        throw new IOException("Marker file "+file.getName()+" has an unreadable block line: "+data, ex);
                     }
                     BlockData originalData = blockData.clone();
                     Material type = blockData.getMaterial();
@@ -380,8 +370,7 @@ public class Checkpoint implements IStoragePlot {
                             }
 //Logger.getGlobal().info("state: "+block.getBlockData().toString());
 
-                            if (isWallSign(blockData)
-                                    || type.equals(Material.LEGACY_WALL_SIGN)) {
+                            if (isWallSign(blockData)) {
 //Logger.getGlobal().info("Sign: "+((WallSign) blockData).getFacing());
                                 blockData = adaptData(((WallSign) blockData).getFacing(), null, blockData, rotation, new BlockFace[]{BlockFace.SOUTH, BlockFace.WEST, BlockFace.NORTH, BlockFace.EAST});
                             } else if (type.equals(Material.WALL_TORCH)) {
@@ -418,50 +407,9 @@ public class Checkpoint implements IStoragePlot {
                         }
                     }
                 }
-                if(conversion) {
-                    BlockRotation originalRotation;
-                    if(rotation.isDiagonal()) {
-                        originalRotation = rotation.subtractRotation(BlockRotation.HALF_LEFT);
-                    } else {
-                        originalRotation = rotation;
-                    }
-                    try(PrintWriter printer = new PrintWriter(new FileWriter(file))) {
-                        printer.println("YAW "+originalYaw);
-                        writeBlockStates(marker, originalRotation, printer);
-                        writeBlockStates(checkTemp, originalRotation, printer);
-                    }
-                }
         } catch (IOException ex) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Loading marker file.", ex);
         }
-    }
-    
-    private void writeBlockStates(Collection<BlockState> states, BlockRotation originalRotation,
-                                  PrintWriter printer) {
-        states.forEach(state -> {
-            int x,z;
-            int y = state.getY()-location.getBlockY();
-            switch (originalRotation) {
-                case RIGHT:
-                    x = state.getZ() - location.getBlockZ();
-                    z = - state.getX() + location.getBlockX();
-                    break;
-                case TURN_AROUND:
-                    x = - state.getX() + location.getBlockX();
-                    z = - state.getZ() + location.getBlockZ();
-                    break;
-                case LEFT:
-                    x = - state.getZ() + location.getBlockZ();
-                    z =   state.getX() - location.getBlockX();
-                    break;
-                default:
-                    x = state.getX() - location.getBlockX();
-                    z = state.getZ() - location.getBlockZ();
-                    break;
-            }
-            printer.println(x+" "+y+" "+z
-                           +" "+state.getBlockData().getAsString());
-        });
     }
     
     private void addCheckIfAir(double x, double y, double z) {

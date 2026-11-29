@@ -22,7 +22,7 @@ public class GameCreate extends AbstractGameCommand{
     public GameCreate(String... permissionNodes) {
         super(2, true, permissionNodes);
         setShortDescription(": Creates a new mini game.");
-        setUsageDescription(" quiz|race|hide|golf|pvp|geo <gamename>: Creates a lore quiz or a race or a hide and seek or golf or a geoguessr game with name <gamename>. The location of the player issuing the command becomes the warp of the game.");
+        setUsageDescription(" quiz|race|hide|geo <gamename>: Creates a lore quiz or a race or a hide and seek or a geoguessr game with name <gamename>. The location of the player issuing the command becomes the warp of the game.");
     }
     
     @Override
@@ -34,8 +34,8 @@ public class GameCreate extends AbstractGameCommand{
             }
             AbstractGame game;
             GameType type = GameType.getGameType(args[0]);
-            //Golf is not finished and PVP is currently broken
-            if(args[0].equalsIgnoreCase("golf") || args[0].equalsIgnoreCase("pvp")){
+            //Golf, PvP and Catch were removed in 3.0
+            if(args[0].equalsIgnoreCase("golf") || args[0].equalsIgnoreCase("pvp") || args[0].equalsIgnoreCase("catch")){
                 sendCurrentlyDeactivaed(cs,args[0]);
                 return;
             }
@@ -65,31 +65,11 @@ public class GameCreate extends AbstractGameCommand{
                     game = new QuizGame((Player) cs, args[1]);
                     sendQuizGameCreateMessage(cs);
                     break;
-                case GOLF:
-                    PluginData.stopSpectating((Player)cs);
-                    game = new GolfGame((Player) cs, args[1]);
-                    sendGolfGameCreateMessage(cs);
-                    break;
-                case PVP:
-                    PluginData.stopSpectating((Player)cs);
-                    game = new PvPGame((Player) cs, args[1]);
-                    sendPvPGameCreateMessage(cs);
-                    break;
                 case GEO_GUESSR:
                     PluginData.stopSpectating((Player)cs);
                     game = new GeoGuessrGame((Player) cs, args[1]);
                     sendGeoGuessrGameCreateMessage(cs);
                     break;
-                case CATCH:
-                    return;
-                    /*
-                    PluginData.stopSpectating((Player)cs);
-                    game = new CatchGame((Player)cs,args[1]);
-                    game.addPlayer((Player) cs);
-                    PluginData.setGameChat((Player) cs,true);
-                    sendPlayerJoinMessage(cs, game);
-                    break;
-                     */
                 case WEREWOLF:
                     PluginData.stopSpectating((Player)cs);
                     game = new WerewolfGame((Player)cs,args[1]);
@@ -138,19 +118,11 @@ public class GameCreate extends AbstractGameCommand{
         PluginData.getMessageUtil().sendInfoMessage(cs, "You created a new Race game.");
     }
 
-    private void sendGolfGameCreateMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You created a new Golf game.");
-    }
-
-    private void sendPvPGameCreateMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You created a new PvP game.");
-    }
-
     private void sendGeoGuessrGameCreateMessage(CommandSender cs) {
         PluginData.getMessageUtil().sendInfoMessage(cs, "You created a new GeoGuessr game.");
     }
 
     private void sendCurrentlyDeactivaed(CommandSender cs, String name){
-        PluginData.getMessageUtil().sendErrorMessage(cs,name+" is currently deactived.");
+        PluginData.getMessageUtil().sendErrorMessage(cs,name+" is currently deactivated.");
     }
  }

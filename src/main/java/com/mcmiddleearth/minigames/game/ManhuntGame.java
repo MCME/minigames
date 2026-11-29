@@ -143,7 +143,7 @@ public class ManhuntGame extends AbstractGame implements Listener {
                 hidePlayer(player);
 
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 3));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP, Integer.MAX_VALUE, 2));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, 2));
 
                 player.getInventory().setHelmet(helmet);
                 player.getInventory().setChestplate(chest);
@@ -267,7 +267,7 @@ public class ManhuntGame extends AbstractGame implements Listener {
         Player onlinePlayer = Bukkit.getPlayer(player.getUniqueId());
         if(onlinePlayer != null){
             onlinePlayer.removePotionEffect(PotionEffectType.SPEED);
-            onlinePlayer.removePotionEffect(PotionEffectType.JUMP);
+            onlinePlayer.removePotionEffect(PotionEffectType.JUMP_BOOST);
             onlinePlayer.getInventory().setHelmet(new ItemStack(Material.AIR));
             onlinePlayer.getInventory().setChestplate(new ItemStack(Material.AIR));
             onlinePlayer.getInventory().setLeggings(new ItemStack(Material.AIR));

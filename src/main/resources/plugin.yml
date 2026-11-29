@@ -1,10 +1,10 @@
-name: ${artifactId}
-main: ${groupId}.minigames.MiniGamesPlugin
-version: ${version}
+name: MiniGames
+main: com.mcmiddleearth.minigames.MiniGamesPlugin
+version: ${project.version}
 description: MiniGames plugin
 load: POSTWORLD
-api-version: 1.18
-softdepend: [Multiverse-Core, worldguard-bukkit, guava,Guidebook,dynmap,MCME-Architect]
+api-version: '26.2'
+softdepend: [Guidebook, DiscordSRV, MCME-Connect, MCME-Warps-Paper]
 depend: [PluginUtils]
 
 commands:
