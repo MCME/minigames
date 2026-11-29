@@ -7,6 +7,7 @@ package com.mcmiddleearth.minigames;
 
 import com.mcmiddleearth.minigames.command.GCCommandExecutor;
 import com.mcmiddleearth.minigames.core.GameRegistry;
+import com.mcmiddleearth.minigames.core.SnapshotStore;
 import com.mcmiddleearth.minigames.command.GameCommandExecutor;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
@@ -27,6 +28,7 @@ public class MiniGamesPlugin extends JavaPlugin{
     private static MiniGamesPlugin pluginInstance;
 
     private final GameRegistry games = new GameRegistry();
+    private final SnapshotStore snapshots = new SnapshotStore();
 
     static String discordChannel;
     static String discordEmoji;
@@ -64,7 +66,7 @@ public class MiniGamesPlugin extends JavaPlugin{
      * Ends every running game at once. Runs from onDisable, where Paper has already cleared isEnabled and
      * scheduling throws: nothing here may schedule a task. Each game's lifecycle cancels its own tasks.
      */
-    void endAllGamesForShutdown() {
+    public void endAllGamesForShutdown() {
         for (AbstractGame game : new ArrayList<>(games.all())) {
             try {
                 game.end(null);
@@ -73,11 +75,17 @@ public class MiniGamesPlugin extends JavaPlugin{
                 games.remove(game);
             }
         }
+        snapshots.restoreAllOnline();
     }
 
     /** The registry of all games on this server. */
     public GameRegistry games() {
         return games;
+    }
+
+    /** The player snapshots of fix 1.16. */
+    public SnapshotStore snapshots() {
+        return snapshots;
     }
 
     public static MiniGamesPlugin getPluginInstance() {

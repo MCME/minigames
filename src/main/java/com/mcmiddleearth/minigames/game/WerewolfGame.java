@@ -565,8 +565,6 @@ public class WerewolfGame extends AbstractGame implements Listener {
         if(player.isOnline()){
             Player player_on = player.getPlayer();
             bar.removePlayer(player_on);
-            player_on.setSilent(false);
-            player_on.removePotionEffect(PotionEffectType.INVISIBILITY);
             DynmapUtil.show(player_on);
         }
     }

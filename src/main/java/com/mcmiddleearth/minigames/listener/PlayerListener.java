@@ -57,6 +57,7 @@ public class PlayerListener implements Listener{
     
     @EventHandler
     public void playerJoin(PlayerJoinEvent event) {
+        MiniGamesPlugin.getPluginInstance().snapshots().onJoin(event.getPlayer());
         Optional<AbstractGame> game = gameOf(event.getPlayer());
         if(game.isPresent()) {
             game.get().playerJoinServer(event);

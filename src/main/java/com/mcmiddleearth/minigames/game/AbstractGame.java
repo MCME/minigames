@@ -69,8 +69,6 @@ public abstract class AbstractGame {
     private final List<UUID> invitedPlayers = new ArrayList<>();
     private final List<UUID> leaveMessaged = new ArrayList<>();
     
-    public final Map<UUID,GameMode> playerPreviousMode = new HashMap<>();
-    
     private Location warp = null;
 
     private boolean gm3Allowed = false;
@@ -156,6 +154,10 @@ public abstract class AbstractGame {
         sendGameEndMessage(sender);
         for(Player player: getOnlinePlayers()) {
             removePlayer(player);
+        }
+        // players who are offline now: their snapshot waits for their next join
+        for(UUID player: new ArrayList<>(players)) {
+            MiniGamesPlugin.getPluginInstance().snapshots().restoreOrOwe(player);
         }
         PluginData.removeGame(this);
         lifecycle.close();
@@ -254,13 +256,21 @@ public abstract class AbstractGame {
         return online;
     }
     
+    /**
+     * The inventory slots this game fills with its own items, which a snapshot records and gives back when the
+     * player leaves. Armour is always recorded. Games with hotbar items override it.
+     */
+    protected Set<Integer> slotsUsed() {
+        return Set.of();
+    }
+
     public void addPlayer(Player player) {
+        MiniGamesPlugin.getPluginInstance().snapshots().take(player, slotsUsed());
         if(!isFlightAllowed()) {
             player.setFlying(false);
             player.setAllowFlight(false);
         }
         if(gm2Forced) {
-            playerPreviousMode.put(player.getUniqueId(), player.getGameMode());
             player.setGameMode(GameMode.ADVENTURE);
         }
         if(!gm3Allowed && player.getGameMode().equals(GameMode.SPECTATOR)) {
@@ -295,12 +305,9 @@ public abstract class AbstractGame {
                 if(!PlayerUtil.isSame(onlinePlayer,manager)) {
                     onlinePlayer.setScoreboard(Bukkit.getServer().getScoreboardManager().getMainScoreboard());
                 }
-                onlinePlayer.setGlowing(false);
-                if(gm2Forced) {
-                    onlinePlayer.setGameMode(playerPreviousMode.get(onlinePlayer.getUniqueId()));
-                    playerPreviousMode.remove(onlinePlayer.getUniqueId());
-                }
             }
+            // the player is out of the game, so its game mode and flight rules no longer apply
+            MiniGamesPlugin.getPluginInstance().snapshots().restoreOrOwe(player.getUniqueId());
         }
     }
     

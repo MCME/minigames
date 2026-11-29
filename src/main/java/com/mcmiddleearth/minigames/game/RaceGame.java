@@ -223,7 +223,6 @@ public class RaceGame extends AbstractGame {
         if(getInvisible()) {
             if (player.isOnline()) {
                 Player player_on = (Player) player;
-                player_on.removePotionEffect(PotionEffectType.INVISIBILITY);
                 if(helmet_save.containsKey(player.getUniqueId())){
                     ((Player) player).getInventory().setHelmet(helmet_save.get(player.getUniqueId()));
                     helmet_save.remove(player.getUniqueId());

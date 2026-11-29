@@ -251,18 +251,9 @@ public class ManhuntGame extends AbstractGame implements Listener {
         super.removePlayer(player);
         if(player.isOnline()){
             Player player_on = (Player) player;
-            player_on.setGlowing(false);
             bar.removePlayer(player_on);
         }
-        Player onlinePlayer = Bukkit.getPlayer(player.getUniqueId());
-        if(onlinePlayer != null){
-            onlinePlayer.removePotionEffect(PotionEffectType.SPEED);
-            onlinePlayer.removePotionEffect(PotionEffectType.JUMP_BOOST);
-            onlinePlayer.getInventory().setHelmet(new ItemStack(Material.AIR));
-            onlinePlayer.getInventory().setChestplate(new ItemStack(Material.AIR));
-            onlinePlayer.getInventory().setLeggings(new ItemStack(Material.AIR));
-            onlinePlayer.getInventory().setBoots(new ItemStack(Material.AIR));
-        }
+        // glow, effects and armour are put back by the player's snapshot (fix 1.16)
         if(seeker.contains(player)) {
             seeker.remove(player);
             if(seeker.isEmpty()){
