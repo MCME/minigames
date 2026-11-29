@@ -8,6 +8,7 @@ import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrBlacklist;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrSigns;
 import com.mcmiddleearth.minigames.geoGuessr.WarpNames;
 import com.mcmiddleearth.minigames.geoGuessr.WarpPoint;
+import com.mcmiddleearth.minigames.geoGuessr.WarpSource;
 import com.mcmiddleearth.minigames.scoreboard.GeoGuessrGameScoreboard;
 import com.mcmiddleearth.pluginutil.DynmapUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
@@ -22,7 +23,9 @@ import org.bukkit.conversations.Conversation;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
 
+import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Consumer;
 
 import org.bukkit.event.player.PlayerMoveEvent;
 
@@ -114,13 +117,65 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
         this.row = roundNumber - 1;
     }
 
-    public void restartGame(){
+    /**
+     * Restarts with freshly read warps. When none of them is usable nothing changes and false is returned, so the
+     * game is never half restarted.
+     */
+    public boolean restartGame(List<WarpPoint> fresh){
+        List<WarpPoint> old = loadedWarps;
+        loadedWarps = List.copyOf(fresh);
+        if(usableWarps(loadedWarps).isEmpty()) {
+            loadedWarps = old;
+            return false;
+        }
         this.row = roundNumber - 1;
         ((GeoGuessrGameScoreboard)getBoard()).restart();
-        if(!loadedWarps.isEmpty()) {
-            getXWarps();
-        }
+        getXWarps();
         this.signs = new GeoGuessrSigns();
+        return true;
+    }
+
+    /** Folder from config.yml, resolved against the server's folder (the parent of the plugins folder). */
+    private Path warpsFolder(MiniGamesPlugin plugin) {
+        String configured = plugin.getConfig().getString("geoguessr.warps-folder", "plugins/MCME-Warps-Paper/warps");
+        Path path = Path.of(configured);
+        if(path.isAbsolute()) {
+            return path;
+        }
+        return plugin.getDataFolder().getAbsoluteFile().toPath().getParent().getParent().resolve(path);
+    }
+
+    /**
+     * Reads the warp files off the main thread, then runs {@code then} on the main thread (never from inside a
+     * main-thread task). Returns false when a read is already under way. {@code then} is skipped when the plugin is
+     * disabled, the game has ended or the manager is gone; a read error arrives as an empty list after a log line.
+     */
+    public boolean readWarps(Player manager, Consumer<List<WarpPoint>> then) {
+        if(loadingWarps) {
+            return false;
+        }
+        MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
+        loadingWarps = true;
+        new WarpSource(plugin).load(warpsFolder(plugin), world.getName()).whenComplete((warps, error) -> {
+            try {
+                if(!plugin.isEnabled()) {
+                    return;
+                }
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    loadingWarps = false;
+                    if(!plugin.isEnabled() || hasEnded() || !manager.isOnline()) {
+                        return;
+                    }
+                    if(error != null) {
+                        plugin.getLogger().warning("GeoGuessr could not read the warps: " + error);
+                    }
+                    then.accept(error != null ? List.<WarpPoint>of() : warps);
+                });
+            } catch (RuntimeException e) {
+                // the plugin was disabled between the check and the scheduling: nothing is left to do
+            }
+        });
+        return true;
     }
 
     /** The world the game was created in. Unlike getWarp(), it is set from the start. */
@@ -140,15 +195,6 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
     /** The names of the warps picked for this game's rounds, in the order they were drawn. */
     public List<String> pickedWarpNames() {
         return picked.stream().map(WarpPoint::name).toList();
-    }
-
-    /** True while /game ready waits for the warp files. Main thread only. */
-    public boolean isLoadingWarps() {
-        return loadingWarps;
-    }
-
-    public void setLoadingWarps(boolean loadingWarps) {
-        this.loadingWarps = loadingWarps;
     }
 
     /** The public warps of this game's world, as read at /game ready. A restart picks again from these. */

@@ -199,4 +199,42 @@ class GeoGuessrReadyTest extends MiniGamesTest {
         assertTrue(game.isAnnounced());
         assertEquals(3, game.pickedWarpNames().size());
     }
+
+    @Test
+    void restartReReadsTheWarpFiles() throws Exception {
+        areasAll();
+        createGame();
+        warps(3);
+        ready();
+        assertEquals(3, game.pickedWarpNames().size());
+        Files.delete(warps.resolve("w1.yml"));
+        Files.delete(warps.resolve("w2.yml"));
+        Files.delete(warps.resolve("w3.yml"));
+        warp("w4", "Place 4", "PUBLIC", 400, 400);
+        warp("w5", "Place 5", "PUBLIC", 500, 500);
+        run(host, "game restart");
+        settle();
+        assertEquals(2, game.getRoundNumber());
+        assertEquals(new HashSet<>(List.of("Place 4", "Place 5")), new HashSet<>(game.pickedWarpNames()));
+    }
+
+    @Test
+    void restartWithNoUsableWarpsChangesNothing() throws Exception {
+        areasAll();
+        createGame();
+        warps(3);
+        ready();
+        List<String> before = game.pickedWarpNames();
+        for (int i = 1; i <= 3; i++) {
+            Files.delete(warps.resolve("w" + i + ".yml"));
+        }
+        plainMessages(host);
+        run(host, "game restart");
+        settle();
+        List<String> messages = plainMessages(host);
+        assertTrue(messages.stream().anyMatch(m -> m.contains("No public warps were found")), messages.toString());
+        assertFalse(messages.stream().anyMatch(m -> m.contains("You restarted the game")), messages.toString());
+        assertEquals(before, game.pickedWarpNames());
+        assertEquals(3, game.getRoundNumber());
+    }
 }

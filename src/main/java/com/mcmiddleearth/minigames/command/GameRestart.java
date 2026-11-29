@@ -30,7 +30,19 @@ public class GameRestart extends AbstractGameCommand{
         if(game != null && isManager((Player)cs,game)){
             if(game instanceof GeoGuessrGame){
                 GeoGuessrGame geogame = (GeoGuessrGame) game;
-                geogame.restartGame();
+                boolean started = geogame.readWarps((Player)cs, warps -> {
+                    if(warps.isEmpty()) {
+                        messages().sendError(cs, "No public warps were found for this world.");
+                    } else if(!geogame.restartGame(warps)) {
+                        messages().sendError(cs, "No usable warps are left in this area (check the area and the blacklist).");
+                    } else {
+                        sendResetGameMessage(cs);
+                    }
+                });
+                if(!started) {
+                    messages().sendError(cs, "The warps are still being read. Please wait a moment.");
+                }
+                return;
             }else if(game instanceof QuizGame){
                 QuizGame quizgame = (QuizGame) game;
                 quizgame.resetQuestions();
