@@ -176,7 +176,13 @@ public class Checkpoint implements IStoragePlot {
         if(!restoreDir().exists()) {
             restoreDir().mkdir();
         }
-        File restoreFile = new File(restoreDir(), name+"."+restoreExt);
+        Optional<File> restoreName = FileNames.resolve(restoreDir(), name, restoreExt);
+        if(restoreName.isEmpty()) {
+            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE,
+                    "Checkpoint name '"+name+"' is not a valid file name. No marker was placed.");
+            return;
+        }
+        File restoreFile = restoreName.get();
         if(restoreFile.exists()) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "RestoreFile already exists.");
             return;
@@ -252,7 +258,13 @@ public class Checkpoint implements IStoragePlot {
     
     private void removeMarker() {
 //Logger.getGlobal().info("remove Marker");
-        File restoreFile = new File(restoreDir(), name+"."+restoreExt);
+        Optional<File> restoreName = FileNames.resolve(restoreDir(), name, restoreExt);
+        if(restoreName.isEmpty()) {
+            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE,
+                    "Checkpoint name '"+name+"' is not a valid file name. Nothing was restored.");
+            return;
+        }
+        File restoreFile = restoreName.get();
         if(!restoreFile.exists()) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "RestoreFile is missing.");
             return;

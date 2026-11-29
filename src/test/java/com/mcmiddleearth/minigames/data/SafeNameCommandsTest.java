@@ -90,4 +90,17 @@ class SafeNameCommandsTest extends MiniGamesTest {
         assertEquals(List.of(REFUSED, REFUSED), plainMessages(manager));
         assertEquals(before, tree());
     }
+
+    @Test
+    void raceNameWithTraversalIsRefused() throws IOException {
+        PlayerMock manager = player("Mgr1");
+        List<String> before = tree();
+
+        run(manager, "game create race ../../evil");
+        run(manager, "game create hide a/b");
+
+        assertEquals(List.of("[MiniGames] Invalid game name.", "[MiniGames] Invalid game name."), plainMessages(manager));
+        assertTrue(plugin.games().byName("../../evil").isEmpty());
+        assertEquals(before, tree());
+    }
 }

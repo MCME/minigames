@@ -7,6 +7,7 @@ package com.mcmiddleearth.minigames.command;
 
 import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.game.*;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import org.bukkit.command.CommandSender;
@@ -29,6 +30,11 @@ public class GameCreate extends AbstractGameCommand{
     @Override
     protected void execute(CommandSender cs, String... args) {
         if(!isAlreadyInGame((Player)cs) && !isAlreadyManager((Player) cs)) {
+            if(FileNames.resolve(PluginData.getRaceDir(), args[1], "res").isEmpty()) {
+                // Game names become file names (race restore data) and are typed in commands.
+                messages().sendError(cs, "Invalid game name.");
+                return;
+            }
             if(PluginData.getGame(args[1]) != null) {
                 sendGameExistsMessage(cs);
                 return;

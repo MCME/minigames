@@ -92,4 +92,18 @@ class MarkerFormatTest extends MiniGamesTest {
         assertEquals(2, checkpoint.markerBlockCount(), "stone and the sign are placed");
         assertEquals(1, checkpoint.getCheckLocList().size(), "the netherrack is a check location");
     }
+
+    @Test
+    void checkpointWithTraversalNameWritesNoRestoreFileOutsideTheFolder() throws IOException {
+        player("Anyone");
+        Files.copy(Path.of("src", "test", "resources", "fixtures", "default.mkr"), markerDir().resolve("default.mkr"));
+        Path outside = dataFolder().getParent().resolve("evilStart.res");
+        List<LogRecord> records = captureLog();
+
+        new Checkpoint(spawn(), "../../evilStart", "default");
+
+        assertFalse(Files.exists(outside));
+        assertFalse(Files.exists(PluginData.getRaceDir().toPath().resolve("../evilStart.res")));
+        assertTrue(records.stream().anyMatch(r -> r.getMessage().contains("not a valid file name")), records.toString());
+    }
 }
