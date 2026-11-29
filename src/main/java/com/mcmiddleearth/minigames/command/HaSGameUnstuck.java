@@ -23,6 +23,8 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
 
     private List<String> moved = new ArrayList<>();
     private List<String> request = new ArrayList<>();
+    /** The game each pending request was made in: a request of a game that ended or of another game is stale. */
+    private final java.util.Map<String, AbstractGame> requestGame = new java.util.HashMap<>();
 
     public HaSGameUnstuck(String... permissionNodes) {
         super(0, true, permissionNodes);
@@ -42,12 +44,18 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
             Player player = (Player) cs;
 
             if (((HideAndSeekGame) game).isSeeking()) {
+                AbstractGame requested = requestGame.get(player.getName());
+                if (requested != null && (requested != game || requested.hasEnded())) {
+                    request.remove(player.getName());
+                    requestGame.remove(player.getName());
+                }
                 if (!request.contains(player.getName())) {
                     moved.remove(player.getName());
 
                     if (hasGame.getHiddenPlayers().contains(player)) {
                         PluginData.getMessageUtil().sendInfoMessage(player, "You will get teleported back to the game warp in 10 seconds, don't move.");
                         request.add(player.getName());
+                        requestGame.put(player.getName(), game);
 
                         game.runLater(() -> {
                             if (!moved.contains(player.getName())) {
@@ -60,6 +68,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                     if (hasGame.getSeeker().equals(player)) {
                         PluginData.getMessageUtil().sendInfoMessage(player, "You will get teleported back to the game warp in 5 seconds, don't move.");
                         request.add(player.getName());
+                        requestGame.put(player.getName(), game);
 
                         game.runLater(() -> {
                             if (!moved.contains(player.getName())) {

@@ -236,6 +236,31 @@ class GameLifecycleTest extends MiniGamesTest {
     }
 
     @Test
+    void unstuckRequestClearedWhenGameEndsMidWait() {
+        PlayerMock m1 = player("M1");
+        HideAndSeekGame g1 = (HideAndSeekGame) create(m1, "hide", "g1");
+        PlayerMock p1 = player("P1");
+        run(p1, "game join g1");
+        g1.hiding(20);
+        g1.seeking();
+        run(p1, "game unstuck");
+        run(m1, "game end");
+        server.getScheduler().performTicks(300);
+
+        PlayerMock m2 = player("M2");
+        HideAndSeekGame g2 = (HideAndSeekGame) create(m2, "hide", "g2");
+        run(p1, "game join g2");
+        g2.hiding(20);
+        g2.seeking();
+        plainMessages(p1);
+        run(p1, "game unstuck");
+
+        List<String> messages = plainMessages(p1);
+        assertTrue(messages.stream().anyMatch(m -> m.contains("will get teleported back")), messages.toString());
+        assertTrue(messages.stream().noneMatch(m -> m.contains("already waiting")));
+    }
+
+    @Test
     void lifecycleRefusesToScheduleOnceItsPluginIsDisabled() {
         Plugin other = MockBukkit.createMockPlugin("Other");
         GameLifecycle lifecycle = new GameLifecycle(other);
