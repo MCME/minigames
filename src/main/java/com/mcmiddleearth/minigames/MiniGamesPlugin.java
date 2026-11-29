@@ -50,7 +50,9 @@ public class MiniGamesPlugin extends JavaPlugin{
         discordEmoji = getConfig().getString("discord.emoji", "");
         discordTag = getConfig().getString("discord.tag", "");
         getServer().getPluginManager().registerEvents(new PlayerListener(), this);
-        getCommand("game").setExecutor(new GameCommandExecutor());
+        GameCommandExecutor gameCommands = new GameCommandExecutor();
+        gameCommands.registerListeners(this);
+        getCommand("game").setExecutor(gameCommands);
         getCommand("game").setTabCompleter(new TabComplete());
         getCommand("gc").setExecutor(new GCCommandExecutor());
         PluginData.createConversationFactories();

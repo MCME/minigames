@@ -37,13 +37,25 @@ public class GameWarp extends AbstractCommand{
             return;
         }
         if(args.length == 1 || game instanceof QuizGame || game instanceof HideAndSeekGame) {
+            if(game.getWarp() == null) {
+                sendNoWarpMessage(cs);
+                return;
+            }
             game.warp((Player)cs,game.getWarp());
         }
         else if(game instanceof RaceGame) {
             if(args[1].equalsIgnoreCase("start")) {
+                if(((RaceGame)game).getCheckpointManager().getStart() == null) {
+                    sendNoStartMessage(cs);
+                    return;
+                }
                 game.warp((Player)cs,((RaceGame)game).getCheckpointManager().getStart().getLocation());
             }
             else if(args[1].equalsIgnoreCase("finish")) {
+                if(((RaceGame)game).getCheckpointManager().getFinish() == null) {
+                    sendNoFinishMessage(cs);
+                    return;
+                }
                 game.warp((Player)cs,((RaceGame)game).getCheckpointManager().getFinish().getLocation());
             }
             else {
@@ -65,6 +77,18 @@ public class GameWarp extends AbstractCommand{
             sendInvalidArguments(cs);
         }
 
+    }
+
+    private void sendNoWarpMessage(CommandSender cs) {
+        messages().sendError(cs,"This game has no warp location yet.");
+    }
+
+    private void sendNoStartMessage(CommandSender cs) {
+        messages().sendError(cs,"This race has no start point yet.");
+    }
+
+    private void sendNoFinishMessage(CommandSender cs) {
+        messages().sendError(cs,"This race has no finish point yet.");
     }
 
     private void sendNoSuchGameErrorMessage(CommandSender cs) {

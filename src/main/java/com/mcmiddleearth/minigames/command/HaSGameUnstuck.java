@@ -28,7 +28,6 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
     public HaSGameUnstuck(String... permissionNodes) {
         super(0, true, permissionNodes);
 
-        Bukkit.getServer().getPluginManager().registerEvents(this, MiniGamesPlugin.getPluginInstance());
         cmdGroup = CmdGroup.HIDE_AND_SEEK;
 
         setShortDescription("Teleports you back to the game warp.");

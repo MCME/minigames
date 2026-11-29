@@ -3,6 +3,7 @@ package com.mcmiddleearth.minigames.core;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,9 +51,9 @@ public class GameRegistry {
         return Optional.empty();
     }
 
-    /** The live list in creation order (2.6.3's PluginData.getGames() handed out the same list). */
+    /** The games in creation order, as a read-only view: add and remove only through this registry. */
     public List<AbstractGame> all() {
-        return games;
+        return Collections.unmodifiableList(games);
     }
 
     public boolean isInAnyGame(UUID player) {

@@ -15,7 +15,7 @@ import org.bukkit.entity.Player;
 public class GeoGameRound extends AbstractGameCommand{
 
     public GeoGameRound(String... permissionNodes){
-        super(0,true,permissionNodes);
+        super(1,true,permissionNodes);
         cmdGroup = CmdGroup.GEO_GUESSR;
         setShortDescription(": TPs to next warp.");
         setUsageDescription("/game send (radius) (time) . Teleports all game participants to the next Warp. If only one parameter is given it sets the time to 30 seconds.");

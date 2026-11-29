@@ -33,7 +33,7 @@ public class GameBan extends AbstractGameCommand{
             if(player==null) {
                 OfflinePlayer[] players = Bukkit.getServer().getOfflinePlayers();
                 for(OfflinePlayer search : players) {
-                    if(search.getName().equals(args[0])) {
+                    if(args[0].equals(search.getName())) {
                         player = search;
                         break;
                     }

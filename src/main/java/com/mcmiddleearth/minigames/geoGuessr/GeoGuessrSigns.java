@@ -128,7 +128,9 @@ public class GeoGuessrSigns implements IStoragePlot {
         }
     }
 
-    public void restoreSigns(Player player){
+    /** Restores the saved signs. Returns how many could not be restored because the block is no longer a sign. */
+    public int restoreSigns(Player player){
+        int skipped = 0;
         File file = new File(PluginData.getGeoGuessrRestoreDir(),"restoreGeo.yml");
         FileConfiguration config = YamlConfiguration.loadConfiguration(file);
         for(int i = 0; i <= Integer.MAX_VALUE; i++){
@@ -141,15 +143,20 @@ public class GeoGuessrSigns implements IStoragePlot {
                     signText.add(config.getConfigurationSection(String.valueOf(i)).getString(String.valueOf(l)));
                 }
                 Location loc = new Location(player.getWorld(),x,y,z);
+                if(!(loc.getBlock().getState() instanceof org.bukkit.block.Sign)) {
+                    skipped++;
+                    continue;
+                }
                 org.bukkit.block.Sign sign = (org.bukkit.block.Sign) loc.getBlock().getState();
                 for(int j = 0; j < 4;j++ ){
                     sign.setLine(j,signText.get(j));
                 }
                 sign.update();
             }else{
-                return;
+                return skipped;
             }
         }
+        return skipped;
     }
 
 

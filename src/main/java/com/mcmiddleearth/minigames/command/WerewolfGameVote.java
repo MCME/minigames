@@ -30,7 +30,9 @@ public class WerewolfGameVote extends AbstractGameCommand{
                 werewolf.vote(cs,false);
             }else {
                 OfflinePlayer player = game.getPlayer(args[0]);
-                if(player != null){
+                if(player != null && (!(player instanceof Player) || !player.isOnline())){
+                    messages().sendError(cs, "That player is not online.");
+                }else if(player != null){
                     werewolf.suggest(cs,(Player)player);
                 }else{
                     sendPlayerNotFoundErrorMessage(cs);

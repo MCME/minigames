@@ -35,7 +35,7 @@ public class RaceGameLoad extends AbstractGameCommand{
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.RACE)) {
             if(args.length==0) {
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().onCommand(cs, null, "game", new String[]{"files","race"});
+                dispatch(cs, "files", "race");
                 return;
             }
             RaceGame raceGame = (RaceGame) game;

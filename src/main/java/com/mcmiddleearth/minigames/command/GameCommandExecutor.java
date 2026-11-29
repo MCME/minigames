@@ -10,10 +10,14 @@ import com.mcmiddleearth.minigames.Permissions;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.event.Listener;
+import org.bukkit.plugin.Plugin;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  *
@@ -99,19 +103,27 @@ public class GameCommandExecutor implements CommandExecutor {
     
     @Override
     public boolean onCommand(CommandSender cs, Command cmnd, String string, String[] strings) {
-        if(!string.equalsIgnoreCase("game")) {
+        // the command's own name, not the label: /minigames:game arrives with that label
+        String name = cmnd != null ? cmnd.getName() : string;
+        if(!"game".equalsIgnoreCase(name)) {
             return false;
         }
         if(strings == null || strings.length == 0) {
             sendNoSubcommandErrorMessage(cs);
             return true;
         }
-        if(commands.containsKey(strings[0].toLowerCase())) {
-            commands.get(strings[0].toLowerCase()).handle(cs, Arrays.copyOfRange(strings, 1, strings.length));
-        } else {
-            sendSubcommandNotFoundErrorMessage(cs);
-        }
+        run(cs, strings[0], Arrays.copyOfRange(strings, 1, strings.length));
         return true;
+    }
+
+    /** Runs one subcommand with the arguments after its name. */
+    public void run(CommandSender cs, String subcommand, String... args) {
+        AbstractCommand command = commands.get(subcommand.toLowerCase());
+        if(command == null) {
+            sendSubcommandNotFoundErrorMessage(cs);
+        } else {
+            command.handle(cs, args);
+        }
     }
     
     private void sendNoSubcommandErrorMessage(CommandSender cs) {
@@ -123,10 +135,24 @@ public class GameCommandExecutor implements CommandExecutor {
     }
     
     private void addCommandHandler(String name, AbstractCommand handler) {
+        handler.attachTo(this);
         commands.put(name, handler);
     }
 
+    /** Registers the commands that listen for events. Done by the plugin, so that building the table needs no server. */
+    public void registerListeners(Plugin plugin) {
+        for(AbstractCommand command : commands.values()) {
+            if(command instanceof Listener) {
+                plugin.getServer().getPluginManager().registerEvents((Listener) command, plugin);
+            }
+        }
+    }
+
+    public Set<String> subcommandNames() {
+        return Collections.unmodifiableSet(commands.keySet());
+    }
+
     public Map<String, AbstractCommand> getCommands() {
-        return commands;
+        return Collections.unmodifiableMap(commands);
     }
 }

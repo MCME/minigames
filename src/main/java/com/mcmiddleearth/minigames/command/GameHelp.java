@@ -37,8 +37,7 @@ public class GameHelp extends AbstractCommand{
     
     @Override
     protected void execute(CommandSender cs, String... args) {
-        Map <String, AbstractCommand> commands = ((GameCommandExecutor)Bukkit.getPluginCommand("game").getExecutor())
-                                                           .getCommands();
+        Map <String, AbstractCommand> commands = siblingCommands();
         CmdGroup wantedCmdGroup=CmdGroup.ALL;
         if(args.length>0) {
             wantedCmdGroup = CmdGroup.getCmdGroup(args[0]);

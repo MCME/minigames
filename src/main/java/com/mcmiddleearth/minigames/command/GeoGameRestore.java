@@ -21,8 +21,13 @@ public class GeoGameRestore extends AbstractGameCommand{
     @Override
     protected void execute(CommandSender cs,String... args){
         GeoGuessrSigns signs = new GeoGuessrSigns();
-        signs.restoreSigns((Player)cs);
-        sendRestored(cs);
+        int skipped = signs.restoreSigns((Player)cs);
+        if(skipped > 0) {
+            messages().sendError(cs, skipped + (skipped == 1 ? " sign" : " signs")
+                                     + " could not be restored, the block is no longer a sign.");
+        } else {
+            sendRestored(cs);
+        }
     }
 
     private void sendRestored(CommandSender cs){

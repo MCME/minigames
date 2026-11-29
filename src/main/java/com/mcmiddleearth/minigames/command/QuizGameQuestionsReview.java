@@ -62,8 +62,7 @@ public class QuizGameQuestionsReview extends AbstractGameCommand{
                 sendQuizGameCreateMessage(cs,filename);
                 PluginData.addGame(game);
                 game.setPrivat(true);
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", new String[]{"loadquiz",filename});
+                dispatch(cs, "loadquiz", filename);
             } else {
                 sendNoQuestionsSubmittedMessage(cs);
             }

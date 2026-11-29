@@ -26,9 +26,16 @@ public class GeoGameSetRounds extends AbstractGameCommand{
         if(game != null && isManager((Player)cs, game) && isCorrectGameType((Player)cs,game, GameType.GEO_GUESSR) && !(game.isAnnounced())) {
             GeoGuessrGame geogame = (GeoGuessrGame) game;
             if(!geogame.isStarted()) {
-                if (Integer.parseInt(args[0]) > 0) {
-                    geogame.setRoundNumber(Integer.parseInt(args[0]));
-                    sendRoundsSet(cs, args[0]);
+                int rounds;
+                try {
+                    rounds = Integer.parseInt(args[0]);
+                } catch (NumberFormatException e) {
+                    sendNotANumberMessage(cs);
+                    return;
+                }
+                if (rounds > 0) {
+                    geogame.setRoundNumber(rounds);
+                    sendRoundsSet(cs, String.valueOf(rounds));
                 } else {
                     sendRoundsMustBePositiveErrorMessage(cs);
                 }
@@ -38,6 +45,9 @@ public class GeoGameSetRounds extends AbstractGameCommand{
 
         }
 
+    }
+    private void sendNotANumberMessage(CommandSender cs) {
+        messages().sendError(cs, "Not a number.");
     }
     private void sendGameStarted(CommandSender cs){
         messages().sendError(cs,"The game has already started.");

@@ -41,32 +41,21 @@ public class QuizGameQuestion extends AbstractGameCommand{
     @Override
     protected void execute(CommandSender cs, String... args) {
         if(args.length>0) {
-            String[] newArgs = new String[args.length];
-            System.arraycopy(args, 1, newArgs, 1, args.length-1);
+            String[] rest = java.util.Arrays.copyOfRange(args, 1, args.length);
             if(args[0].equalsIgnoreCase("submit")) {
-                newArgs[0]="submitquestion";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "submitquestion", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("review")) {
-                newArgs[0]="reviewquestions";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "reviewquestions", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("accept")) {
-                newArgs[0]="acceptquestions";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "acceptquestions", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("load")) {
-                newArgs[0]="loadquestions";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "loadquestions", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("clear")) {
-                newArgs[0]="clear";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "clear", rest);
                 return;
             }
         }
@@ -82,7 +71,7 @@ public class QuizGameQuestion extends AbstractGameCommand{
             if(args.length>1) {
                 try {
                     questionIndex = Integer.parseInt(args[1])-1;
-                    if(questionIndex <0 || questionIndex > quizGame.getQuestions().size()) {
+                    if(questionIndex <0 || questionIndex >= quizGame.getQuestions().size()) {
                         questionIndex=-1;
                     }
                 }

@@ -35,7 +35,7 @@ public class QuizGameLoad extends AbstractGameCommand{
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.LORE_QUIZ)) {
             if(args.length==0) {
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().onCommand(cs, null, "game", new String[]{"files","quiz"});
+                dispatch(cs, "files", "quiz");
                 return;
             }
             QuizGame quizGame = (QuizGame) game;

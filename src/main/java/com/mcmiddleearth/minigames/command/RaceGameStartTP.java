@@ -25,6 +25,10 @@ public class RaceGameStartTP extends AbstractGameCommand{
         AbstractGame game = getGame((Player) cs);
         if(game != null && isManager((Player) cs, game) && isCorrectGameType((Player) cs, game, GameType.RACE)) {
             RaceGame racegame = (RaceGame) game;
+            if(racegame.getCheckpointManager().getStart() == null) {
+                messages().sendError(cs, "This race has no start point yet.");
+                return;
+            }
             racegame.TpToStart(((Player) cs));
         }
     }

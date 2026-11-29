@@ -28,10 +28,16 @@ public class WerewolfGameEliminate extends AbstractGameCommand{
             OfflinePlayer player = game.getPlayer(args[0]);
             if(player == null){
                 sendPlayerNotFoundErrorMessage(cs);
+            }else if(!(player instanceof Player) || !player.isOnline()){
+                sendPlayerOfflineErrorMessage(cs);
             }else{
                 werewolf.eliminate((Player)player);
             }
         }
+    }
+
+    private void sendPlayerOfflineErrorMessage(CommandSender cs) {
+        messages().sendError(cs, "That player is not online.");
     }
 
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {

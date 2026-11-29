@@ -296,7 +296,19 @@ public abstract class AbstractGame {
     }
     
     public boolean isSpectating(Player player) {
-        return spectators.contains(player.getUniqueId());
+        return player != null && spectators.contains(player.getUniqueId());
+    }
+
+    /** The spectators who are online now. */
+    public List<Player> getOnlineSpectators() {
+        List<Player> online = new ArrayList<>();
+        for(UUID spectator : spectators) {
+            Player onlineSpectator = Bukkit.getPlayer(spectator);
+            if(onlineSpectator!=null) {
+                online.add(onlineSpectator);
+            }
+        }
+        return online;
     }
     
     public void removePlayer(OfflinePlayer player) {

@@ -32,7 +32,7 @@ public class GameKick extends AbstractGameCommand{
             OfflinePlayer player = game.getPlayer(args[0]);
             if(player==null) {
                 Player spectator = Bukkit.getPlayer(args[0]);
-                if(!game.isSpectating(spectator)) {
+                if(spectator == null || !game.isSpectating(spectator)) {
                     sendNoPlayerFoundMessage(cs);
                 }
                 else {
