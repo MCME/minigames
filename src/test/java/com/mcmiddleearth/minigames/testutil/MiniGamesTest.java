@@ -55,9 +55,14 @@ public abstract class MiniGamesTest {
             Path categories = dataFolder.resolve("QuizQuestions").resolve("questionCategories.dat");
             Files.createDirectories(categories.getParent());
             Files.copy(Path.of("src", "test", "resources", "fixtures", "questionCategories.dat"), categories);
+            beforeEnable(dataFolder);
         } catch (IOException | InvalidDescriptionException e) {
             throw new UncheckedIOException(new IOException("Could not seed the data folder", e));
         }
+    }
+
+    /** Hook for a test class to put files into the data folder before the plugin enables. */
+    protected void beforeEnable(Path dataFolder) throws IOException {
     }
 
     /** An op player in the world "world". */

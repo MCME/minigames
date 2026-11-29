@@ -16,6 +16,9 @@ import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
 import com.mcmiddleearth.minigames.text.Messages;
 import com.mcmiddleearth.pluginutil.EntityUtil;
 import com.mcmiddleearth.minigames.game.AbstractGame;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
@@ -44,7 +47,6 @@ public class MiniGamesPlugin extends JavaPlugin{
         pluginInstance = this;
         EntityUtil.init(this);
         PluginData.getMessageUtil().setPluginName("MiniGames");
-        PluginData.cleanup();
         PluginData.createDataFolders();
         highscores = new HighscoreStore(PluginData.getHighscoreDir().toPath(), getLogger());
         PluginData.load();
@@ -53,6 +55,14 @@ public class MiniGamesPlugin extends JavaPlugin{
         discordEmoji = getConfig().getString("discord.emoji", "");
         discordTag = getConfig().getString("discord.tag", "");
         getServer().getPluginManager().registerEvents(new PlayerListener(), this);
+        // R28: leftover race markers are restored once every plugin has loaded its worlds (Multiverse worlds
+        // aren't there yet during onEnable). A .res naming a world that is still missing then is set aside.
+        getServer().getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onServerLoad(ServerLoadEvent event) {
+                PluginData.cleanup();
+            }
+        }, this);
         GameCommandExecutor gameCommands = new GameCommandExecutor();
         gameCommands.registerListeners(this);
         getCommand("game").setExecutor(gameCommands);

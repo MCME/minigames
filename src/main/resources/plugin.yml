@@ -4,7 +4,7 @@ version: ${project.version}
 description: MiniGames plugin
 load: POSTWORLD
 api-version: '26.2'
-softdepend: [Guidebook, DiscordSRV, MCME-Connect, MCME-Warps-Paper]
+softdepend: [Guidebook, DiscordSRV, MCME-Connect, MCME-Warps-Paper, Multiverse-Core]
 depend: [PluginUtils]
 
 commands:
