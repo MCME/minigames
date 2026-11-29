@@ -6,7 +6,8 @@ import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrAreas;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrBlacklist;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrSigns;
-import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrWarps;
+import com.mcmiddleearth.minigames.geoGuessr.WarpNames;
+import com.mcmiddleearth.minigames.geoGuessr.WarpPoint;
 import com.mcmiddleearth.minigames.scoreboard.GeoGuessrGameScoreboard;
 import com.mcmiddleearth.pluginutil.DynmapUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
@@ -53,7 +54,11 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
 
     private Location warp;
 
-    private String[][] warp_list;
+    private List<WarpPoint> loadedWarps = List.of();
+
+    private List<WarpPoint> picked = new ArrayList<>();
+
+    private boolean loadingWarps = false;
 
     private final int defaultRoundNumber = 5;
 
@@ -112,7 +117,9 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
     public void restartGame(){
         this.row = roundNumber - 1;
         ((GeoGuessrGameScoreboard)getBoard()).restart();
-        getXWarps();
+        if(!loadedWarps.isEmpty()) {
+            getXWarps();
+        }
         this.signs = new GeoGuessrSigns();
     }
 
@@ -121,66 +128,85 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
         return world;
     }
 
-    public String[][] getWarpList(World world) {
-
-        GeoGuessrWarps geoGuessrWarps = new GeoGuessrWarps();
-        String[][] warp_list = geoGuessrWarps.getWarps(world);
-        geoGuessrWarps.disconnect();
-        int warp_count = 0;
-        if(!(geoArea.getName().equalsIgnoreCase("all"))) {
-            double x = 0;
-            double z = 0;
-            for (int i = 0; i < warp_list.length; i++){
-                x = Double.parseDouble(warp_list[i][1]);
-                z = Double.parseDouble(warp_list[i][3]);
-                if (x > geoArea.x1() && x < geoArea.x2() && z > geoArea.z1() && z < geoArea.z2()) {
-                    warp_count++;
-                }
-            }
-            if(warp_count < 5){
-                setRoundNumber(warp_count);
-            }
-            String[][] area_warps = new String[warp_count][4];
-            int j=0;
-            for (int i = 0; i < warp_list.length; i++){
-                x = Double.parseDouble(warp_list[i][1]);
-                z = Double.parseDouble(warp_list[i][3]);
-                if (x > geoArea.x1() && x < geoArea.x2() && z > geoArea.z1() && z < geoArea.z2()) {
-                    area_warps[j][0] = warp_list[i][0];
-                    area_warps[j][1] = warp_list[i][1];
-                    area_warps[j][2] = warp_list[i][2];
-                    area_warps[j][3] = warp_list[i][3];
-                    j++;
-                }
-            }
-            return area_warps;
-        }
-        return  warp_list;
+    /** Fix 1.17: a game never plays more rounds than it has usable warps. */
+    public static int usableRounds(int requested, int usable) {
+        return Math.min(requested, usable);
     }
 
-    public void getXWarps(){
-        String[][] warp_list = getWarpList(world);
-        String[][] x_warps = new String[roundNumber][4];
-        int warp = 0;
-        int i = 0;
-        List<Integer> warp_rows = new ArrayList<>();
-        warp_rows.add(-1);
+    public int getRoundNumber() {
+        return roundNumber;
+    }
 
-        do{
-            Random generator = new Random();
-            warp = generator.nextInt(warp_list.length);
-            if(checkBlacklist(warp_list[warp][0],warp_list.length)) {
-                if (!warp_rows.contains(warp)) {
-                    warp_rows.add(warp);
-                    x_warps[i][0] = warp_list[warp][0];
-                    x_warps[i][1] = warp_list[warp][1];
-                    x_warps[i][2] = warp_list[warp][2];
-                    x_warps[i][3] = warp_list[warp][3];
-                    i++;
-                }
+    /** The names of the warps picked for this game's rounds, in the order they were drawn. */
+    public List<String> pickedWarpNames() {
+        return picked.stream().map(WarpPoint::name).toList();
+    }
+
+    /** True while /game ready waits for the warp files. Main thread only. */
+    public boolean isLoadingWarps() {
+        return loadingWarps;
+    }
+
+    public void setLoadingWarps(boolean loadingWarps) {
+        this.loadingWarps = loadingWarps;
+    }
+
+    /** The public warps of this game's world, as read at /game ready. A restart picks again from these. */
+    public void setLoadedWarps(List<WarpPoint> loaded) {
+        this.loadedWarps = List.copyOf(loaded);
+    }
+
+    public int loadedWarpCount() {
+        return loadedWarps.size();
+    }
+
+    /**
+     * The warps this game can use: inside the chosen area (strict bounds, area "all" has none) and not on the
+     * blacklist. A blacklist entry excludes every warp whose normalised name equals the entry's normalised form.
+     */
+    public List<WarpPoint> usableWarps(List<WarpPoint> loaded) {
+        String areaName = geoArea.getName();
+        boolean everywhere = areaName == null || areaName.strip().equalsIgnoreCase("all");
+        Set<String> blocked = new HashSet<>();
+        for (Object entry : new GeoGuessrBlacklist().show().values()) {
+            if (entry != null) {
+                blocked.add(WarpNames.normalise(entry.toString()));
             }
-        }while(i <= row);
-        this.warp_list = x_warps;
+        }
+        List<WarpPoint> usable = new ArrayList<>();
+        for (WarpPoint warp : loaded) {
+            if (blocked.contains(WarpNames.normalise(warp.name()))) {
+                continue;
+            }
+            if (!everywhere && !(warp.x() > geoArea.x1() && warp.x() < geoArea.x2()
+                    && warp.z() > geoArea.z1() && warp.z() < geoArea.z2())) {
+                continue;
+            }
+            usable.add(warp);
+        }
+        return usable;
+    }
+
+    /**
+     * Picks the warps for the rounds, from the loaded ones, without replacement. 2.6.3's "fewer than 5 in an area
+     * sets the rounds to that number" stays; on top of it the rounds are capped to the usable count (fix 1.17), so
+     * the pick cannot loop. Returns false, and changes nothing, when no warp is usable.
+     */
+    public boolean getXWarps() {
+        List<WarpPoint> usable = usableWarps(loadedWarps);
+        if (usable.isEmpty()) {
+            return false;
+        }
+        String areaName = geoArea.getName();
+        boolean everywhere = areaName == null || areaName.strip().equalsIgnoreCase("all");
+        if (!everywhere && usable.size() < 5) {
+            setRoundNumber(usable.size());
+        }
+        setRoundNumber(usableRounds(roundNumber, usable.size()));
+        List<WarpPoint> pool = new ArrayList<>(usable);
+        Collections.shuffle(pool, new Random());
+        this.picked = new ArrayList<>(pool.subList(0, roundNumber));
+        return true;
     }
 
     @Override
@@ -230,9 +256,10 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
             if (this.radius <= 0) {
                 this.radius = this.defaultRadius;
             }
-            double x = Double.parseDouble(warp_list[row][1]);
-            double y = Double.parseDouble(warp_list[row][2]);
-            double z = Double.parseDouble(warp_list[row][3]);
+            WarpPoint target = picked.get(row);
+            double x = target.x();
+            double y = target.y();
+            double z = target.z();
 
             bar.setProgress(1.0);
             (((GeoGuessrGameScoreboard) getBoard())).startRound(guessTime, this.countOnlinePlayer(),bar);
@@ -252,7 +279,7 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
                     PluginData.getMessageUtil().sendErrorMessage(player, "Can't send the next Location to you as you are already in another conversation.");
                 } else {
                     giveWarpbook(player);
-                    Conversation newConvo = geoGuessrConversation.start(player, this, warp_list[row][0]);
+                    Conversation newConvo = geoGuessrConversation.start(player, this, target.name());
                     playersInRound.put(player, newConvo);
                     PluginData.getMessageUtil().sendInfoMessage(player, "Type the correct warp in.");
                 }
@@ -447,19 +474,6 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
                 this.points = 10;
                 this.first_points = 12;
             }
-        }
-    }
-
-    private boolean checkBlacklist(String warp,Integer length){
-        GeoGuessrBlacklist Blacklist = new GeoGuessrBlacklist();
-        Map <String,Object> blacklist = Blacklist.show();
-        if((length - blacklist.size()) < roundNumber){
-            return true;
-        }
-        if(blacklist.containsValue(warp)){
-            return false;
-        }else{
-            return true;
         }
     }
 

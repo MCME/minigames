@@ -1,6 +1,7 @@
 package com.mcmiddleearth.minigames.geoGuessr;
 
 import com.mcmiddleearth.minigames.data.PluginData;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -24,23 +25,29 @@ public class GeoGuessrAreas {
     }
 
     public int x1(){
-        return config.getConfigurationSection(area).getInt("x1");
+        ConfigurationSection section = config.getConfigurationSection(area);
+        return section == null ? 0 : section.getInt("x1");
     }
 
     public int x2(){
-        return config.getConfigurationSection(area).getInt("x2");
+        ConfigurationSection section = config.getConfigurationSection(area);
+        return section == null ? 0 : section.getInt("x2");
     }
 
     public int z1(){
-        return config.getConfigurationSection(area).getInt("z1");
+        ConfigurationSection section = config.getConfigurationSection(area);
+        return section == null ? 0 : section.getInt("z1");
     }
 
     public int z2(){
-        return config.getConfigurationSection(area).getInt("z2");
+        ConfigurationSection section = config.getConfigurationSection(area);
+        return section == null ? 0 : section.getInt("z2");
     }
 
     public String getName(){
-        return config.getConfigurationSection(area).getString("name");
+        // no areas.yml, or no such section: null, which the game reads as "all"
+        ConfigurationSection section = config.getConfigurationSection(area);
+        return section == null ? null : section.getString("name");
     }
 
     public void setArea(String area){

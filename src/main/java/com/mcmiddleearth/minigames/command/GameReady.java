@@ -6,6 +6,12 @@
 package com.mcmiddleearth.minigames.command;
 
 import net.kyori.adventure.text.Component;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.geoGuessr.WarpPoint;
+import com.mcmiddleearth.minigames.geoGuessr.WarpSource;
+import org.bukkit.Bukkit;
+import java.nio.file.Path;
+import java.util.List;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
@@ -44,15 +50,77 @@ public class GameReady extends AbstractGameCommand{
                 }
 
                 if(game instanceof GeoGuessrGame){
-                    GeoGuessrGame geogame = (GeoGuessrGame) game;
-                    geogame.getXWarps();
+                    readyGeoGuessr((Player) cs, (GeoGuessrGame) game);
+                    return;
                 }
-                game.announceGame();
-                game.addPlayer((Player) cs);
-                PluginData.setGameChat((Player) cs,true);
-                sendPlayerJoinMessage(cs, game);
+                finishReady((Player) cs, game);
             }
         }
+    }
+
+    /**
+     * GeoGuessr reads MCME-Warps' files first (fix #74). The read runs off the main thread; the rest of /game ready
+     * runs on the main thread afterwards, and re-checks that the game is still there and not yet announced.
+     */
+    private void readyGeoGuessr(Player manager, GeoGuessrGame game) {
+        if(game.isLoadingWarps()) {
+            messages().sendError(manager, "The warps are still being read. Please wait a moment.");
+            return;
+        }
+        MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
+        game.setLoadingWarps(true);
+        WarpSource source = new WarpSource(plugin);
+        source.load(warpsFolder(plugin), game.getWorld().getName()).whenComplete((warps, error) -> {
+            try {
+                if(!plugin.isEnabled()) {
+                    return;
+                }
+                Bukkit.getScheduler().runTask(plugin, () -> continueReady(manager, game, warps, error));
+            } catch (RuntimeException e) {
+                // the plugin was disabled between the check and the scheduling: nothing is left to do
+            }
+        });
+    }
+
+    private void continueReady(Player manager, GeoGuessrGame game, List<WarpPoint> warps, Throwable error) {
+        game.setLoadingWarps(false);
+        MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
+        if(!plugin.isEnabled() || game.hasEnded() || game.isAnnounced() || !manager.isOnline()) {
+            return;
+        }
+        if(error != null) {
+            plugin.getLogger().warning("GeoGuessr could not read the warps: " + error);
+            messages().sendError(manager, "The warps could not be read. Please tell a staff member.");
+            return;
+        }
+        if(warps.isEmpty()) {
+            messages().sendError(manager, "No public warps were found for this world.");
+            return;
+        }
+        game.setLoadedWarps(warps);
+        if(!game.getXWarps()) {
+            messages().sendError(manager, "No usable warps are left in this area (check the area and the blacklist).");
+            return;
+        }
+        finishReady(manager, game);
+    }
+
+    /** Folder from config.yml, resolved against the server's folder (the parent of the plugins folder). */
+    private Path warpsFolder(MiniGamesPlugin plugin) {
+        String configured = plugin.getConfig().getString("geoguessr.warps-folder", "plugins/MCME-Warps-Paper/warps");
+        Path path = Path.of(configured);
+        if(path.isAbsolute()) {
+            return path;
+        }
+        Path serverRoot = plugin.getDataFolder().getAbsoluteFile().toPath().getParent().getParent();
+        return serverRoot.resolve(path);
+    }
+
+    private void finishReady(Player cs, AbstractGame game) {
+        game.announceGame();
+        game.addPlayer(cs);
+        PluginData.setGameChat(cs,true);
+        sendPlayerJoinMessage(cs, game);
     }
 
     public void sendPlayerJoinMessage(CommandSender cs, AbstractGame game) {
