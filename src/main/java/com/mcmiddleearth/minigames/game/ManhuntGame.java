@@ -247,6 +247,44 @@ public class ManhuntGame extends AbstractGame implements Listener {
         scoreboard().stop();
     }
 
+    /**
+     * Ends the game. A {@code /game end} keeps 2.6.3's outcome: when the last hunter is taken out, the round stops
+     * with whoever is still in the game. A server stop or the manager going offline closes the round without a result,
+     * and drops the hunters chosen, so nobody wins (R45).
+     */
+    @Override
+    public void end(Player sender) {
+        if(hasEnded()) return;
+        if(endReason() != EndReason.COMMAND) {
+            closeRound();
+        }
+        super.end(sender);
+    }
+
+    /** Ends the round without a result: no titles, no wins, nobody teleported (R45). */
+    private void closeRound() {
+        if(seekTask!=null) {
+            seekTask.cancel();
+        }
+        if(stopTask!=null) {
+            stopTask.cancel();
+        }
+        for(BukkitTask cooldown : jumpCooldowns.values()) {
+            cooldown.cancel();
+        }
+        jumpCooldowns.clear();
+        for(Player player : getOnlinePlayers()) {
+            if(hidden.contains(player.getUniqueId())) {
+                unhidePlayer(player);
+            }
+        }
+        hunters.clear();
+        hidden.clear();
+        this.seeking = false;
+        this.hiding = false;
+        scoreboard().stop();
+    }
+
     private void hidePlayer(Player player) {
         hidden.add(player.getUniqueId());
         map.hide(player);

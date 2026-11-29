@@ -1172,6 +1172,58 @@ class ManhuntGameTest extends MiniGamesTest {
         assertNothingHandedOutLeft(a);
     }
 
+    private void assertNoWins(RecordingPlayer... players) {
+        for (RecordingPlayer p : players) {
+            assertEquals(0, wins("manhunt.hunt", p.getUniqueId()), p.getName() + " has a hunt win");
+            assertEquals(0, wins("manhunt.manhunthide", p.getUniqueId()), p.getName() + " has a hide win");
+        }
+    }
+
+    /**
+     * R45: a server stop closes the game without a result. 2.6.3 had no onDisable and recorded nothing; with the
+     * hunter taken out first, the round's stop gave the hiders still hidden a win.
+     */
+    @Test
+    void serverStopRecordsNoWins() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        ManhuntGame game = gameWith("g1", m, a, b, c);
+        run(m, "game hunter M");           // the manager joined first, so the end takes the hunter out first
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+        startSeeking();
+        a.setLocation(at(6, 0));
+        moveTo(m, at(5.5, 0));             // A is found; B and C are not
+
+        plugin.endAllGamesForShutdown();
+
+        assertTrue(game.hasEnded());
+        assertNoWins(m, a, b, c);
+        assertNothingHandedOutLeft(b);
+    }
+
+    /** R45: the same when the game ends on its own because its manager stayed offline. */
+    @Test
+    void managerOfflineEndRecordsNoWins() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        ManhuntGame game = gameWith("g1", m, a, b, c);
+        run(m, "game hunter B");
+        run(m, "game hunt 20 400 5");      // a long round, still on when the game ends
+        ticks(2);
+        startSeeking();
+        m.disconnect();                     // the manager goes (a hider: counts as found)
+
+        ticks(6000);                        // the manager check runs every 3000 ticks and ends at the second miss
+
+        assertTrue(game.hasEnded(), "the game ended on its own");
+        assertNoWins(m, a, b, c);
+    }
+
     /**
      * R38, R39 and R44. 2.6.3 reset every display name to the plain name at the round end, which wiped nicknames from
      * other plugins. No game changes names in 3.0, so a nickname another plugin sets during the round (a /nick, a

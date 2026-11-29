@@ -228,17 +228,42 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     }
 
     /**
-     * Ends the game. A round still on is decided first, before anybody is taken out (R43): the removals would
-     * otherwise empty the hidden list and give the seeker, taken out last, a win for finding nobody. The hiders still
-     * hidden win, as at a timeout; 2.6.3's hidden list kept the hiders taken out, so the seeker never won here.
+     * Ends the game. On a {@code /game end}, a round still on is decided first, before anybody is taken out (R43): the
+     * removals would otherwise empty the hidden list and give the seeker, taken out last, a win for finding nobody.
+     * The hiders still hidden win, as at a timeout; 2.6.3's hidden list kept the hiders taken out, so the seeker never
+     * won here. A server stop or the manager going offline closes the round without a result, and drops a seeker
+     * chosen for the next round, so nobody wins (R45).
      */
     @Override
     public void end(Player sender) {
         if(hasEnded()) return;
-        if(hiding || seeking) {
+        if(endReason() != EndReason.COMMAND) {
+            closeRound();
+        } else if(hiding || seeking) {
             stop();
         }
         super.end(sender);
+    }
+
+    /** Ends the round without a result: no titles, no wins, nobody teleported (R45). */
+    private void closeRound() {
+        if(seekTask!=null) {
+            seekTask.cancel();
+        }
+        if(stopTask!=null) {
+            stopTask.cancel();
+        }
+        for(Player player : getOnlinePlayers()) {
+            if(hidden.contains(player.getUniqueId())) {
+                unhidePlayer(player);
+            }
+        }
+        hidden.clear();
+        this.seeking = false;
+        this.hiding = false;
+        this.hidersLeft = false;
+        seeker = null;
+        scoreboard().stop();
     }
 
     private void hidePlayer(Player player) {

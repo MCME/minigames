@@ -130,12 +130,13 @@ public class MiniGamesPlugin extends JavaPlugin{
 
     /**
      * Ends every running game at once. Runs from onDisable, where Paper has already cleared isEnabled and
-     * scheduling throws: nothing here may schedule a task. Each game's lifecycle cancels its own tasks.
+     * scheduling throws: nothing here may schedule a task. Each game's lifecycle cancels its own tasks. A round that
+     * is still on ends without a result (R45).
      */
     public void endAllGamesForShutdown() {
         for (AbstractGame game : new ArrayList<>(games.all())) {
             try {
-                game.end(null);
+                game.end(null, AbstractGame.EndReason.SERVER_STOP);
             } catch (RuntimeException e) {
                 getLogger().log(Level.SEVERE, "Could not end game " + game.getName() + " cleanly.", e);
                 games.remove(game);

@@ -93,6 +93,21 @@ public abstract class AbstractGame {
     private final GameLifecycle lifecycle = new GameLifecycle(MiniGamesPlugin.getPluginInstance());
     private boolean ended = false;
 
+    /**
+     * Why a game ends (R45). Only a manager's {@code /game end} decides a round that is still on and records its wins;
+     * the other two close the game without a result, as 2.6.3 recorded nothing then.
+     */
+    public enum EndReason {
+        /** A manager's {@code /game end}. */
+        COMMAND,
+        /** The manager was offline at two checks in a row. */
+        MANAGER_OFFLINE,
+        /** The server stops. */
+        SERVER_STOP
+    }
+
+    private EndReason endReason = EndReason.COMMAND;
+
     /** Seconds the manager asked to wait before a start command takes effect. 0 starts at once. */
     private int startTimer = 0;
     private BukkitTask countdown;
@@ -119,7 +134,7 @@ public abstract class AbstractGame {
             lifecycle.repeat(() -> {
                 if(!getManager().isOnline()) {
                     if(!managerOnlineLastTime) {
-                        end(null);
+                        end(null, EndReason.MANAGER_OFFLINE);
                     }
                     else {
                         managerOnlineLastTime = false;
@@ -150,7 +165,22 @@ public abstract class AbstractGame {
         return ended;
     }
 
-    /** Ends the game. Subclasses that add work check {@link #hasEnded()} first, so a second call does nothing. */
+    /** Ends the game for the reason given; {@link #end(Player)} alone is a manager's {@code /game end}. */
+    public final void end(Player sender, EndReason reason) {
+        if(ended) return;
+        endReason = reason;
+        end(sender);
+    }
+
+    /** Why the game is ending: {@code COMMAND} unless {@link #end(Player, EndReason)} gave another reason. */
+    protected final EndReason endReason() {
+        return endReason;
+    }
+
+    /**
+     * Ends the game, as a manager's {@code /game end} unless {@link #end(Player, EndReason)} gave another reason.
+     * Subclasses that add work check {@link #hasEnded()} first, so a second call does nothing.
+     */
     public void end(Player sender) {
         if(ended) return;
         ended = true;

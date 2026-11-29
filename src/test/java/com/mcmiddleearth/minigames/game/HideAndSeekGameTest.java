@@ -986,4 +986,68 @@ class HideAndSeekGameTest extends MiniGamesTest {
         assertEquals("Strider", plain(a.displayName()));
         assertEquals("[Seeker] B", plain(b.playerListName()));
     }
+
+    // ------------------------------------------------- fix round 3 (R45)
+
+    private void assertNoWins(RecordingPlayer... players) {
+        for (RecordingPlayer p : players) {
+            assertEquals(0, wins("hide.seek", p.getUniqueId()), p.getName() + " has a seek win");
+            assertEquals(0, wins("hide.hide", p.getUniqueId()), p.getName() + " has a hide win");
+        }
+    }
+
+    /**
+     * R45: a server stop closes the games without a result. 2.6.3 had no onDisable and recorded nothing; only a
+     * {@code /game end} decides a running round (R43). Here one game is mid-round with the seeker taken out first,
+     * and the other has a seeker chosen for a round that never started.
+     */
+    @Test
+    void serverStopRecordsNoWins() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        for (RecordingPlayer p : List.of(m, a, b, c)) {
+            p.setGameMode(GameMode.SURVIVAL);
+        }
+        HideAndSeekGame g1 = gameWith("g1", m, a, b, c);
+        run(m, "game seeker M");
+        run(m, "game hide 20 30 5");
+        ticks(2);
+        startSeeking();
+        a.setLocation(at(6, 0));
+        moveTo(m, at(5.5, 0));            // A is found; B and C are not
+        RecordingPlayer m2 = member("M2", 500, 500);
+        RecordingPlayer q = member("Q", 500, 500);
+        HideAndSeekGame g2 = gameWith("g2", m2, q);
+        run(m2, "game seeker Q");
+
+        plugin.endAllGamesForShutdown();
+
+        assertTrue(g1.hasEnded() && g2.hasEnded());
+        assertNoWins(m, a, b, c, m2, q);
+        for (RecordingPlayer p : List.of(m, a, b, c)) {
+            assertEquals(GameMode.SURVIVAL, p.getGameMode(), p.getName() + " is still put back");
+        }
+    }
+
+    /** R45: the same when the game ends on its own because its manager stayed offline. */
+    @Test
+    void managerOfflineEndRecordsNoWins() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        HideAndSeekGame game = gameWith("g1", m, a, b, c);
+        run(m, "game seeker B");
+        run(m, "game hide 20 400 5");      // a long round, still on when the game ends
+        ticks(2);
+        startSeeking();
+        m.disconnect();                     // the manager goes (a hider: counts as found)
+
+        ticks(6000);                        // the manager check runs every 3000 ticks and ends at the second miss
+
+        assertTrue(game.hasEnded(), "the game ended on its own");
+        assertNoWins(m, a, b, c);
+    }
 }
