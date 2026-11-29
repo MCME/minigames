@@ -56,4 +56,31 @@ class AtomicFilesTest {
             assertEquals(1, files.count());
         }
     }
+
+    @Test
+    void rewritePreservesExistingPermissions() throws IOException {
+        assumeTrue(java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "needs a POSIX file system (skipped on Windows)");
+        Path file = dir.resolve("shared.mkr");
+        Files.writeString(file, "old");
+        java.util.Set<java.nio.file.attribute.PosixFilePermission> perms =
+                java.nio.file.attribute.PosixFilePermissions.fromString("rw-rw-r--");
+        Files.setPosixFilePermissions(file, perms);
+
+        AtomicFiles.writeString(file, "new");
+
+        assertEquals(perms, Files.getPosixFilePermissions(file));
+    }
+
+    @Test
+    void newFileGetsTheDefaultPermissionsNotOwnerOnly() throws IOException {
+        assumeTrue(java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "needs a POSIX file system (skipped on Windows)");
+        Path plain = dir.resolve("plain");
+        Files.writeString(plain, "x");
+
+        AtomicFiles.writeString(dir.resolve("fresh.json"), "x");
+
+        assertEquals(Files.getPosixFilePermissions(plain), Files.getPosixFilePermissions(dir.resolve("fresh.json")));
+    }
 }
