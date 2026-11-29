@@ -6,7 +6,7 @@ import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.text.LegacyText;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
-import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Sign;
@@ -22,38 +22,20 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Hides the front text of the signs near a GeoGuessr warp for one round, and puts it back (spec §5.3: Paper's
  * component sign API, {@code getSide(Side.FRONT)}). While the text is hidden it is also kept in
  * {@code GeoGuessrRestore/restoreGeo.yml}, so {@code /game restoresigns} can undo a crash. The file keeps 2.6.3's
  * format, so a 2.6.3 jar reads what 3.0 wrote: {@code '<i>': {x, y, z (doubles), '0'…'3': <the line as § text>}},
- * with no world.
+ * with no world. Once the round's text is back, the file keeps only the signs that could not be put back (empty when
+ * all came back), so a later {@code /game restoresigns} never writes old text over newer edits (R40).
  *
  * @author Jubo
  */
 
 public class GeoGuessrSigns {
-
-    /** The sign types 2.6.3 hid: eight kinds of wood, standing and on a wall. */
-    private static final Set<Material> SIGNS = EnumSet.of(
-            Material.OAK_SIGN,
-            Material.OAK_WALL_SIGN,
-            Material.SPRUCE_SIGN,
-            Material.SPRUCE_WALL_SIGN,
-            Material.ACACIA_SIGN,
-            Material.ACACIA_WALL_SIGN,
-            Material.BIRCH_SIGN,
-            Material.BIRCH_WALL_SIGN,
-            Material.CRIMSON_SIGN,
-            Material.CRIMSON_WALL_SIGN,
-            Material.JUNGLE_SIGN,
-            Material.JUNGLE_WALL_SIGN,
-            Material.WARPED_SIGN,
-            Material.WARPED_WALL_SIGN,
-            Material.DARK_OAK_SIGN,
-            Material.DARK_OAK_WALL_SIGN
-    );
 
     private static final int LINES = 4;
 
@@ -68,7 +50,9 @@ public class GeoGuessrSigns {
 
     /**
      * Blanks the front of every sign in the cube of side 2·radius+1 around the location, as 2.6.3 did, and writes
-     * their text to {@code restoreGeo.yml} (the file is replaced whole, also when no sign was found).
+     * their text to {@code restoreGeo.yml} (the file is replaced whole, also when no sign was found). Every sign type
+     * counts, standing, on a wall or hanging, of every wood (R40): 2.6.3 knew only 16 of them, and the others gave the
+     * place away.
      */
     public void removeSigns(Location location, double radius) {
         World world = location.getWorld();
@@ -80,7 +64,7 @@ public class GeoGuessrSigns {
             for(int y =(int)(yloc-radius);y<=(yloc+radius);y++){
                 for(int z = (int)(zloc-radius);z<=(zloc+radius);z++){
                     Block block = world.getBlockAt(x, y, z);
-                    if(SIGNS.contains(block.getType()) && block.getState() instanceof Sign sign){
+                    if(Tag.ALL_SIGNS.isTagged(block.getType()) && block.getState() instanceof Sign sign){
                         SignSide front = sign.getSide(Side.FRONT);
                         List<Component> text = new ArrayList<>(front.lines());
                         for(int i = 0; i < LINES; i++){
@@ -92,17 +76,24 @@ public class GeoGuessrSigns {
                 }
             }
         }
-        writeRestoreFile();
+        writeRestoreFile(hidden);
     }
 
     /**
      * Puts the hidden text back, then forgets it, so a second call does nothing. A block that is no longer a sign is
-     * skipped (2.6.3 threw a ClassCastException there).
+     * skipped (2.6.3 threw a ClassCastException there) and stays in {@code restoreGeo.yml}; the file is rewritten
+     * with only those, so it is empty when every sign came back. When this store hid nothing, the file is left as it
+     * is: it may hold the signs of an interrupted round.
      */
     public void replaceSigns(){
+        if(hidden.isEmpty()) {
+            return;
+        }
+        Map<Location,List<Component>> notRestored = new LinkedHashMap<>();
         for (Map.Entry<Location,List<Component>> entry : hidden.entrySet()) {
             Block block = entry.getKey().getBlock();
             if(!(block.getState() instanceof Sign sign)) {
+                notRestored.put(entry.getKey(), entry.getValue());
                 continue;
             }
             SignSide front = sign.getSide(Side.FRONT);
@@ -113,13 +104,17 @@ public class GeoGuessrSigns {
             sign.update();
         }
         hidden.clear();
+        writeRestoreFile(notRestored);
     }
 
-    /** Written whole through AtomicFiles (R26). 2.6.3 deleted the file first and then saved it. */
-    private void writeRestoreFile(){
+    /**
+     * Written whole through AtomicFiles (R26), numbered from '0' with no gap, because 2.6.3's reader stops at the
+     * first missing number. No entry gives an empty file. 2.6.3 deleted the file first and then saved it.
+     */
+    private static void writeRestoreFile(Map<Location,List<Component>> signs){
         FileConfiguration config = new YamlConfiguration();
         int i = 0;
-        for(Map.Entry<Location,List<Component>> entry : hidden.entrySet()){
+        for(Map.Entry<Location,List<Component>> entry : signs.entrySet()){
             ConfigurationSection section = config.createSection(String.valueOf(i));
             section.set("x",entry.getKey().getX());
             section.set("y",entry.getKey().getY());
@@ -134,8 +129,10 @@ public class GeoGuessrSigns {
             Files.createDirectories(file.toPath().getParent());
             AtomicFiles.writeString(file.toPath(), config.saveToString());
         } catch (IOException e) {
-            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE,
-                    "Could not save the hidden sign text to " + file + ".", e);
+            // also reached from onDisable (a game ends at a server stop), when the instance may be going
+            MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
+            Logger log = plugin != null ? plugin.getLogger() : Logger.getLogger(GeoGuessrSigns.class.getName());
+            log.log(Level.SEVERE, "Could not save the hidden sign text to " + file + ".", e);
         }
     }
 

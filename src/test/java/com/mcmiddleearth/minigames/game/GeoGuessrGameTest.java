@@ -235,8 +235,12 @@ class GeoGuessrGameTest extends MiniGamesTest {
     }
 
     private Sign sign(World in, int x, int y, int z) {
+        return sign(in, Material.OAK_SIGN, x, y, z);
+    }
+
+    private Sign sign(World in, Material type, int x, int y, int z) {
         Block block = in.getBlockAt(x, y, z);
-        block.setType(Material.OAK_SIGN);
+        block.setType(type);
         return (Sign) block.getState();
     }
 
@@ -814,18 +818,13 @@ class GeoGuessrGameTest extends MiniGamesTest {
                     "written whole, with no temp file left behind");
         }
 
-        server.getScheduler().performTicks(30 * 20);
-
+        // Rollback after a crash mid-round: 2.6.3's reader puts the text back from the file 3.0 wrote.
+        assertEquals(0, LegacyReaders.restoreGeoSigns(restoreFile().toFile(), world));
         assertEquals(Component.text("Bree", NamedTextColor.BLACK), front(world, 1002, 70, 1000, 0));
         assertEquals(Component.text("north"), front(world, 1002, 70, 1000, 2));
 
-        // Rollback: 2.6.3's reader puts the same text back from the file 3.0 wrote.
-        Sign wiped = (Sign) world.getBlockAt(1002, 70, 1000).getState();
-        for (int line = 0; line < 4; line++) {
-            wiped.getSide(Side.FRONT).line(line, Component.empty());
-        }
-        wiped.update();
-        assertEquals(0, LegacyReaders.restoreGeoSigns(restoreFile().toFile(), world));
+        server.getScheduler().performTicks(30 * 20);
+
         assertEquals(Component.text("Bree", NamedTextColor.BLACK), front(world, 1002, 70, 1000, 0));
         assertEquals(Component.text("north"), front(world, 1002, 70, 1000, 2));
     }
@@ -855,6 +854,93 @@ class GeoGuessrGameTest extends MiniGamesTest {
 
         assertFalse(game.isPlayerInRound());
         assertEquals(Component.text("Rohan"), front(world, 998, 70, 1000, 0));
+    }
+
+    @Test
+    void hangingAndNewWoodSignsAreHidden() throws Exception {
+        start();
+        Sign cherry = sign(world, Material.CHERRY_WALL_SIGN, 1003, 71, 1000);
+        cherry.getSide(Side.FRONT).line(0, Component.text("Bree"));
+        cherry.update();
+        Sign hanging = sign(world, Material.OAK_HANGING_SIGN, 1000, 72, 1003);
+        hanging.getSide(Side.FRONT).line(1, Component.text("Prancing Pony", NamedTextColor.DARK_RED));
+        hanging.update();
+
+        round();
+
+        assertEquals(Component.empty(), front(world, 1003, 71, 1000, 0), "a cherry wall sign is hidden");
+        assertEquals(Component.empty(), front(world, 1000, 72, 1003, 1), "an oak hanging sign is hidden");
+        String saved = Files.readString(restoreFile());
+        assertTrue(saved.contains("'0': Bree"), saved);
+        assertTrue(saved.contains("'1': " + SECTION + "4Prancing Pony"), saved);
+
+        server.getScheduler().performTicks(30 * 20);
+
+        assertEquals(Component.text("Bree"), front(world, 1003, 71, 1000, 0));
+        assertEquals(Component.text("Prancing Pony", NamedTextColor.DARK_RED), front(world, 1000, 72, 1003, 1));
+    }
+
+    @Test
+    void restoreGeoFileIsEmptyAfterASuccessfulRoundEnd() throws Exception {
+        start();
+        brightSign();
+        round();
+        assertEquals(RESTORE_GEO_263, Files.readString(restoreFile()));
+
+        server.getScheduler().performTicks(30 * 20);
+
+        assertEquals(Component.text("Bree", NamedTextColor.BLACK), front(world, 1002, 70, 1000, 0));
+        assertEquals("", Files.readString(restoreFile()), "every sign came back, so nothing is left to restore");
+        try (Stream<Path> files = Files.list(restoreFile().getParent())) {
+            assertEquals(List.of("restoreGeo.yml"), files.map(f -> f.getFileName().toString()).toList());
+        }
+    }
+
+    @Test
+    void restoreGeoKeepsOnlyTheSignsThatCouldNotBeRestored() throws Exception {
+        start();
+        Sign rohan = sign(world, 998, 70, 1000);
+        rohan.getSide(Side.FRONT).line(0, Component.text("Rohan"));
+        rohan.update();
+        brightSign();
+        round();
+        world.getBlockAt(1002, 70, 1000).setType(Material.AIR);    // broken during the round
+
+        server.getScheduler().performTicks(30 * 20);
+
+        assertEquals(Component.text("Rohan"), front(world, 998, 70, 1000, 0));
+        assertEquals(RESTORE_GEO_263, Files.readString(restoreFile()),
+                "only the sign that could not be put back stays, as entry '0' in the same format");
+    }
+
+    @Test
+    void aRoundThatHidNothingLeavesAnEarlierRestoreFileAlone() throws Exception {
+        start();
+        Files.writeString(restoreFile(), RESTORE_GEO_263);          // left by a round a crash interrupted
+        run(host, "game allow signs");
+        round();
+
+        server.getScheduler().performTicks(30 * 20);
+        run(host, "game end");
+
+        assertEquals(RESTORE_GEO_263, Files.readString(restoreFile()), "still there for /game restoresigns");
+    }
+
+    @Test
+    void restoresignsAfterASuccessfulRoundDoesNothing() throws Exception {
+        start();
+        brightSign();
+        round();
+        server.getScheduler().performTicks(30 * 20);
+        Sign edited = (Sign) world.getBlockAt(1002, 70, 1000).getState();
+        edited.getSide(Side.FRONT).line(0, Component.text("Archet"));      // a newer edit after the round
+        edited.update();
+        lines(host);
+
+        run(host, "game restoresigns");
+
+        assertEquals(List.of("[MiniGames] The signs were restored."), lines(host));
+        assertEquals(Component.text("Archet"), front(world, 1002, 70, 1000, 0), "no old text over the newer edit");
     }
 
     @Test
