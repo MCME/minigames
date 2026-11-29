@@ -7,7 +7,6 @@ package com.mcmiddleearth.minigames.data;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.core.GameRegistry;
-import com.mcmiddleearth.minigames.conversation.quiz.CreateQuestionConversationFactory;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
@@ -38,11 +37,9 @@ import java.util.logging.Logger;
 public class PluginData {
     
     private final static MessageUtil messageUtil = new MessageUtil();
-    private static CreateQuestionConversationFactory createQuestionFactory;
     
     private static final List<OfflinePlayer> noGameChat = new ArrayList<>();
     
-    static final QuizGame questionSubmitGame = new QuizGame(null, "submitQuestions");
     private static final List<String> questionCategories = new ArrayList<>();
 
 
@@ -116,10 +113,6 @@ public class PluginData {
         }
     }
    
-    public static void createConversationFactories() {
-        createQuestionFactory = new CreateQuestionConversationFactory(MiniGamesPlugin.getPluginInstance());
-    }
-    
     public static AbstractGame getGame(Player player) {
         for(AbstractGame game : games().all()) {
             if(PlayerUtil.isSame(game.getManager(),player)) {
@@ -218,16 +211,16 @@ public class PluginData {
         } catch (FileNotFoundException ex) {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
         }
-        loadSubmittedQuestions();
+        loadSubmittedQuestions(MiniGamesPlugin.getPluginInstance().submissions());
         werewolfBooksConfig = YamlConfiguration.loadConfiguration(new File(PluginData.getWerewolfDir(),"werewolfConfig.yml"));
     }
     
     /**
-     * Loads submitted.json (the union of all its documents). The next submission rewrites the whole file from
-     * memory, so a file that did not load completely is first set aside as {@code submitted.json.unreadable-<time>},
-     * and is never overwritten.
+     * Loads submitted.json (the union of all its documents) into the plugin's submit quiz. The next submission
+     * rewrites the whole file from memory, so a file that did not load completely is first set aside as
+     * {@code submitted.json.unreadable-<time>}, and is never overwritten.
      */
-    static void loadSubmittedQuestions() {
+    static void loadSubmittedQuestions(QuizGame submissions) {
         File file = getSubmittedQuestionsFile();
         Logger log = MiniGamesPlugin.getPluginInstance().getLogger();
         if(!file.exists()) {
@@ -235,7 +228,7 @@ public class PluginData {
             return;
         }
         try {
-            if(questionSubmitGame.loadSubmissionFile(file)) {
+            if(submissions.loadSubmissionFile(file)) {
                 setAside(file, "ends in a cut-off document (the complete ones were loaded)", log);
             }
         } catch (IOException | ParseException | RuntimeException ex) {
@@ -257,11 +250,15 @@ public class PluginData {
         }
     }
 
+    /**
+     * True when every character is the first letter of a line of questionCategories.dat (case-sensitive), as in
+     * 2.6.3. An empty line in the file is skipped; in 2.6.3 it threw inside the conversation.
+     */
     public static boolean areValidCategories(String categories) {
         for(Character letter: categories.toCharArray()) {
             boolean found = false;
             for(String search: questionCategories) {
-                if(search.charAt(0)==letter) {
+                if(!search.isEmpty() && search.charAt(0)==letter) {
                     found = true;
                     break;
                 }
@@ -283,10 +280,6 @@ public class PluginData {
         return messageUtil;
     }
 
-    public static CreateQuestionConversationFactory getCreateQuestionFactory() {
-        return createQuestionFactory;
-    }
-
     public static List<AbstractGame> getGames() {
         return games().all();
     }
@@ -305,10 +298,6 @@ public class PluginData {
 
     public static File getSubmittedQuestionsFile() {
         return new File(getQuestionDir(), "submitted.json");
-    }
-
-    public static QuizGame getQuestionSubmitGame() {
-        return questionSubmitGame;
     }
 
     public static File getQuestionCategoriesFile() {

@@ -31,7 +31,7 @@ public class QuizGameQuestionsReview extends AbstractGameCommand{
     @Override
     protected void execute(CommandSender cs, String... args) {
         if(args.length>0 && args[0].equalsIgnoreCase("check")) {
-            sendReviewCheckMessage(cs, PluginData.getQuestionSubmitGame().countQuestions());
+            sendReviewCheckMessage(cs, MiniGamesPlugin.getPluginInstance().submissions().countQuestions());
             return;
         }
         if(!isAlreadyInGame((Player)cs) && !isAlreadyManager((Player) cs)) {
@@ -51,8 +51,13 @@ public class QuizGameQuestionsReview extends AbstractGameCommand{
                 if(i>1) {
                     filename+="_"+i;
                 }
-                submittedFile.renameTo(file);
-                PluginData.getQuestionSubmitGame().clearQuestions();
+                // Each submission rewrites submitted.json whole from the submit quiz, so the quiz is emptied only once
+                // the file has really moved; otherwise the next submission would overwrite the questions in it.
+                if(!submittedFile.renameTo(file)) {
+                    messages().sendError(cs, "There was an error. The submitted questions stay in submitted.json.");
+                    return;
+                }
+                MiniGamesPlugin.getPluginInstance().submissions().clearQuestions();
                 int index = 1;
                 while(PluginData.getGame("review"+index)!=null) {
                     index++;

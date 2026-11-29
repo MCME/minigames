@@ -539,9 +539,17 @@ public class QuizGame extends AbstractGame {
         }
     }
 
-    /** The player is done with the question. The last one to finish stops it, as in 2.6.3. */
+    /**
+     * The player is done with the question. The last one to finish stops it, as in 2.6.3. If the tracker still holds
+     * this question for the player (an answer through {@link #answer(Player, DialogResponse)} skips the tracker), the
+     * entry goes too, or the busy rule would stay on for the next question (P49).
+     */
     private void finish(Asked asked) {
         if(playersInQuestion.remove(asked.player, asked)) {
+            DialogTracker tracker = plugin.dialogTracker();
+            if(tracker.isOurs(asked.player, asked)) {
+                tracker.cleared(asked.player);
+            }
             board().playerFinished();
             if(playersInQuestion.isEmpty()) {
                 stopQuestion();

@@ -41,7 +41,8 @@ import java.util.function.Consumer;
  * <tr><td>Text</td><td>confirmation type, one text box keyed "answer", Submit (button "submit") and Cancel; the error
  * is the first body line, in red</td></tr>
  * <tr><td>Form</td><td>confirmation type, TEXT and NUMBER fields as text boxes, TOGGLE as a toggle; Save (button
- * "save") and Cancel; the error is the first body line, in red</td></tr>
+ * "save") and Cancel; the error is the first body line, in red, then the body; the buttons answer for the form's
+ * seconds plus an hour, so that {@link Forms} can tell a late click that the form expired</td></tr>
  * </table>
  * Values come back as text: a text box as typed, a toggle as "true" or "false".
  */
@@ -54,6 +55,8 @@ public final class PaperDialogPort implements DialogPort {
     private static final int CHOICE_BUTTON_WIDTH = 250;
     private static final Duration DEFAULT_LIFETIME = Duration.ofMinutes(5);
     private static final Duration CONFIRM_LIFETIME = Duration.ofSeconds(60);
+    /** How long a form's buttons keep answering after the form's own lifetime, to say it has expired. */
+    private static final Duration FORM_LATE_CLICKS = Duration.ofHours(1);
 
     private final Plugin plugin;
 
@@ -142,10 +145,15 @@ public final class PaperDialogPort implements DialogPort {
     }
 
     private Dialog form(DialogView.Form view, Consumer<DialogResponse> onResponse) {
-        ClickCallback.Options options = options(DEFAULT_LIFETIME);
+        // The buttons outlive the form, so that a late click reaches Forms and is told the form expired; Paper drops
+        // an expired callback without a word.
+        ClickCallback.Options options = options(lifetime(view.seconds()).plus(FORM_LATE_CLICKS));
         List<Component> body = new ArrayList<>();
         if (view.error() != null) {
             body.add(Component.text(view.error(), NamedTextColor.RED));
+        }
+        if (view.body() != null && !view.body().isEmpty()) {
+            body.add(message(view.body()));
         }
         List<DialogInput> inputs = new ArrayList<>();
         List<String> toggles = new ArrayList<>();

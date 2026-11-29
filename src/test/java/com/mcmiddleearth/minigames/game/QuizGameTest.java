@@ -549,6 +549,20 @@ class QuizGameTest extends MiniGamesTest {
     }
 
     @Test
+    void playerWithAQuestionFormOpenGetsOnlyTheAnswerButton() {
+        game.addQuestion(gandalf(), -1);
+        run(p1, "game submitquestion free");
+        DialogView form = assertInstanceOf(DialogView.Form.class, dialogs.last(p1));
+        lines(p1);
+
+        send();
+
+        assertSame(form, dialogs.last(p1), "no question dialog on top of the question form");
+        assertEquals(List.of("[Question] " + GANDALF + " [Answer]"), lines(p1));
+        assertInstanceOf(DialogView.Choice.class, dialogs.last(p2));
+    }
+
+    @Test
     void spectatorsAndNonPlayingManagerGetNoDialog() {
         PlayerMock spectator = player("Spec");
         run(spectator, "game spectate q1");
@@ -630,6 +644,21 @@ class QuizGameTest extends MiniGamesTest {
         send();
         assertFalse(lines(manager).contains("[MiniGames] Wait until all players finished the last question."));
         assertInstanceOf(DialogView.Choice.class, dialogs.last(p1));
+    }
+
+    @Test
+    void anAnswerThroughThePublicMethodLeavesNoTrackerEntry() {
+        game.addQuestion(gandalf(), -1);
+        game.addQuestion(gandalf(), -1);
+        send();
+        assertTrue(plugin.dialogTracker().hasOurForm(p1.getUniqueId()));
+
+        game.answer(p1, new DialogResponse("0", Map.of(), false));
+
+        assertFalse(game.getPlayersInQuestion().contains(p1));
+        assertFalse(plugin.dialogTracker().hasOurForm(p1.getUniqueId()),
+                "P49: an entry left behind would keep the busy rule on for the next question");
+        assertTrue(plugin.dialogTracker().hasOurForm(p2.getUniqueId()), "P2's question is still open");
     }
 
     @Test

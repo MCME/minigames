@@ -57,10 +57,10 @@ class QuizFilesTest extends MiniGamesTest {
 
     @Test
     void submittedJsonStaysOneDocument() throws Exception {
-        QuizGame submit = PluginData.getQuestionSubmitGame();
+        QuizGame submit = plugin.submissions();
         submit.clearQuestions();
         File file = PluginData.getSubmittedQuestionsFile();
-        // What CreateQuestionConversationFactory does after each submission.
+        // What 2.6.3 did after each submission: save the whole submit quiz.
         submit.addQuestion(free(1), -1);
         submit.saveQuestionsToJson(file, "Submitted quiz questions.");
         submit.addQuestion(free(2), -1);
@@ -201,9 +201,25 @@ class QuizFilesTest extends MiniGamesTest {
 
     private int submitted(String content) throws Exception {
         Files.writeString(PluginData.getSubmittedQuestionsFile().toPath(), content);
-        PluginData.getQuestionSubmitGame().clearQuestions();
-        PluginData.loadSubmittedQuestions();
-        return PluginData.getQuestionSubmitGame().countQuestions();
+        plugin.submissions().clearQuestions();
+        PluginData.loadSubmittedQuestions(plugin.submissions());
+        return plugin.submissions().countQuestions();
+    }
+
+    @Test
+    void theSubmitQuizBelongsToTheEnabledPluginSoAReloadLoadsOneCopy() throws Exception {
+        Files.writeString(PluginData.getSubmittedQuestionsFile().toPath(), doc(1, 2));
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+        QuizGame first = plugin.submissions();
+        assertEquals(2, first.countQuestions());
+
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+
+        QuizGame second = plugin.submissions();
+        assertEquals(2, second.countQuestions(), "a reload must not add the file's questions a second time");
+        org.junit.jupiter.api.Assertions.assertNotSame(first, second, "R21: made in onEnable, not at class load");
     }
 
     @Test
@@ -211,7 +227,7 @@ class QuizFilesTest extends MiniGamesTest {
         // {q1}{q1,q2} across a restart, then a new document {q3}: nothing may be lost
         assertEquals(3, submitted(doc(1) + doc(1, 2) + doc(3)));
         assertTrue(PluginData.getSubmittedQuestionsFile().exists(), "a complete stack stays in place");
-        PluginData.getQuestionSubmitGame().clearQuestions();
+        plugin.submissions().clearQuestions();
     }
 
     @Test
@@ -228,10 +244,10 @@ class QuizFilesTest extends MiniGamesTest {
         assertEquals(bad, Files.readString(aside.get(0)));
 
         // a new submission now writes a fresh file and leaves the one set aside alone
-        PluginData.getQuestionSubmitGame().addQuestion(free(7), -1);
-        PluginData.getQuestionSubmitGame().saveQuestionsToJson(PluginData.getSubmittedQuestionsFile(), "d");
+        plugin.submissions().addQuestion(free(7), -1);
+        plugin.submissions().saveQuestionsToJson(PluginData.getSubmittedQuestionsFile(), "d");
         assertEquals(bad, Files.readString(aside.get(0)));
-        PluginData.getQuestionSubmitGame().clearQuestions();
+        plugin.submissions().clearQuestions();
     }
 
     @Test
@@ -245,14 +261,14 @@ class QuizFilesTest extends MiniGamesTest {
             assertEquals(1, aside.size());
             assertEquals(content, Files.readString(aside.get(0)));
         }
-        PluginData.getQuestionSubmitGame().clearQuestions();
+        plugin.submissions().clearQuestions();
     }
 
     @Test
     void badBytesInASubmissionsFileSetItAside() throws Exception {
         Files.write(PluginData.getSubmittedQuestionsFile().toPath(), new byte[] {'{', (byte) 0xE9, '}'});
-        PluginData.getQuestionSubmitGame().clearQuestions();
-        PluginData.loadSubmittedQuestions();
+        plugin.submissions().clearQuestions();
+        PluginData.loadSubmittedQuestions(plugin.submissions());
         assertTrue(!Files.exists(PluginData.getSubmittedQuestionsFile().toPath()));
     }
 

@@ -14,7 +14,10 @@ import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.input.Confirmations;
 import com.mcmiddleearth.minigames.input.DialogPort;
 import com.mcmiddleearth.minigames.input.DialogTracker;
+import com.mcmiddleearth.minigames.input.Forms;
 import com.mcmiddleearth.minigames.input.PaperDialogPort;
+import com.mcmiddleearth.minigames.game.QuizGame;
+import com.mcmiddleearth.minigames.quizQuestion.QuestionForms;
 import com.mcmiddleearth.minigames.listener.GuidebookListener;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
@@ -47,6 +50,9 @@ public class MiniGamesPlugin extends JavaPlugin{
     private DialogPort dialogs = new PaperDialogPort(this);
     private final DialogTracker dialogTracker = new DialogTracker(this::dialogs, messages, this::getLogger);
     private final Confirmations confirmations = new Confirmations(this);
+    private final Forms forms = new Forms(this);
+    private final QuestionForms questionForms = new QuestionForms(this);
+    private QuizGame submissions;
 
     @Override
     public void onEnable() {
@@ -55,6 +61,9 @@ public class MiniGamesPlugin extends JavaPlugin{
         PluginData.getMessageUtil().setPluginName("MiniGames");
         PluginData.createDataFolders();
         highscores = new HighscoreStore(PluginData.getHighscoreDir().toPath(), getLogger());
+        // R21: made here, from this enabled instance, and filled from submitted.json by PluginData.load. 2.6.3 made it
+        // once at class load, so a reload loaded the file into the same quiz a second time.
+        submissions = new QuizGame(null, "submitQuestions");
         PluginData.load();
         saveDefaultConfig();   // writes the jar's config.yml only when the file is missing; never overwrites
         announcer.start();
@@ -78,7 +87,6 @@ public class MiniGamesPlugin extends JavaPlugin{
         getCommand("game").setExecutor(gameCommands);
         getCommand("game").setTabCompleter(new TabComplete());
         getCommand("gc").setExecutor(new GCCommandExecutor());
-        PluginData.createConversationFactories();
         registerGuidebookListener();
         this.getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getLogger().info("Enabled!");
@@ -172,6 +180,24 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** Yes/no questions (fix 1.12). */
     public Confirmations confirmations() {
         return confirmations;
+    }
+
+    /** Forms with several fields, a Save and a Cancel button (spec §5.2). */
+    public Forms forms() {
+        return forms;
+    }
+
+    /** The question forms: create, submit and edit a quiz question. */
+    public QuestionForms questionForms() {
+        return questionForms;
+    }
+
+    /**
+     * The hidden quiz that holds the questions players submitted since the last review: what submitted.json holds. It
+     * is in no game list. Made anew at every enable (R21).
+     */
+    public QuizGame submissions() {
+        return submissions;
     }
 
     public static MiniGamesPlugin getPluginInstance() {

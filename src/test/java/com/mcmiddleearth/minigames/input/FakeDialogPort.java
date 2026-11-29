@@ -20,11 +20,23 @@ public final class FakeDialogPort implements DialogPort {
 
     /** The callback of the last dialog shown to each player. close() keeps it, as Paper keeps callbacks until they expire. */
     private final Map<UUID, Consumer<DialogResponse>> callbacks = new HashMap<>();
+    /** Every callback, by the view it was shown with, so a test can click an older dialog's button. */
+    private final Map<DialogView, Consumer<DialogResponse>> byView = new java.util.IdentityHashMap<>();
 
     @Override
     public void show(Player p, DialogView view, Consumer<DialogResponse> onResponse) {
         shown.add(new Shown(p.getUniqueId(), view));
         callbacks.put(p.getUniqueId(), onResponse);
+        byView.put(view, onResponse);
+    }
+
+    /** Answers from an earlier dialog: the callback that {@code view} was shown with runs. */
+    public void respondTo(DialogView view, DialogResponse response) {
+        Consumer<DialogResponse> callback = byView.get(view);
+        if (callback == null) {
+            throw new IllegalStateException("That view was never shown");
+        }
+        callback.accept(response);
     }
 
     @Override

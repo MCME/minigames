@@ -11,8 +11,6 @@ import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.Permissions;
-import com.mcmiddleearth.minigames.conversation.quiz.EditQuestionConversationFactory;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
@@ -99,13 +97,9 @@ public class QuizGameQuestion extends AbstractGameCommand{
                         sendInvalidIdMessage(cs);
                         return;
                     }
-                    if(((Player)cs).isConversing()) {
-                        sendAlreadyConversionMessage(cs);
-                        return;
-                    }
-                    EditQuestionConversationFactory editFactory 
-                             = new EditQuestionConversationFactory(MiniGamesPlugin.getPluginInstance());
-                    editFactory.start((Player)cs, quizGame, questionIndex);
+                    // The form holds the question itself, not its number, so a remove meanwhile can't redirect it.
+                    MiniGamesPlugin.getPluginInstance().questionForms()
+                            .edit((Player)cs, quizGame, quizGame.getQuestions().get(questionIndex));
                     return;
                 }
                 else if (args[0].equalsIgnoreCase("list")) {
@@ -127,11 +121,9 @@ public class QuizGameQuestion extends AbstractGameCommand{
             if(type == null) {
                 type = QuestionType.SINGLE;
             }
-            if(((Player)cs).isConversing()) {
-                sendAlreadyConversionMessage(cs);
-                return;
-            }
-            PluginData.getCreateQuestionFactory().start((Player)cs, quizGame, type, questionIndex);
+            // 2.6.3 refused while the manager was in a conversation. A form replaces any MiniGames dialog the client
+            // may have dropped, and other plugins' chat conversations no longer clash with it.
+            MiniGamesPlugin.getPluginInstance().questionForms().create((Player)cs, quizGame, type, questionIndex);
         }
     }
  
@@ -169,10 +161,6 @@ public class QuizGameQuestion extends AbstractGameCommand{
         messages().sendList(cs, header, list, "/game question list", page);
     }
 
-    private void sendAlreadyConversionMessage(CommandSender cs) {
-        messages().sendError(cs, "You are already in a Conversation.");
-    }
-    
     private Component hoverFormat(String[] hoverMessage) {
         class MyScanner {
             private final Scanner scanner;

@@ -122,6 +122,67 @@ class ConfirmationsTest extends MiniGamesTest {
     }
 
     @Test
+    void aConfirmationThatCannotBeShownRunsNo() throws IOException {
+        Path a = quizFile("alpha");
+        PlayerMock staff = player("Staff1");
+        plugin.setDialogPortForTests(throwingPort());
+        List<java.util.logging.LogRecord> warnings = quietWarnings();
+        plainMessages(staff);
+
+        run(staff, "game delete quiz alpha");
+
+        assertTrue(Files.exists(a));
+        assertEquals(List.of("[MiniGames] " + DialogTracker.SHOW_FAILED, "[MiniGames] You cancelled deletion."),
+                plainMessages(staff), "the no path of 2.6.3, after the error line");
+        assertEquals(1, warnings.size());
+
+        AtomicInteger yes = new AtomicInteger();
+        AtomicInteger no = new AtomicInteger();
+        plugin.confirmations().ask(staff, "Sure?", yes::incrementAndGet, no::incrementAndGet);
+        server.getScheduler().performTicks(60 * 20 + 1);
+        assertEquals(0, yes.get());
+        assertEquals(1, no.get(), "once: the timeout doesn't run it a second time");
+    }
+
+    private static DialogPort throwingPort() {
+        return new DialogPort() {
+            @Override
+            public void show(org.bukkit.entity.Player who, DialogView view,
+                             java.util.function.Consumer<DialogResponse> onResponse) {
+                throw new IllegalStateException("no dialogs here");
+            }
+
+            @Override
+            public void close(org.bukkit.entity.Player who) {
+            }
+        };
+    }
+
+    /** Keeps the tracker's WARNING (with its stack trace) out of the test output, and hands it to the test. */
+    private List<java.util.logging.LogRecord> quietWarnings() {
+        List<java.util.logging.LogRecord> records = new java.util.ArrayList<>();
+        java.util.logging.Logger log = plugin.getLogger();
+        log.setUseParentHandlers(false);
+        log.addHandler(new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                if (r.getLevel() == java.util.logging.Level.WARNING) {
+                    records.add(r);
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        return records;
+    }
+
+    @Test
     void timeoutClosesOurDialogAndCancels() {
         PlayerMock p = player("Staff1");
         AtomicInteger no = new AtomicInteger();

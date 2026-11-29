@@ -14,8 +14,8 @@ import java.util.logging.Logger;
 /**
  * What MiniGames last showed each player. Paper's {@code closeDialog()} closes WHATEVER dialog is open, and another
  * plugin's dialog is not ours to close, so a dialog is shown with an owner object and closed only through
- * {@link #closeIfOurs}. An entry is cleared when the player answers, when the owner closes it, when they quit, and
- * when the dialog couldn't be shown.
+ * {@link #closeIfOurs}. An entry is cleared when the player answers, when the owner closes it, when they quit, when
+ * the dialog couldn't be shown, and when a form's time runs out ({@link #expire}).
  */
 public final class DialogTracker {
 
@@ -26,6 +26,8 @@ public final class DialogTracker {
     private final Messages messages;
     private final Supplier<Logger> log;
     private final Map<UUID, Object> owners = new ConcurrentHashMap<>();
+    /** Forms whose time ran out while they may still be on screen: no longer open, but a click still says so. */
+    private final Map<UUID, Object> expired = new ConcurrentHashMap<>();
 
     public DialogTracker(Supplier<DialogPort> port, Messages messages, Supplier<Logger> log) {
         this.port = port;
@@ -35,11 +37,25 @@ public final class DialogTracker {
 
     /** MiniGames showed the player a dialog owned by {@code owner}; it replaces whatever was recorded before. */
     public void shown(UUID player, Object owner) {
+        expired.remove(player);
         owners.put(player, owner);
     }
 
     public void cleared(UUID player) {
+        expired.remove(player);
         owners.remove(player);
+    }
+
+    /**
+     * The owner's dialog has run out of time (R30). Its record is cleared, so {@link #hasOurForm} turns false even
+     * when the client dropped the dialog without a word; but a click on that same dialog, if it is still on screen,
+     * still reaches its callback once, which can tell the player it expired. Showing another dialog, a close and a
+     * quit forget it. Does nothing when the dialog shown last isn't the owner's.
+     */
+    public void expire(UUID player, Object owner) {
+        if (owners.remove(player, owner)) {
+            expired.put(player, owner);
+        }
     }
 
     public boolean isOurs(UUID player, Object owner) {
@@ -53,7 +69,8 @@ public final class DialogTracker {
 
     /** Closes the player's dialog if, and only if, the dialog shown last is the owner's. */
     public void closeIfOurs(Player p, Object owner) {
-        if (owners.remove(p.getUniqueId(), owner)) {
+        boolean open = owners.remove(p.getUniqueId(), owner);
+        if (expired.remove(p.getUniqueId(), owner) || open) {
             port.get().close(p);
         }
     }
@@ -76,7 +93,7 @@ public final class DialogTracker {
         shown(id, owner);
         try {
             port.get().show(p, view, response -> {
-                if (owners.remove(id, owner)) {
+                if (owners.remove(id, owner) || expired.remove(id, owner)) {
                     onResponse.accept(response);
                 }
             });

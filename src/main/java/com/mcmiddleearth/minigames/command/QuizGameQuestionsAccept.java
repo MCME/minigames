@@ -46,6 +46,10 @@ public class QuizGameQuestionsAccept extends AbstractGameCommand {
             messages().sendError(player, "That game has ended. Nothing was saved.");
             return;
         }
+        // the yes re-reads who manages the quiz, as the question forms do: it may have been handed over meanwhile
+        if (!isManager(player, quizGame)) {
+            return;
+        }
         try {
             quizGame.saveQuestionsToDataFile(PluginData.getQuestionDataTable());
             sendQuestionsSavedMessage(player);

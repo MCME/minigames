@@ -12,8 +12,9 @@ import java.util.function.LongSupplier;
  * <p>
  * A question is valid for {@link #LIFETIME}, and is answered once: after a click, or after the time is up, nothing
  * more happens. "No", Escape, the time running out and an expired click all end as 2.6.3's no/abandon did, through
- * {@code onNo}. A player who quit, a new question to the same player (which replaces the old dialog), and a plugin
- * that has been disabled since the question was shown (Paper keeps the callback) all end without a call.
+ * {@code onNo}, and so does a question whose dialog couldn't be shown at all (after the tracker's error line). A player
+ * who quit, a new question to the same player (which replaces the old dialog), and a plugin that has been disabled
+ * since the question was shown (Paper keeps the callback) all end without a call.
  */
 public final class Confirmations {
 
@@ -50,7 +51,7 @@ public final class Confirmations {
     public void ask(Player p, String question, String[] permissions, Runnable onYes, Runnable onNo) {
         Pending pending = new Pending(nanoClock.getAsLong());
         DialogTracker tracker = plugin.dialogTracker();
-        tracker.show(p, pending, new DialogView.Confirm("Confirm", question), response -> {
+        boolean shown = tracker.show(p, pending, new DialogView.Confirm("Confirm", question), response -> {
             if (!plugin.isEnabled() || !p.isOnline() || !pending.claim()) {
                 return;
             }
@@ -67,6 +68,14 @@ public final class Confirmations {
             }
             onYes.run();
         });
+        if (!shown) {
+            // The tracker told the player the dialog couldn't be shown. The question can't be answered now, so it ends
+            // as an unanswered one did in 2.6.3: through onNo, once, and no timeout follows.
+            if (pending.claim()) {
+                onNo.run();
+            }
+            return;
+        }
         // The dialog's own click lifetime is 60 s too, but Paper only evicts expired callbacks every 100 ticks, and a
         // question nobody answers should close and say so, as 2.6.3's timeout did.
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
