@@ -16,7 +16,6 @@
  */
 package com.mcmiddleearth.minigames.quizQuestion;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.text.Messages;
 import net.kyori.adventure.text.Component;
 
@@ -57,14 +56,6 @@ public class NumberQuestion extends AbstractQuestion{
         return answer+"";
     }    
     
-    @Override
-    public String[] getDetails() {
-        return new String[]{PluginData.getMessageUtil().HIGHLIGHT+"[Type]"+PluginData.getMessageUtil().HIGHLIGHT_STRESSED+" NUMBER answer question",
-                            PluginData.getMessageUtil().HIGHLIGHT+"[Question] "+PluginData.getMessageUtil().HIGHLIGHT_STRESSED+getQuestion(),
-                            PluginData.getMessageUtil().STRESSED+"[Answer] "+answer,
-                            PluginData.getMessageUtil().STRESSED+"[Precision] "+precision};
-    }
-
     @Override
     public List<Component> detailLines() {
         List<Component> lines = new ArrayList<>(typeAndQuestionLines("NUMBER answer question"));

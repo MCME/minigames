@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.text;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.junit.jupiter.api.Test;
@@ -186,7 +185,7 @@ class AnnouncerTest extends MiniGamesTest {
         AbstractGame game = plugin.games().byName("h1").orElseThrow();
 
         // 2.6.3's string, AbstractGame.java:527-534 at a962100, built from the same MessageUtil colour constants.
-        var util = PluginData.getMessageUtil();
+        var util = new com.mcmiddleearth.pluginutil.message.MessageUtil();
         String expected = util.STRESSED + manager.getName()
                 + util.INFO + " started a new "
                 + util.STRESSED + game.getType().toString()
@@ -198,5 +197,14 @@ class AnnouncerTest extends MiniGamesTest {
 
         assertEquals(expected, plugin.announcer().bungeeText(game, "world"));
         assertTrue(expected.indexOf('§') >= 0);
+    }
+
+    /** The start timer's cross-server line, byte for byte 2.6.3's: MessageUtil's info colour, then the text. */
+    @Test
+    void countdownBroadcastTextUnchanged() {
+        String text = "The game h1 will start in 60 seconds.";
+        var util = new com.mcmiddleearth.pluginutil.message.MessageUtil();
+
+        assertEquals(util.INFO + text, AbstractGame.crossServerText(text));
     }
 }

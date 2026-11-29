@@ -2,10 +2,15 @@ package com.mcmiddleearth.minigames.text;
 
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
+import com.mcmiddleearth.minigames.game.QuizGame;
+import com.mcmiddleearth.minigames.quizQuestion.SingleChoiceQuestion;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
@@ -238,5 +243,63 @@ class CommandTextTest extends MiniGamesTest {
         run(manager, "gc a§cb");
 
         assertEquals("<Manager Mgr1> a§cb ", plainMessages(second).get(0));
+    }
+    /** The hover event of the component or of its first child that has one. */
+    private static HoverEvent<?> firstHover(Component component) {
+        if (component.hoverEvent() != null) {
+            return component.hoverEvent();
+        }
+        for (Component child : component.children()) {
+            HoverEvent<?> hover = firstHover(child);
+            if (hover != null) {
+                return hover;
+            }
+        }
+        return null;
+    }
+
+    /** The colour the client draws the first text holding {@code needle} in, inherited colours included. */
+    private static TextColor colourOf(Component component, String needle, TextColor inherited) {
+        TextColor here = component.color() != null ? component.color() : inherited;
+        if (component instanceof TextComponent text && text.content().contains(needle)) {
+            return here;
+        }
+        for (Component child : component.children()) {
+            TextColor found = colourOf(child, needle, here);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The question list's hover keeps 2.6.3's details: the type and the question in gold and yellow, the correct
+     * choice in green and the others in gold, one line each. Task 21 builds it from the questions' components; the
+     * hover is compared as the client draws it, so a {@code §} code and a component colour count the same.
+     */
+    @Test
+    void questionListHoverShowsTheDetailsInTheirColours() {
+        PlayerMock manager = player("Mgr1");
+        run(manager, "game create quiz q1");
+        QuizGame quiz = (QuizGame) plugin.games().byName("q1").orElseThrow();
+        quiz.addQuestion(new SingleChoiceQuestion("Of what race is Gandalf?", new String[] {"Vala", "Maia", "Man", "Elf"},
+                "B", "a"), -1);
+        drain(manager);
+
+        run(manager, "game question list");
+
+        Component line = drain(manager).stream().filter(c -> plain(c).contains("Of what race")).findFirst()
+                .orElseThrow();
+        Component drawn = LegacyText.fromSection(LegacyText.toSection((Component) firstHover(line).value()));
+        assertEquals(String.join("\n", "[Type] SINGLE choice question ", "[Question] Of what race is Gandalf? ",
+                "[A] Vala ", "[B] Maia ", "[C] Man ", "[D] Elf ", ""), plain(drawn));
+        assertEquals(NamedTextColor.GOLD, colourOf(drawn, "[Type]", null));
+        assertEquals(NamedTextColor.YELLOW, colourOf(drawn, "SINGLE choice question", null));
+        assertEquals(NamedTextColor.GOLD, colourOf(drawn, "[Question]", null));
+        assertEquals(NamedTextColor.YELLOW, colourOf(drawn, "Of what race", null));
+        assertEquals(NamedTextColor.GOLD, colourOf(drawn, "[A] Vala", null));
+        assertEquals(NamedTextColor.GREEN, colourOf(drawn, "[B] Maia", null));
+        assertEquals(NamedTextColor.GOLD, colourOf(drawn, "[D] Elf", null));
     }
 }

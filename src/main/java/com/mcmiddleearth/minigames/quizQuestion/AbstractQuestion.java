@@ -53,11 +53,9 @@ public abstract class AbstractQuestion {
         }
     }
     
-    public abstract String[] getDetails();
-
     /**
-     * The lines a manager who isn't playing gets when the question is sent: the words and colours of
-     * {@link #getDetails()}, as components. Stored text is never parsed.
+     * The question's details, in 2.6.3's words and colours: what a manager who isn't playing gets when the question
+     * is sent, and the hover of the question list. Stored text is never parsed.
      */
     public abstract List<Component> detailLines();
 

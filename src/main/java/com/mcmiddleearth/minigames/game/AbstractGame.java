@@ -79,10 +79,6 @@ public abstract class AbstractGame {
     private final Team team;
 
     private final Switches switches;
-    /** The order 2.6.3's HashMap iterated its keys in, which was the slot order of the GUI. */
-    private static final List<Switch> GUI_ORDER = List.of(Switch.FLIGHT,Switch.COLLISION,Switch.SIGNS,Switch.PRIVATE,
-            Switch.TELEPORT,Switch.THROWABLE,Switch.SAVE,Switch.INVISIBLE,Switch.SPECTATE,Switch.GLOW,Switch.WARP,
-            Switch.POINTS);
     private final List<Switch> allToggle = Arrays.asList(Switch.FLIGHT,Switch.TELEPORT,Switch.PRIVATE,Switch.WARP,
                                                          Switch.SPECTATE,Switch.GLOW,Switch.COLLISION);
 
@@ -227,7 +223,7 @@ public abstract class AbstractGame {
                     ByteArrayDataOutput out = ByteStreams.newDataOutput();
                     out.writeUTF("Message");
                     out.writeUTF("ALL");
-                    String message = PluginData.getMessageUtil().INFO + text;
+                    String message = crossServerText(text);
                     out.writeUTF(message);
                     player.sendPluginMessage(MiniGamesPlugin.getPluginInstance(), "BungeeCord", out.toByteArray());
                     Logger.getGlobal().info("Bungee Broadcast sent! " + message);
@@ -242,6 +238,14 @@ public abstract class AbstractGame {
         }, 1, 20);
     }
     
+    /**
+     * A countdown line as the BungeeCord broadcast carries it: 2.6.3's info colour (aqua) as a {@code §} code,
+     * through {@link LegacyText} (R31).
+     */
+    public static String crossServerText(String text) {
+        return LegacyText.toSection(Component.text(text, Messages.INFO));
+    }
+
     public int countOnlinePlayer() {
         return getOnlinePlayers().size();
     }
@@ -511,13 +515,22 @@ public abstract class AbstractGame {
         }
     }
 
+    /**
+     * The order 2.6.3's HashMap iterated its keys in, which was the slot order of the GUI. A method, not a static
+     * list (R7).
+     */
+    private static List<Switch> guiOrder() {
+        return List.of(Switch.FLIGHT,Switch.COLLISION,Switch.SIGNS,Switch.PRIVATE,Switch.TELEPORT,Switch.THROWABLE,
+                Switch.SAVE,Switch.INVISIBLE,Switch.SPECTATE,Switch.GLOW,Switch.WARP,Switch.POINTS);
+    }
+
     public void openGUI_Switchables(Player player){
         int size = (Switch.values().length / 9) * 9 + 18;
         SwitchablesHolder holder = new SwitchablesHolder(this);
         Inventory inv = Bukkit.createInventory(holder,size,SWITCH_INV_NAME);
         holder.inventory = inv;
         int i = 0;
-        for(Switch sw : GUI_ORDER){
+        for(Switch sw : guiOrder()){
             if((sw == Switch.THROWABLE && GameType.WEREWOLF == type)
                     || (sw == Switch.POINTS && GameType.GEO_GUESSR == type)
                     || (sw == Switch.SIGNS && GameType.GEO_GUESSR == type)

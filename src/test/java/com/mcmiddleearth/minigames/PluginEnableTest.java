@@ -18,6 +18,17 @@ class PluginEnableTest extends MiniGamesTest {
         assertTrue(plugin.isEnabled());
     }
 
+    /** Task 21: Bukkit shows a command's usage when its executor fails; 2.6.3's said "TBA". */
+    @Test
+    void gameCommandHasRealUsageText() {
+        String usage = plugin.getCommand("game").getUsage();
+        assertFalse(usage.contains("TBA"), usage);
+        assertTrue(usage.startsWith("/<command> <subcommand>"), usage);
+        assertTrue(usage.contains("/<command> help <subcommand>"), usage);
+        assertTrue(usage.contains("/<command> create <quiz|race|hide|geo|manhunt|werewolf> <name>"), usage);
+        assertTrue(plugin.getCommand("gc").getUsage().startsWith("/gc <message>"));
+    }
+
     @Test
     void createGolfIsDeactivated() {
         assertDeactivated("golf");

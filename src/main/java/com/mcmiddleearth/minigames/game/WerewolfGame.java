@@ -79,9 +79,32 @@ public class WerewolfGame extends AbstractGame implements Listener {
     private static final int HEADS_SLOT = 49;
     private static final int CONFIRM_SLOT = 50;
     private static final int NEXT_PAGE_SLOT = 53;
-    private static final List<String> CATEGORIES = List.of("Wolf", "Village", "Other");
-    /** The first screen's slots of the categories, in the order of {@link #CATEGORIES}. */
-    private static final List<Integer> CATEGORY_SLOTS = List.of(20, 22, 24);
+
+    /** The role categories of the first screen, with their slots there. An enum, not static lists (R7). */
+    private enum Category {
+        WOLF("Wolf", 20),
+        VILLAGE("Village", 22),
+        OTHER("Other", 24);
+
+        /** The name on the button and in werewolfConfig.yml. */
+        private final String title;
+        private final int slot;
+
+        Category(String title, int slot) {
+            this.title = title;
+            this.slot = slot;
+        }
+
+        /** The category whose button is in the slot, or null. */
+        private static Category inSlot(int slot) {
+            for(Category category : values()) {
+                if(category.slot == slot) {
+                    return category;
+                }
+            }
+            return null;
+        }
+    }
 
     private final BossBar bar;
 
@@ -552,8 +575,8 @@ public class WerewolfGame extends AbstractGame implements Listener {
 
     private void openFirstScreen(Player player) {
         Inventory inventory = newScreen(new RoleScreen(this, null, 0));
-        for(int i = 0; i < CATEGORIES.size(); i++) {
-            inventory.setItem(CATEGORY_SLOTS.get(i), button(Material.PAPER, Component.text(CATEGORIES.get(i))));
+        for(Category category : Category.values()) {
+            inventory.setItem(category.slot, button(Material.PAPER, Component.text(category.title)));
         }
         player.openInventory(inventory);
     }
@@ -628,9 +651,9 @@ public class WerewolfGame extends AbstractGame implements Listener {
         ClickType click = event.getClick();
         String role = screen.roleSlots.get(slot);
         if(screen.category == null) {
-            int category = CATEGORY_SLOTS.indexOf(slot);
-            if(category >= 0 && click == ClickType.LEFT) {
-                openRolePage(player, CATEGORIES.get(category), 0);
+            Category category = Category.inSlot(slot);
+            if(category != null && click == ClickType.LEFT) {
+                openRolePage(player, category.title, 0);
                 return;
             }
         } else if(role != null) {

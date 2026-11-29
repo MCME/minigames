@@ -42,6 +42,17 @@ public abstract class MiniGamesTest {
     }
 
     /**
+     * Ends this server and starts a new one with a new plugin instance, as a restart or a {@code /reload} does: the
+     * classes stay loaded, so only what the plugin keeps in static fields would survive.
+     */
+    protected void restartOnANewServer() {
+        MockBukkit.unmock();
+        server = MockBukkit.mock();
+        seedDataFolder();
+        plugin = MockBukkit.load(MiniGamesPlugin.class);
+    }
+
+    /**
      * Puts the repo's questionCategories.dat into the data folder before the plugin enables, so tests start the way a
      * server with a normal install does: the plugin logs a SEVERE with a stack trace for a missing file, and does
      * that once per enable. MockBukkit names the data folder {@code <temp dir>/<name>-<version>}, so it is known

@@ -16,7 +16,6 @@
  */
 package com.mcmiddleearth.minigames.quizQuestion;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import net.kyori.adventure.text.Component;
 
 import java.util.List;
@@ -36,16 +35,6 @@ public class SingleChoiceQuestion extends ChoiceQuestion{
         return isCorrectAnswer(new Character[]{answer}); //invalid json in question list messages
     }
    
-    @Override
-    public String[] getDetails() {
-        return new String[]{PluginData.getMessageUtil().HIGHLIGHT+"[Type]"+PluginData.getMessageUtil().HIGHLIGHT_STRESSED+" SINGLE choice question",
-                            PluginData.getMessageUtil().HIGHLIGHT+"[Question] "+PluginData.getMessageUtil().HIGHLIGHT_STRESSED+getQuestion(),
-            (correctAnswers[0]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[A] "+answers[0],
-            (correctAnswers[1]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[B] "+answers[1],
-            (correctAnswers[2]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[C] "+answers[2],
-            (correctAnswers[3]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[D] "+answers[3]};
-    }
-
     @Override
     public List<Component> detailLines() {
         return choiceDetailLines("SINGLE choice question");

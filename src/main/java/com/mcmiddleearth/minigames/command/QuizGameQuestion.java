@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.text.LegacyText;
 import com.mcmiddleearth.minigames.text.Messages;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.TextComponent;
@@ -149,7 +150,7 @@ public class QuizGameQuestion extends AbstractGameCommand{
         int id = 1;
         for(AbstractQuestion question : quizGame.getQuestions()) {
             String questionText = question.getQuestion();
-            String[] detailText = question.getDetails();
+            List<Component> detailText = question.detailLines();
             Component number = messages().withHover(messages().clickable(Component.text().color(NamedTextColor.DARK_GREEN)
                         .append(Component.text(""+id))
                         .append(Component.text(" ["+(question.getId()==0?"-":question.getId())+"]"+": ", NamedTextColor.AQUA))
@@ -161,7 +162,16 @@ public class QuizGameQuestion extends AbstractGameCommand{
         messages().sendList(cs, header, list, "/game question list", page);
     }
 
-    private Component hoverFormat(String[] hoverMessage) {
+    /**
+     * 2.6.3's hover of the question list: each detail line wrapped at 70 characters, the first line uncoloured and
+     * every later one in the stressed highlight colour, the details' own colours on top. The lines are wrapped as
+     * {@code §} text, as 2.6.3's were, and turned back into components through {@link LegacyText}.
+     */
+    private Component hoverFormat(List<Component> details) {
+        List<String> hoverMessage = new ArrayList<>();
+        for(Component detail : details) {
+            hoverMessage.add(LegacyText.toSection(detail));
+        }
         class MyScanner {
             private final Scanner scanner;
             public String currentToken=null;
@@ -200,7 +210,8 @@ public class QuizGameQuestion extends AbstractGameCommand{
                     scanner.next();
                 }
                 // 2.6.3 started the first line uncoloured and every later line in the stressed highlight colour.
-                result.append(firstLine ? Component.text(line + "\n") : Component.text(line + "\n", Messages.HIGHLIGHT_STRESSED));
+                Component drawn = LegacyText.fromSection(line + "\n");
+                result.append(firstLine ? drawn : drawn.colorIfAbsent(Messages.HIGHLIGHT_STRESSED));
                 firstLine = false;
             }
         }

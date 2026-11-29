@@ -45,6 +45,7 @@ public class MiniGamesPlugin extends JavaPlugin{
     private static MiniGamesPlugin pluginInstance;
 
     private final GameRegistry games = new GameRegistry();
+    private final PluginData data = new PluginData();
     private final SnapshotStore snapshots = new SnapshotStore();
     private final Messages messages = new Messages();
     private final Announcer announcer = new Announcer(this);
@@ -62,7 +63,6 @@ public class MiniGamesPlugin extends JavaPlugin{
     public void onEnable() {
         pluginInstance = this;
         EntityUtil.init(this);
-        PluginData.getMessageUtil().setPluginName("MiniGames");
         PluginData.createDataFolders();
         highscores = new HighscoreStore(PluginData.getHighscoreDir().toPath(), getLogger());
         // R21: made here, from this enabled instance, and filled from submitted.json by PluginData.load. 2.6.3 made it
@@ -148,6 +148,11 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** The registry of all games on this server. */
     public GameRegistry games() {
         return games;
+    }
+
+    /** The game chat switches, the question categories and the Werewolf roles of this instance. */
+    public PluginData data() {
+        return data;
     }
 
     /** The player snapshots of fix 1.16. */

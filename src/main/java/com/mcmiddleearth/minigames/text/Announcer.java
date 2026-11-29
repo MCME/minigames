@@ -3,7 +3,6 @@ package com.mcmiddleearth.minigames.text;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
 import net.kyori.adventure.text.Component;
@@ -100,19 +99,21 @@ public final class Announcer {
     }
 
     /**
-     * The cross-server line, byte for byte what 2.6.3 sent: {@code §} colour codes from PluginUtils' MessageUtil,
-     * and the world of the player who carries the plugin message.
+     * The cross-server line, byte for byte what 2.6.3 sent: the {@code §} colour codes of PluginUtils' MessageUtil
+     * (stressed green, info aqua), now made by {@link LegacyText} (R31), and the world of the player who carries the
+     * plugin message.
      */
     String bungeeText(AbstractGame game, String playerWorld) {
-        var util = PluginData.getMessageUtil();
-        return util.STRESSED + game.getManager().getName()
-                + util.INFO + " started a new "
-                + util.STRESSED + game.getType().toString()
-                + util.INFO + " game. "
-                + "To play that game, type in chat: "
-                + util.STRESSED + "/game join " + game.getName()
-                + util.INFO + " (If you are at another world you need to first do "
-                + util.STRESSED + "/" + playerWorld + util.INFO + ")";
+        return LegacyText.toSection(Component.text()
+                .append(Component.text(game.getManager().getName(), Messages.STRESSED))
+                .append(Component.text(" started a new ", Messages.INFO))
+                .append(Component.text(game.getType().toString(), Messages.STRESSED))
+                .append(Component.text(" game. To play that game, type in chat: ", Messages.INFO))
+                .append(Component.text("/game join " + game.getName(), Messages.STRESSED))
+                .append(Component.text(" (If you are at another world you need to first do ", Messages.INFO))
+                .append(Component.text("/" + playerWorld, Messages.STRESSED))
+                .append(Component.text(")", Messages.INFO))
+                .build());
     }
 
     /** The Discord message, worded as in 2.6.3. */

@@ -1,10 +1,12 @@
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -114,5 +116,36 @@ class GameChatTest extends MiniGamesTest {
 
         assertEquals(List.of("<Manager Mgr1> hello "), plainMessages(heard));
         assertTrue(plainMessages(muted).isEmpty());
+    }
+
+    /** Task 21: one {@code /gc !on} turns game chat on again. 2.6.3's list held a player once per {@code !off}. */
+    @Test
+    void oneGcOnUndoesTwoGcOff() {
+        PlayerMock manager = createGame("g1", "Mgr1");
+        PlayerMock player = player("Player1");
+        run(player, "game join g1");
+        run(player, "gc !off");
+        run(player, "gc !off");
+        run(player, "gc !on");
+        plainMessages(player);
+
+        run(manager, "gc hello");
+
+        assertEquals(List.of("<Manager Mgr1> hello "), plainMessages(player));
+    }
+
+    /**
+     * Task 21 (spec §8): game chat off is the plugin instance's state. 2.6.3's static list outlived the instance, so
+     * after a reload, and from one test to the next here, the player stayed muted.
+     */
+    @Test
+    void gameChatOffEndsWithThePluginInstance() {
+        PlayerMock player = player("Player1");
+        run(player, "gc !off");
+        UUID id = player.getUniqueId();
+
+        restartOnANewServer();
+
+        assertTrue(PluginData.getGameChat(server.getOfflinePlayer(id)));
     }
 }

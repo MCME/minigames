@@ -12,8 +12,6 @@ import com.mcmiddleearth.minigames.game.QuizGame;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
-import com.mcmiddleearth.pluginutil.message.MessageUtil;
-import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -25,26 +23,38 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Scanner;
+import java.util.Set;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
+ * The plugin's data folders and the lookups the commands share. The state is per plugin instance (spec §8): each
+ * enabled instance owns one {@code PluginData}, and the static methods reach it through that instance. 2.6.3 kept
+ * these lists in static fields.
  *
  * @author Eriol_Eandur
  */
 public class PluginData {
-    
-    private final static MessageUtil messageUtil = new MessageUtil();
-    
-    private static final List<OfflinePlayer> noGameChat = new ArrayList<>();
-    
-    private static final List<String> questionCategories = new ArrayList<>();
 
+    /** The players who turned game chat off with {@code /gc !off}, by UUID. */
+    private final Set<UUID> noGameChat = new HashSet<>();
 
-    private static FileConfiguration werewolfBooksConfig;
-    
+    /** The lines of questionCategories.dat after its header line, as {@link #load()} read them. */
+    private final List<String> questionCategories = new ArrayList<>();
+
+    /** werewolfConfig.yml, as {@link #load()} read it. */
+    private FileConfiguration werewolfBooksConfig = new YamlConfiguration();
+
+    /** The data of the plugin instance that is enabled now. */
+    private static PluginData current() {
+        return MiniGamesPlugin.getPluginInstance().data();
+    }
+
     /** Creates the data folders and files on first run. Called from onEnable. */
     public static void createDataFolders() {
         if(!dataFolder().exists()) {
@@ -163,22 +173,21 @@ public class PluginData {
         return false;
     }
 
+    /**
+     * Turns the player's game chat on or off. By UUID, so a second {@code /gc !off} doesn't need a second
+     * {@code /gc !on}, as it did in 2.6.3's list.
+     */
     public static void setGameChat(Player player, boolean b) {
         if(!b) {
-            noGameChat.add(player);
+            current().noGameChat.add(player.getUniqueId());
         }
         else {
-            noGameChat.remove(player);
+            current().noGameChat.remove(player.getUniqueId());
         }
     }
 
     public static boolean getGameChat(OfflinePlayer player) {
-        for(OfflinePlayer search: noGameChat) {
-            if(PlayerUtil.isSame(search,player)) {
-                return false;
-            }
-        }
-       return true;
+        return !current().noGameChat.contains(player.getUniqueId());
     }
     
     public static void stopSpectating(Player player) {
@@ -198,6 +207,7 @@ public class PluginData {
     }
     
     public static void load() {
+        List<String> questionCategories = current().questionCategories;
         try {
             try (Scanner reader = new Scanner(getQuestionCategoriesFile(), StandardCharsets.UTF_8.name())) {
                 questionCategories.clear();
@@ -212,7 +222,8 @@ public class PluginData {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
         }
         loadSubmittedQuestions(MiniGamesPlugin.getPluginInstance().submissions());
-        werewolfBooksConfig = YamlConfiguration.loadConfiguration(new File(PluginData.getWerewolfDir(),"werewolfConfig.yml"));
+        current().werewolfBooksConfig = YamlConfiguration.loadConfiguration(
+                new File(PluginData.getWerewolfDir(),"werewolfConfig.yml"));
     }
     
     /**
@@ -257,7 +268,7 @@ public class PluginData {
     public static boolean areValidCategories(String categories) {
         for(Character letter: categories.toCharArray()) {
             boolean found = false;
-            for(String search: questionCategories) {
+            for(String search: current().questionCategories) {
                 if(!search.isEmpty() && search.charAt(0)==letter) {
                     found = true;
                     break;
@@ -270,15 +281,7 @@ public class PluginData {
         return true;
     }
 
-    public static FileConfiguration getWerewolfBooks() {return werewolfBooksConfig;}
-
-    /**
-     * The PluginUtils message helper. Only the game subclasses, the conversations, the scoreboards and the BungeeCord
-     * strings in AbstractGame still use it; they convert in their own tasks, and then this goes.
-     */
-    public static MessageUtil getMessageUtil() {
-        return messageUtil;
-    }
+    public static FileConfiguration getWerewolfBooks() {return current().werewolfBooksConfig;}
 
     public static List<AbstractGame> getGames() {
         return games().all();
@@ -304,8 +307,9 @@ public class PluginData {
         return new File(getQuestionDir(), "questionCategories.dat");
     }
 
+    /** The category lines of questionCategories.dat, read-only. */
     public static List<String> getQuestionCategories() {
-        return questionCategories;
+        return Collections.unmodifiableList(current().questionCategories);
     }
 
     public static File getRaceDir() {
