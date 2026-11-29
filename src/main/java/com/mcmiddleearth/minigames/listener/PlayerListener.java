@@ -51,6 +51,13 @@ public class PlayerListener implements Listener{
 
 
     @EventHandler
+    public void projectileLaunch(org.bukkit.event.entity.ProjectileLaunchEvent event) {
+        if(event.getEntity().getShooter() instanceof Player shooter) {
+            gameOf(shooter).ifPresent(game -> game.projectileLaunch(event));
+        }
+    }
+
+    @EventHandler
     public void playerQuit(PlayerQuitEvent event) {
         gameOf(event.getPlayer()).ifPresent(game -> game.playerLeaveServer(event));
     }

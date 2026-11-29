@@ -8,6 +8,8 @@ package com.mcmiddleearth.minigames.game;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.core.Switch;
+import com.mcmiddleearth.minigames.core.Switches;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.highscores.gameWinHighscore;
 import com.mcmiddleearth.minigames.scoreboard.GameScoreboard;
@@ -22,11 +24,13 @@ import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
@@ -53,7 +57,7 @@ public abstract class AbstractGame {
     
     private OfflinePlayer manager;
 
-    private String switchInvName = "Switchables";
+    private static final String SWITCH_INV_NAME = "Switchables";
 
     private final GameType type;
 
@@ -75,24 +79,10 @@ public abstract class AbstractGame {
     private final GameScoreboard board;
     private final Team team;
 
-    private static final Map<String,Boolean> toggleConfig = new HashMap<>();
-    private final List<String> allToggle = Arrays.asList("flight","teleport","privat","warp","spectate","glow","collision");
+    private final Switches switches;
+    private final List<Switch> allToggle = Arrays.asList(Switch.FLIGHT,Switch.TELEPORT,Switch.PRIVATE,Switch.WARP,
+                                                         Switch.SPECTATE,Switch.GLOW,Switch.COLLISION);
 
-    static {
-        toggleConfig.put("flight",false);
-        toggleConfig.put("teleport",false);
-        toggleConfig.put("privat",false);
-        toggleConfig.put("warp",false);
-        toggleConfig.put("spectate",true);
-        toggleConfig.put("save",true);
-        toggleConfig.put("collision",true);
-        toggleConfig.put("invisible",true);
-        toggleConfig.put("signs",true);
-        toggleConfig.put("glow",false);
-        toggleConfig.put("throwable",true);
-        toggleConfig.put("points",true);
-    }
-    
     private boolean managerOnlineLastTime = true; //for cleanup task
 
     private gameWinHighscore winHighscore;
@@ -102,7 +92,10 @@ public abstract class AbstractGame {
         this.manager = manager;
         this.board = board;
         this.type = type;
+        this.switches = Switches.defaultsFor(type);
         this.team = board.getScoreboard().registerNewTeam("noCollision");
+        team.setOption(Team.Option.COLLISION_RULE, switches.get(Switch.COLLISION)
+                                                   ? Team.OptionStatus.ALWAYS : Team.OptionStatus.NEVER);
         this.bar = Bukkit.createBossBar(ChatColor.WHITE+"Game", BarColor.WHITE, BarStyle.SOLID);
         team.setCanSeeFriendlyInvisibles(true);
         if(manager!=null) {
@@ -191,7 +184,7 @@ public abstract class AbstractGame {
     }
     
     public void addPlayer(Player player) {
-        if(!toggleConfig.get("flight")) {
+        if(!isFlightAllowed()) {
             player.setFlying(false);
             player.setAllowFlight(false);
         }
@@ -267,7 +260,7 @@ public abstract class AbstractGame {
     public void playerJoinServer(PlayerJoinEvent event) {
         event.getPlayer().setScoreboard(board.getScoreboard());
         getBoard().incrementPlayer();
-        if(!toggleConfig.get("flight")) {
+        if(!isFlightAllowed()) {
             event.getPlayer().setFlying(false);
             event.getPlayer().setAllowFlight(false);
         }
@@ -349,7 +342,7 @@ public abstract class AbstractGame {
 
 
     public void playerTeleport(PlayerTeleportEvent event) {
-        if((!toggleConfig.get("teleport") && !event.getCause().equals(TeleportCause_FORCE))
+        if((!isTeleportAllowed() && !event.getCause().equals(TeleportCause_FORCE))
                              && !event.getCause().equals(PlayerTeleportEvent.TeleportCause.UNKNOWN)) {
             event.setCancelled(true);
             sendTeleportNotAllowed(event.getPlayer());
@@ -357,7 +350,7 @@ public abstract class AbstractGame {
     }
     
     public void playerToggleFlight(PlayerToggleFlightEvent event) {
-        if(!toggleConfig.get("flight")) {
+        if(!isFlightAllowed()) {
             event.getPlayer().setFlying(false);
             event.getPlayer().setAllowFlight(false);
             event.setCancelled(true);
@@ -376,31 +369,54 @@ public abstract class AbstractGame {
         }
     }
 
+    public Switches switches() {
+        return switches;
+    }
+
+    /** The Switchables inventory. The game owns it, so clicks are matched by holder and not by title. */
+    private static final class SwitchablesHolder implements InventoryHolder {
+        private final AbstractGame game;
+        private final Map<Integer,Switch> slots = new HashMap<>();
+        private Inventory inventory;
+
+        private SwitchablesHolder(AbstractGame game) {
+            this.game = game;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
     public void setGlow(boolean allowed){
-        toggleConfig.replace("glow",allowed);
+        switches.set(Switch.GLOW,allowed);
         for(Player player: getOnlinePlayers()){
             player.setGlowing(allowed);
         }
     }
 
     public void openGUI_Switchables(Player player){
-        int size = (toggleConfig.size() / 9) * 9 + 18;
-        Inventory inv = Bukkit.createInventory(null,size,switchInvName);
+        int size = (Switch.values().length / 9) * 9 + 18;
+        SwitchablesHolder holder = new SwitchablesHolder(this);
+        Inventory inv = Bukkit.createInventory(holder,size,SWITCH_INV_NAME);
+        holder.inventory = inv;
         int i = 0;
-        for(String switchString : toggleConfig.keySet()){
-            if((switchString.equalsIgnoreCase("throwable") && GameType.WEREWOLF == type)
-                    ^ (switchString.equalsIgnoreCase("points") && GameType.GEO_GUESSR == type)
-                    ^ (switchString.equalsIgnoreCase("signs") && GameType.GEO_GUESSR == type)
-                    ^ (switchString.equalsIgnoreCase("invisible") && GameType.RACE == type)
-                    ^ (switchString.equalsIgnoreCase("save") && GameType.RACE == type)
-                    || allToggle.contains(switchString) ){
+        for(Switch sw : Switch.values()){
+            if((sw == Switch.THROWABLE && GameType.WEREWOLF == type)
+                    || (sw == Switch.POINTS && GameType.GEO_GUESSR == type)
+                    || (sw == Switch.SIGNS && GameType.GEO_GUESSR == type)
+                    || (sw == Switch.INVISIBLE && GameType.RACE == type)
+                    || (sw == Switch.SAVE && GameType.RACE == type)
+                    || allToggle.contains(sw) ){
                 ItemStack switchItem = new ItemStack(Material.BOOK);
-                if(toggleConfig.get(switchString)){
+                if(switches.get(sw)){
                     switchItem.setType(Material.WRITTEN_BOOK);
                 }
                 ItemMeta meta = switchItem.getItemMeta();
-                meta.setDisplayName(switchString);
+                meta.setDisplayName(sw.key());
                 switchItem.setItemMeta(meta);
+                holder.slots.put(i,sw);
                 inv.setItem(i++,switchItem);
             }
         }
@@ -414,31 +430,41 @@ public abstract class AbstractGame {
     }
 
     public void onClick(InventoryClickEvent event){
-        if(event.getView().getTitle() != switchInvName) return;
+        if(!(event.getInventory().getHolder() instanceof SwitchablesHolder holder) || holder.game != this) return;
         Player player = (Player) event.getWhoClicked();
         ItemStack current = event.getCurrentItem();
         ClickType click = event.getClick();
         if(current == null) return;
         event.setCancelled(true);
-        if(click == ClickType.LEFT && current.getType() == Material.BOOK){
-            toggleConfig.replace(current.getItemMeta().getDisplayName(),true);
+        Switch sw = event.getClickedInventory() == event.getInventory() ? holder.slots.get(event.getSlot()) : null;
+        if(click == ClickType.LEFT && sw != null && current.getType() == Material.BOOK){
+            applySwitch(sw,true);
             current.setType(Material.WRITTEN_BOOK);
-        }else if(click == ClickType.LEFT && current.getType() == Material.WRITTEN_BOOK){
-            toggleConfig.replace(current.getItemMeta().getDisplayName(),false);
+        }else if(click == ClickType.LEFT && sw != null && current.getType() == Material.WRITTEN_BOOK){
+            applySwitch(sw,false);
             current.setType(Material.BOOK);
         }else if(click == ClickType.LEFT && current.getType() == Material.SLIME_BALL){
-            reloadSwitchables();
             player.closeInventory();
             sendSwitchesChangedMessage(player);
         }
     }
 
-    private void reloadSwitchables(){
-        setFlightAllowed(toggleConfig.get("flight"));
-        setTeleportAllowed(toggleConfig.get("teleport"));
-        setSpectateAllowed(toggleConfig.get("teleport"));
-        setCollision(toggleConfig.get("collision"));
-        setGlow(toggleConfig.get("glow"));
+    /** Sets a switch through its setter, so the GUI has the same effects as the commands. */
+    private void applySwitch(Switch sw, boolean value){
+        switch(sw){
+            case FLIGHT -> setFlightAllowed(value);
+            case TELEPORT -> setTeleportAllowed(value);
+            case PRIVATE -> setPrivat(value);
+            case WARP -> setWarpAllowed(value);
+            case SPECTATE -> setSpectateAllowed(value);
+            case SAVE -> setTPSave(value);
+            case COLLISION -> setCollision(value);
+            case INVISIBLE -> setInvisible(value);
+            case SIGNS -> setSigns(value);
+            case GLOW -> setGlow(value);
+            case THROWABLE -> setThrowable(value);
+            case POINTS -> setPoints(value);
+        }
     }
 
     public void playerInteract(PlayerInteractEntityEvent event){
@@ -446,6 +472,8 @@ public abstract class AbstractGame {
     }
 
     public void itemInteract(PlayerInteractEvent event) {}
+
+    public void projectileLaunch(ProjectileLaunchEvent event) {}
 
     public void playerDamaged(EntityDamageByEntityEvent event) {
         event.setCancelled(true);
@@ -479,28 +507,23 @@ public abstract class AbstractGame {
     }
     
     public void setFlightAllowed(boolean allowed) {
-        if(toggleConfig.get("flight") && !allowed)  {
+        if(switches.get(Switch.FLIGHT) && !allowed)  {
             for(Player player : getOnlinePlayers()) {
                 player.setFlying(false);
                 player.setAllowFlight(false);
             }
         }
-        toggleConfig.replace("flight",allowed);
+        switches.set(Switch.FLIGHT,allowed);
     }
 
     public void setCollision(boolean allowed) {
-        if (!toggleConfig.get("collision") && allowed) { // false && true
-            team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.ALWAYS);
-            }
-        else if(toggleConfig.get("collision") && !allowed){ // true && false
-            team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
-        }
-        // Collision is by default on ALWAYS
-        toggleConfig.replace("collision",allowed);
+        // Collision is by default on ALWAYS; the team follows this game's value
+        team.setOption(Team.Option.COLLISION_RULE, allowed ? Team.OptionStatus.ALWAYS : Team.OptionStatus.NEVER);
+        switches.set(Switch.COLLISION,allowed);
     }
 
     public void setSpectateAllowed(boolean allowed) {
-        if(toggleConfig.get("spectate") && !allowed)  {
+        if(switches.get(Switch.SPECTATE) && !allowed)  {
             List<UUID> copyOfSpectators = new ArrayList<>();
             copyOfSpectators.addAll(spectators);
             for(UUID uuid : copyOfSpectators) {
@@ -511,9 +534,9 @@ public abstract class AbstractGame {
                 }
             }
         }
-        toggleConfig.replace("spectate",allowed);
+        switches.set(Switch.SPECTATE,allowed);
     }
-    
+
     public String getGameChatTag(Player player) {
         if(player.getUniqueId().equals(UUID.fromString("b8d1ce5c-2b38-428c-9bb8-c8ee6ad58c4b")))
             return ChatColor.DARK_RED + "<Game Master ";
@@ -612,57 +635,57 @@ public abstract class AbstractGame {
     public void setWarp(Location loc){this.warp = loc;}
 
     public boolean isWarpAllowed() {
-        return toggleConfig.get("warp");
+        return switches.get(Switch.WARP);
     }
 
     public void setWarpAllowed(boolean warpAllowed) {
-        toggleConfig.replace("warp",warpAllowed);
+        switches.set(Switch.WARP,warpAllowed);
     }
 
     public boolean isSpectateAllowed() {
-        return toggleConfig.get("spectate");
+        return switches.get(Switch.SPECTATE);
     }
 
     public boolean isPrivat() {
-        return toggleConfig.get("privat");
+        return switches.get(Switch.PRIVATE);
     }
 
     public void setPrivat(boolean privat) {
-        toggleConfig.replace("privat",privat);
+        switches.set(Switch.PRIVATE,privat);
     }
 
     public void setThrowable(boolean bool){
-        toggleConfig.replace("throwable",bool);
+        switches.set(Switch.THROWABLE,bool);
     }
 
-    public boolean getThrowable(){ return toggleConfig.get("trowable"); }
+    public boolean getThrowable(){ return switches.get(Switch.THROWABLE); }
 
-    public void setTPSave(boolean bool) { toggleConfig.replace("save",bool); }
+    public void setTPSave(boolean bool) { switches.set(Switch.SAVE,bool); }
 
-    public boolean getTPSave(){ return toggleConfig.get("save"); }
+    public boolean getTPSave(){ return switches.get(Switch.SAVE); }
 
-    public void setInvisible(boolean bool){ toggleConfig.replace("invisible",bool); }
+    public void setInvisible(boolean bool){ switches.set(Switch.INVISIBLE,bool); }
 
-    public boolean getInvisible(){ return toggleConfig.get("invisible"); }
+    public boolean getInvisible(){ return switches.get(Switch.INVISIBLE); }
 
-    public void setPoints(boolean bool){ toggleConfig.replace("points",bool); }
+    public void setPoints(boolean bool){ switches.set(Switch.POINTS,bool); }
 
-    public boolean getPoints(){ return toggleConfig.get("points"); }
+    public boolean getPoints(){ return switches.get(Switch.POINTS); }
 
-    public void setSigns(boolean bool){ toggleConfig.replace("signs",bool); }
+    public void setSigns(boolean bool){ switches.set(Switch.SIGNS,bool); }
 
-    public boolean getSigns(){ return toggleConfig.get("signs"); }
+    public boolean getSigns(){ return switches.get(Switch.SIGNS); }
 
     public boolean isFlightAllowed() {
-        return toggleConfig.get("flight");
+        return switches.get(Switch.FLIGHT);
     }
 
     public boolean isTeleportAllowed() {
-        return toggleConfig.get("teleport");
+        return switches.get(Switch.TELEPORT);
     }
 
     public void setTeleportAllowed(boolean teleportAllowed) {
-        toggleConfig.replace("teleport",teleportAllowed);
+        switches.set(Switch.TELEPORT,teleportAllowed);
     }
 
     public boolean isGm3Allowed() {
