@@ -847,10 +847,13 @@ class HideAndSeekGameTest extends MiniGamesTest {
         assertEquals("Aragorn", plain(a.displayName()), "the round end keeps the nickname");
         assertEquals("Strider", plain(a.playerListName()));
 
+        // R39: another plugin renames A after the round; the game end leaves the names alone
+        a.displayName(Component.text("Elessar"));
+        a.playerListName(Component.text("[King] Elessar"));
         run(m, "game end");
 
-        assertEquals("Aragorn", plain(a.displayName()));
-        assertEquals("Strider", plain(a.playerListName()));
+        assertEquals("Elessar", plain(a.displayName()));
+        assertEquals("[King] Elessar", plain(a.playerListName()));
     }
 
     private HideAndSeekGame hidingRound3(RecordingPlayer m, RecordingPlayer a, RecordingPlayer b) {

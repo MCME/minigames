@@ -87,22 +87,69 @@ class SnapshotTest extends MiniGamesTest {
         assertTrue(p.isGlowing());
     }
 
+    private static String plain(Component component) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(component);
+    }
+
+    /**
+     * R39: the restore leaves the names alone. A nickname or rank prefix another plugin sets during a game stays.
+     * The games whose round end reset names in 2.6.3 put the recorded ones back themselves, through
+     * {@link SnapshotStore#restoreNames}.
+     */
     @Test
-    void endRestoresDisplayNameAndTabListName() {
+    void endLeavesDisplayNameAndTabListNameAlone() {
         AbstractGame game = create(player("M1"), "hide", "g1");
         PlayerMock p = player("P1");
         p.displayName(Component.text("Nick"));
         p.playerListName(Component.text("ListNick"));
 
         game.addPlayer(p);
-        p.displayName(Component.text("changed by the game"));
-        p.playerListName(Component.text("changed too"));
+        p.displayName(Component.text("set by another plugin"));
+        p.playerListName(Component.text("a new prefix"));
         game.end(null);
 
-        assertEquals("Nick", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-                .serialize(p.displayName()));
-        assertEquals("ListNick", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-                .serialize(p.playerListName()));
+        assertEquals("set by another plugin", plain(p.displayName()));
+        assertEquals("a new prefix", plain(p.playerListName()));
+    }
+
+    @Test
+    void aNicknameSetDuringAQuizSurvivesTheEnd() {
+        PlayerMock m = player("M1");
+        AbstractGame game = create(m, "quiz", "q1");
+        PlayerMock p = player("P1");
+        p.displayName(Component.text("Nick"));
+        game.addPlayer(p);
+
+        p.displayName(Component.text("Lord Nick"));
+        p.playerListName(Component.text("[Lord] Nick"));
+        run(m, "game end");
+
+        assertTrue(game.hasEnded());
+        assertEquals("Lord Nick", plain(p.displayName()));
+        assertEquals("[Lord] Nick", plain(p.playerListName()));
+    }
+
+    /** What Manhunt's round end uses: the names the player joined with, from the snapshot that is still held. */
+    @Test
+    void restoreNamesPutsBackTheJoinNames() {
+        PlayerMock p = player("P1");
+        p.displayName(Component.text("Nick"));
+        p.playerListName(Component.text("ListNick"));
+        plugin.snapshots().take(p, Set.of());
+        p.displayName(Component.text("P1"));
+        p.playerListName(Component.text("P1"));
+
+        plugin.snapshots().restoreNames(p);
+
+        assertEquals("Nick", plain(p.displayName()));
+        assertEquals("ListNick", plain(p.playerListName()));
+
+        // the snapshot is still held: the restore at the end comes later, and leaves the names alone
+        p.displayName(Component.text("Lord Nick"));
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+        assertEquals("Lord Nick", plain(p.displayName()));
+        plugin.snapshots().restoreNames(p);
+        assertEquals("Lord Nick", plain(p.displayName()), "no snapshot held any more: nothing to put back");
     }
 
     @Test

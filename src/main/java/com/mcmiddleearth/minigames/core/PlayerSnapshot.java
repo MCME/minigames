@@ -28,8 +28,9 @@ import java.util.UUID;
  * @param slots         the declared inventory slots, null for an empty one
  * @param compassTarget where the player's compasses pointed (a race points them at its checkpoints), or null when
  *                      the server had none for the player, which restores the world's spawn, the compass default
- * @param displayName   the chat display name the player joined with (a nickname from another plugin), or null
- * @param playerListName the tab list name the player joined with, or null
+ * @param displayName   the chat display name the player joined with (a nickname from another plugin), or null. Only
+ *                      {@link #restoreNames} puts it back, never {@link #restore} (R39)
+ * @param playerListName the tab list name the player joined with, or null; the same rule
  */
 public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight, boolean flying,
                              ItemStack[] armour, Map<Integer, ItemStack> slots, Collection<PotionEffect> effects,
@@ -54,6 +55,8 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
      * Puts the player back as recorded. Effects the snapshot did not record are cleared first. No item is ever
      * destroyed (R36): marked items are taken back, and any other item in a slot the snapshot puts back either is
      * the recorded item (it stays, with its wear) or moves into the inventory, or to the player's feet when full.
+     * The names are left as they are (R39): a nickname or rank prefix another plugin set during the game stays. A
+     * game that resets names puts the recorded ones back itself with {@link #restoreNames}.
      */
     public void restore(Player p) {
         for (PotionEffect active : new ArrayList<>(p.getActivePotionEffects())) {
@@ -83,14 +86,16 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
         p.setInvisible(invisible);
         p.setSilent(silent);
         p.setCompassTarget(compassTarget != null ? compassTarget.clone() : p.getWorld().getSpawnLocation());
-        restoreNames(p);
         p.setGameMode(gameMode);
         // flight last: a game mode change can reset it
         p.setAllowFlight(allowFlight);
         p.setFlying(flying && allowFlight);
     }
 
-    /** Puts the display name and the tab list name back as recorded. A name that was not recorded is left alone. */
+    /**
+     * Puts the display name and the tab list name back as recorded, for a game that resets names at the end of a
+     * round, where 2.6.3 wiped them (Hide and Seek and Manhunt). A name that was not recorded is left alone.
+     */
     public void restoreNames(Player p) {
         if (displayName != null) {
             p.displayName(displayName);
