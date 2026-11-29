@@ -435,10 +435,79 @@ class QuestionFormsTest extends MiniGamesTest {
                 errorOf(QuestionType.SINGLE, choiceValues("Q?", "Vala", "Maia", "", "Elf", "a", "a")));
     }
 
+    private static final String SEMICOLON = "[Invalid input] A question can't contain a ';'.";
+
     @Test
-    void aSemicolonIsAllowedAsToday() {
-        assertEquals("Thráin; or Thrór?", parsed(QuestionType.FREE, freeValues("Thráin; or Thrór?", "A;B", "a"))
-                .getQuestion());
+    void semicolonInAnyFieldIsRefused() {
+        // R34: questionTable.dat is ';'-separated with no escaping, so acceptquestions would split such a line.
+        // 2.6.3 accepted the ';' and corrupted the table line later.
+        for (String key : List.of("question", "answer", "categories")) {
+            Map<String, String> typed = freeValues("Q?", "A", "a");
+            typed.put(key, typed.get(key) + ";x");
+            assertEquals(SEMICOLON, errorOf(QuestionType.FREE, typed), key);
+        }
+        for (String key : List.of("question", "answer", "precision", "categories")) {
+            Map<String, String> typed = numberValues("How old?", "50", "5", "a");
+            typed.put(key, typed.get(key) + ";");
+            assertEquals(SEMICOLON, errorOf(QuestionType.NUMBER, typed), key);
+        }
+        for (QuestionType type : List.of(QuestionType.SINGLE, QuestionType.MULTI)) {
+            for (String key : List.of("question", "choice_a", "choice_b", "choice_c", "choice_d", "correct",
+                    "categories")) {
+                Map<String, String> typed = gandalf("b");
+                typed.put(key, ";" + typed.get(key));
+                assertEquals(SEMICOLON, errorOf(type, typed), type + " " + key);
+            }
+        }
+    }
+
+    @Test
+    void theSemicolonErrorComesInFieldOrderAndTheFormComesBack() {
+        Map<String, String> typed = choiceValues("Q?", "Vala", "Maia;", "", "Elf", "b", "a");
+        assertEquals(SEMICOLON, errorOf(QuestionType.SINGLE, typed), "choice B comes before the empty choice C");
+        typed.put("choice_b", "Maia");
+        typed.put("choice_c", "Man");
+        typed.put("question", "Q;?");
+        typed.put("categories", "A");
+        assertEquals(SEMICOLON, errorOf(QuestionType.SINGLE, typed), "the question comes before the categories");
+
+        run(manager, "game question free");
+        Map<String, String> free = freeValues("Thráin; or Thrór?", "Thrór", "a");
+        save(manager, free);
+        DialogView.Form again = form(manager);
+        assertEquals(SEMICOLON, again.error());
+        assertEquals(free, new HashMap<>(initials(again)));
+        assertEquals(0, game.countQuestions());
+
+        PlayerMock user = user("U1");
+        run(user, "game submitquestion free");
+        save(user, freeValues("Q?", "A;B", "a"));
+        assertEquals(SEMICOLON, form(user).error());
+        assertEquals(0, plugin.submissions().countQuestions());
+        assertFalse(Files.exists(PluginData.getSubmittedQuestionsFile().toPath()), "nothing is written");
+    }
+
+    @Test
+    void untouchedStoredSemicolonIsKeptOnEdit() {
+        // old data may hold a ';' (2.6.3 let it in): an edit that leaves that field alone keeps it as it is
+        FreeQuestion stored = new FreeQuestion("Thráin; or Thrór?", "A;B", "a");
+        game.addQuestion(stored, -1);
+        run(manager, "game question edit 1");
+        Map<String, String> typed = initials(form(manager));
+        typed.put("categories", "ab");
+        save(manager, typed);
+        assertEquals(List.of(SAVED), plainMessages(manager));
+        assertEquals("Thráin; or Thrór?", stored.getQuestion());
+        assertEquals("A;B", stored.getAnswer());
+        assertEquals("ab", stored.getCategories());
+
+        run(manager, "game question edit 1");
+        typed = initials(form(manager));
+        typed.put("answer", "C;D");
+        save(manager, typed);
+        assertEquals(SEMICOLON, form(manager).error(), "a changed field is checked");
+        assertEquals("A;B", stored.getAnswer());
+        assertTrue(plainMessages(manager).isEmpty());
     }
 
     @Test

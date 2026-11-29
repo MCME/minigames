@@ -32,9 +32,11 @@ import java.util.logging.Level;
  * <li>single choice: exactly one letter A to D, any case; multiple choice: one or more, spaces allowed between them;</li>
  * <li>number and tolerance: whole numbers ({@code Integer.parseInt}), a negative tolerance allowed. A leading zero is
  * now plain decimal ({@code 010} is 10): 2.6.3 stored it as octal, a quirk of the Conversation API, as for answers;</li>
- * <li>categories: every character the first letter of a line of {@code questionCategories.dat}, case-sensitive;</li>
- * <li>a {@code ;} is allowed in any text, as today.</li>
+ * <li>categories: every character the first letter of a line of {@code questionCategories.dat}, case-sensitive.</li>
  * </ul>
+ * One rule is new (R34): no field may hold a {@code ;}. {@code questionTable.dat} is {@code ;}-separated with no
+ * escaping, so 2.6.3 accepted the {@code ;} and {@code acceptquestions} later split the line. It is checked before the
+ * field's own rule.
  * The first error in field order is shown on the form again, with the values entered. A Cancel button replaces
  * {@code !cancel}. The edit form opens with the question's values, so {@code !keep} goes away: a field still holding
  * what it opened with keeps the stored value exactly as it was, unchecked, as {@code !keep} did. Values may now contain
@@ -79,6 +81,8 @@ public final class QuestionForms {
     // an empty box: chat could never send one, so these are new
     private static final String NO_QUESTION = "[Invalid input] You did not type in the question.";
     private static final String NO_ANSWER = "[Invalid input] You did not type in an answer.";
+    // R34: the question table's separator
+    private static final String SEMICOLON = "[Invalid input] A question can't contain a ';'.";
 
     private static final String SUBMITTED_DESCRIPTION = "Submitted quiz questions.";
 
@@ -284,7 +288,9 @@ public final class QuestionForms {
                 return stored;
             }
             String value = TextAnswers.normalise(raw(key));
-            if (!valid.test(value)) {
+            if (value.contains(";")) {
+                fail(SEMICOLON);
+            } else if (!valid.test(value)) {
                 fail(invalid);
             }
             return value;
@@ -294,8 +300,13 @@ public final class QuestionForms {
             if (kept(key)) {
                 return stored;
             }
+            String value = TextAnswers.normalise(raw(key));
+            if (value.contains(";")) {
+                fail(SEMICOLON);
+                return 0;
+            }
             try {
-                return Integer.parseInt(TextAnswers.normalise(raw(key)));
+                return Integer.parseInt(value);
             } catch (NumberFormatException e) {
                 fail(invalid);
                 return 0;
