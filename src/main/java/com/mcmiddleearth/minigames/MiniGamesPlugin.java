@@ -15,6 +15,7 @@ import com.mcmiddleearth.minigames.input.Confirmations;
 import com.mcmiddleearth.minigames.input.DialogPort;
 import com.mcmiddleearth.minigames.input.DialogTracker;
 import com.mcmiddleearth.minigames.input.PaperDialogPort;
+import com.mcmiddleearth.minigames.listener.GuidebookListener;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
 import com.mcmiddleearth.minigames.text.Announcer;
@@ -78,8 +79,32 @@ public class MiniGamesPlugin extends JavaPlugin{
         getCommand("game").setTabCompleter(new TabComplete());
         getCommand("gc").setExecutor(new GCCommandExecutor());
         PluginData.createConversationFactories();
+        registerGuidebookListener();
         this.getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getLogger().info("Enabled!");
+    }
+
+    /**
+     * Guidebook welcomes are hidden in GeoGuessr through Guidebook's send event. Guidebook 1.2.0 has no such event
+     * (it first appears in 2.0.1), so the listener is registered only when Guidebook is enabled and the event class
+     * exists. This class never names the event type, so a missing class can't break enabling.
+     */
+    private void registerGuidebookListener() {
+        if (getServer().getPluginManager().isPluginEnabled("Guidebook") && guidebookEventAvailable(getClassLoader())) {
+            getServer().getPluginManager().registerEvents(new GuidebookListener(), this);
+        } else {
+            getLogger().info("Guidebook is missing or older than 2.0.1, so its welcomes aren't hidden in GeoGuessr.");
+        }
+    }
+
+    /** True when Guidebook's send event can be loaded: it exists from Guidebook 2.0.1 on. */
+    public static boolean guidebookEventAvailable(ClassLoader loader) {
+        try {
+            Class.forName("com.mcmiddleearth.guidebook.events.GuidebookSendEvent", false, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
     }
 
     @Override

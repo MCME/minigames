@@ -663,6 +663,11 @@ public abstract class AbstractGame {
         return announced;
     }
 
+    /** True when Guidebook welcomes must not reach this player while they are in this game. */
+    public boolean hidesGuidebook(Player player) {
+        return false;
+    }
+
     public OfflinePlayer getManager() {
         return manager;
     }
