@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class MessagesTest extends MiniGamesTest {
@@ -59,20 +58,19 @@ class MessagesTest extends MiniGamesTest {
     }
 
     @Test
-    void clickableRunsCommand() {
+    void clickableSuggestsCommand() {
         Component link = plugin.messages().clickable(Component.text("join"), "/game join g1");
 
         ClickEvent click = link.clickEvent();
-        assertInstanceOf(ClickEvent.Action.class, click.action());
-        assertEquals(ClickEvent.Action.RUN_COMMAND, click.action());
+        assertEquals(ClickEvent.Action.SUGGEST_COMMAND, click.action());
         assertEquals("/game join g1", ((ClickEvent.Payload.Text) click.payload()).value());
     }
 
     @Test
-    void suggestableOnlyFillsTheChatBox() {
-        Component link = plugin.messages().suggestable(Component.text("end"), "/game end");
+    void runnableRunsCommand() {
+        Component link = plugin.messages().runnable(Component.text("old"), "/game files quiz old");
 
-        assertEquals(ClickEvent.Action.SUGGEST_COMMAND, link.clickEvent().action());
+        assertEquals(ClickEvent.Action.RUN_COMMAND, link.clickEvent().action());
     }
 
     @Test

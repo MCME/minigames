@@ -44,7 +44,7 @@ public class GameLeave extends AbstractGameCommand{
 
     private void sendManagerCantLeaveErrorMessage(CommandSender cs) {
         messages().sendError(cs, Component.text().append(Component.text("You are not part of a game. You can end a game you manage with: "))
-                .append(messages().suggestable(messages().errorStressed("/game end"), "/game end")).build());
+                .append(messages().clickable(messages().errorStressed("/game end"), "/game end")).build());
     }
 
  }

@@ -95,7 +95,7 @@ public class GameFiles extends AbstractCommand{
         if(directories != null) {
             for(File directory : directories) {
                 lines.add(Component.text().color(NamedTextColor.AQUA)
-                        .append(messages().clickable(Component.text("<"+directory.getName()+">", NamedTextColor.BLUE),
+                        .append(messages().runnable(Component.text("<"+directory.getName()+">", NamedTextColor.BLUE),
                                                      listCommand+" "+directory.getName())).build());
             }
         }
@@ -106,7 +106,7 @@ public class GameFiles extends AbstractCommand{
                 String fileName = file.getName();
                 String name = fileName.substring(0, fileName.lastIndexOf('.'));
                 lines.add(Component.text().color(NamedTextColor.WHITE)
-                        .append(messages().suggestable(Component.text(name, NamedTextColor.DARK_AQUA), fileCommand+" "+name))
+                        .append(messages().clickable(Component.text(name, NamedTextColor.DARK_AQUA), fileCommand+" "+name))
                         .append(Component.text(getDescription(file), NamedTextColor.WHITE)).build());
             }
         }

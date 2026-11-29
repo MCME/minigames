@@ -126,14 +126,14 @@ public final class Messages {
         Bukkit.getServer().broadcast(infoLine(body));
     }
 
-    /** Clicking the text runs the command at once. */
+    /** Clicking the text puts the command in the chat box, as 2.6.3's clickable lines did (FancyMessage default). */
     public Component clickable(Component text, String command) {
-        return text.clickEvent(ClickEvent.runCommand(command));
+        return text.clickEvent(ClickEvent.suggestCommand(command));
     }
 
-    /** Clicking the text puts the command in the chat box, as 2.6.3's clickable lines did. */
-    public Component suggestable(Component text, String command) {
-        return text.clickEvent(ClickEvent.suggestCommand(command));
+    /** Clicking the text runs the command at once. 2.6.3 did this only for the folder entries of a file list. */
+    public Component runnable(Component text, String command) {
+        return text.clickEvent(ClickEvent.runCommand(command));
     }
 
     /** The text with a hover tooltip. */

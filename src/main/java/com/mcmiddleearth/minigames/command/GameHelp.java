@@ -69,7 +69,7 @@ public class GameHelp extends AbstractCommand{
                     if(separator < 0) {
                         separator = shortDescription.length();
                     }
-                    Component command = messages().withHover(messages().suggestable(Component.text()
+                    Component command = messages().withHover(messages().clickable(Component.text()
                                 .append(Component.text("/game "+key, NamedTextColor.DARK_AQUA))
                                 .append(Component.text(shortDescription.substring(0,separator), NamedTextColor.WHITE)).build(),
                                 "/game "+key), hoverFormat("/game "+key+usageDescription));
@@ -86,7 +86,7 @@ public class GameHelp extends AbstractCommand{
                                     +"switch !on receiving game chat messages (default) or\n"
                                     +"switch !off receiving game chat messages.", Messages.HIGHLIGHT_STRESSED)).build();
                 list.add(Component.text().color(NamedTextColor.WHITE)
-                        .append(messages().withHover(messages().suggestable(Component.text("/gc", NamedTextColor.DARK_AQUA), "/gc "), hover))
+                        .append(messages().withHover(messages().clickable(Component.text("/gc", NamedTextColor.DARK_AQUA), "/gc "), hover))
                         .append(Component.text(": Use game chat messages.", NamedTextColor.WHITE)).build());
             }
             messages().sendList(cs, header, list, "/game help "+wantedCmdGroup.getName(), page);
@@ -107,7 +107,7 @@ public class GameHelp extends AbstractCommand{
                     if(separator < 0) {
                         separator = description.length();
                     }
-                    cs.sendMessage(Component.text().color(NamedTextColor.WHITE).append(messages().suggestable(Component.text()
+                    cs.sendMessage(Component.text().color(NamedTextColor.WHITE).append(messages().clickable(Component.text()
                                 .append(Component.text("/game "+args[0]+(separator>0?description.substring(0, separator):""), NamedTextColor.DARK_AQUA))
                                 .append(Component.text(description.substring(separator), NamedTextColor.WHITE)).build(),
                                 "/game "+args[0])).build());

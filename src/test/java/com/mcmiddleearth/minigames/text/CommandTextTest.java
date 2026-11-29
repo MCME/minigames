@@ -72,7 +72,7 @@ class CommandTextTest extends MiniGamesTest {
         List<Component> sent = drain(other);
         assertEquals("[MiniGames] Mgr1 started a new Hide and Seek game. To play that game, click here or type in chat: /game join r1",
                 plain(sent.get(0)));
-        assertEquals(ClickEvent.Action.RUN_COMMAND, firstClick(sent.get(0)).action());
+        assertEquals(ClickEvent.Action.SUGGEST_COMMAND, firstClick(sent.get(0)).action());
         assertEquals("/game join r1", commandOf(firstClick(sent.get(0))));
     }
 
@@ -86,8 +86,11 @@ class CommandTextTest extends MiniGamesTest {
 
         run(other, "game check");
 
+        List<Component> sent = drain(other);
         List<String> lines = new ArrayList<>();
-        drain(other).forEach(c -> lines.add(plain(c)));
+        sent.forEach(c -> lines.add(plain(c)));
+        assertEquals(ClickEvent.Action.SUGGEST_COMMAND, firstClick(sent.get(1)).action());
+        assertEquals("/game join r1", commandOf(firstClick(sent.get(1))));
         assertEquals(List.of("[MiniGames] Running minigames (click to join):",
                 "r1: Hide and Seek with Mgr1 (2 players)"), lines);
     }

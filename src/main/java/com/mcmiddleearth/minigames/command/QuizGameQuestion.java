@@ -169,12 +169,12 @@ public class QuizGameQuestion extends AbstractGameCommand{
         for(AbstractQuestion question : quizGame.getQuestions()) {
             String questionText = question.getQuestion();
             String[] detailText = question.getDetails();
-            Component number = messages().withHover(messages().suggestable(Component.text().color(NamedTextColor.DARK_GREEN)
+            Component number = messages().withHover(messages().clickable(Component.text().color(NamedTextColor.DARK_GREEN)
                         .append(Component.text(""+id))
                         .append(Component.text(" ["+(question.getId()==0?"-":question.getId())+"]"+": ", NamedTextColor.AQUA))
                         .build(), "/game question edit "+id), hoverFormat(detailText));
             list.add(Component.text().color(NamedTextColor.WHITE).append(number)
-                        .append(messages().suggestable(Component.text(questionText.replace("\\n", "\n")), "/game question edit "+id)).build());
+                        .append(messages().clickable(Component.text(questionText.replace("\\n", "\n")), "/game question edit "+id)).build());
             id++;
         }
         messages().sendList(cs, header, list, "/game question list", page);
