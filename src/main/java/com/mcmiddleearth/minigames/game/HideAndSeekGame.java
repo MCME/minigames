@@ -10,7 +10,6 @@ import com.mcmiddleearth.minigames.scoreboard.HideAndSeekGameScoreboard;
 import com.mcmiddleearth.minigames.text.LegacyText;
 import com.mcmiddleearth.minigames.text.Messages;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
-import com.mcmiddleearth.pluginutil.DynmapUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
@@ -87,22 +86,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     private final BossBar bar;
 
     /** What the game does to the Dynmap map; a test replaces it to see the calls (Dynmap is absent in tests). */
-    interface MapVisibility {
-        void hide(Player player);
-        void show(Player player);
-    }
-
-    private MapVisibility map = new MapVisibility() {
-        @Override
-        public void hide(Player player) {
-            DynmapUtil.hide(player);
-        }
-
-        @Override
-        public void show(Player player) {
-            DynmapUtil.show(player);
-        }
-    };
+    private MapVisibility map = MapVisibility.DYNMAP;
 
     void setMapVisibility(MapVisibility map) {
         this.map = map;

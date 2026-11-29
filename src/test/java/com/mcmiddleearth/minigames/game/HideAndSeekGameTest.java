@@ -758,7 +758,7 @@ class HideAndSeekGameTest extends MiniGamesTest {
     // ------------------------------------------------- fix round 1 (R38)
 
     /** Records what the game does to the Dynmap map; Dynmap itself is absent in tests. */
-    private static final class MapLog implements HideAndSeekGame.MapVisibility {
+    private static final class MapLog implements MapVisibility {
         final List<String> hidden = new ArrayList<>();
         final List<String> shown = new ArrayList<>();
 
