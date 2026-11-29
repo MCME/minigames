@@ -11,7 +11,11 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import org.bukkit.plugin.InvalidDescriptionException;
+import org.bukkit.plugin.PluginDescriptionFile;
+
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,12 +32,32 @@ public abstract class MiniGamesTest {
     @BeforeEach
     void setUp() {
         server = MockBukkit.mock();
+        seedDataFolder();
         plugin = MockBukkit.load(MiniGamesPlugin.class);
     }
 
     @AfterEach
     void tearDown() {
         MockBukkit.unmock();
+    }
+
+    /**
+     * Puts the repo's questionCategories.dat into the data folder before the plugin enables, so tests start the way a
+     * server with a normal install does: the plugin logs a SEVERE with a stack trace for a missing file, and does
+     * that once per enable. MockBukkit names the data folder {@code <temp dir>/<name>-<version>}, so it is known
+     * before the load.
+     */
+    private void seedDataFolder() {
+        try (InputStream yml = MiniGamesTest.class.getResourceAsStream("/plugin.yml")) {
+            PluginDescriptionFile description = new PluginDescriptionFile(yml);
+            String fullName = description.getName() + "-" + description.getVersion();
+            Path dataFolder = server.getPluginManager().getParentTemporaryDirectory().toPath().resolve(fullName);
+            Path categories = dataFolder.resolve("QuizQuestions").resolve("questionCategories.dat");
+            Files.createDirectories(categories.getParent());
+            Files.copy(Path.of("src", "test", "resources", "fixtures", "questionCategories.dat"), categories);
+        } catch (IOException | InvalidDescriptionException e) {
+            throw new UncheckedIOException(new IOException("Could not seed the data folder", e));
+        }
     }
 
     /** An op player in the world "world". */

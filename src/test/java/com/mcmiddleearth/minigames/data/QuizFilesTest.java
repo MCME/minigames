@@ -51,7 +51,7 @@ class QuizFilesTest extends MiniGamesTest {
         assertEquals(3, LegacyReaders.quizQuestionCount(file.toPath()));
         assertEquals("third description", LegacyReaders.wholeFileDocument(file.toPath()).get("description"));
         try (Stream<Path> files = Files.list(file.toPath().getParent())) {
-            assertEquals(List.of("mine.json"), files.map(p -> p.getFileName().toString()).toList());
+            assertTrue(files.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")), "no temp file is left");
         }
     }
 

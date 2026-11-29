@@ -17,7 +17,8 @@
 package com.mcmiddleearth.minigames.raceCheckpoint;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.pluginutil.JSONUtil;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.Location;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -27,10 +28,11 @@ import org.json.simple.parser.ParseException;
 import java.io.File;
 import java.io.FileNotFoundException;
 import com.mcmiddleearth.minigames.data.AtomicFiles;
-import java.io.FileWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.io.IOException;
 import java.util.LinkedList;
-import java.util.Scanner;
 import java.util.logging.Level;
 
 /**
@@ -264,21 +266,55 @@ public class CheckpointManager {
         AtomicFiles.writeString(file.toPath(), jRace.toJSONString());
     }
     
+    /**
+     * A location as 2.6.3 wrote it: x, y, z, pitch and yaw are always JSON decimals ("100.0", never "100"), because
+     * 2.6.3 casts them all to Double. The float angles keep their float text.
+     */
+    static JSONObject jLocation(Location loc) {
+        JSONObject jLoc = new JSONObject();
+        jLoc.put("world", loc.getWorld().getName());
+        jLoc.put("x", loc.getX());
+        jLoc.put("y", loc.getY());
+        jLoc.put("z", loc.getZ());
+        jLoc.put("pitch", Double.valueOf(Float.toString(loc.getPitch())));
+        jLoc.put("yaw", Double.valueOf(Float.toString(loc.getYaw())));
+        return jLoc;
+    }
+
+    /**
+     * Reads a location written by {@link #jLocation}, or by hand with whole numbers ("x":100): 2.6.3's reader cast
+     * every number to Double and threw on an integer. Null when the world is not loaded, as before.
+     */
+    static Location readLocation(JSONObject jParent, String key) {
+        JSONObject jLoc = (JSONObject) jParent.get(key);
+        World world = Bukkit.getWorld((String) jLoc.get("world"));
+        if(world==null) {
+            return null;
+        }
+        return new Location(world,
+                ((Number) jLoc.get("x")).doubleValue(),
+                ((Number) jLoc.get("y")).doubleValue(),
+                ((Number) jLoc.get("z")).doubleValue(),
+                ((Number) jLoc.get("yaw")).floatValue(),
+                ((Number) jLoc.get("pitch")).floatValue());
+    }
+
     public JSONObject jCheckpoint(Checkpoint check) {
         JSONObject jCheckpoint = new JSONObject();
         jCheckpoint.put("marker",check.getMarkerName());
-        jCheckpoint.put("location",JSONUtil.jLocation(check.getLocation()));
+        jCheckpoint.put("location",jLocation(check.getLocation()));
         return jCheckpoint;
     }
     
     public void loadRace(File file) throws FileNotFoundException, ParseException{
         try {
             String input;
-            try (Scanner reader = new Scanner(file)) {
-                input = "";
-                while(reader.hasNext()){
-                    input = input+reader.nextLine();
-                }
+            try {
+                input = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            } catch (NoSuchFileException ex) {
+                throw new FileNotFoundException(file+" (No such file)");
+            } catch (IOException ex) {
+                throw new FileNotFoundException(ex.getMessage());
             }
             JSONObject jInput = (JSONObject) new JSONParser().parse(input);
             
@@ -299,7 +335,7 @@ public class CheckpointManager {
     }
     
     private Checkpoint loadCheckpoint(JSONObject jCheck, String name) {
-        Location loc = JSONUtil.getLocation(jCheck, "location");
+        Location loc = readLocation(jCheck, "location");
         if(loc!=null) {
             return new Checkpoint(loc, name, (String) jCheck.get("marker"));
         }
