@@ -37,17 +37,26 @@ public class RaceGameSet extends AbstractGameCommand{
             RaceGame raceGame = (RaceGame) game;
             Location loc = ((Player) cs).getLocation();
             if(args[0].equalsIgnoreCase("start")) {
+                if(areaInUse(cs, raceGame, loc)) {
+                    return;
+                }
                 if(raceGame.getCheckpointManager().setStartLocation(loc)) {
                     sendStartSetMessage(cs);
                     return;
                 }
             } else if(args[0].equalsIgnoreCase("finish")) {
+                if(areaInUse(cs, raceGame, loc)) {
+                    return;
+                }
                 if(raceGame.getCheckpointManager().setFinishLocation(loc)) {
                     sendFinishSetMessage(cs);
                     return;
                 }
             } else if(args[0].equalsIgnoreCase("checkpoint")) {
                 if(args.length<2) {
+                    if(areaInUse(cs, raceGame, loc)) {
+                        return;
+                    }
                     if(raceGame.getCheckpointManager().addCheckpointLocation(loc)) {
                         sendCheckpointAddedMessage(cs);
                         return;
@@ -57,6 +66,9 @@ public class RaceGameSet extends AbstractGameCommand{
                     try {
                         int id = Integer.parseInt(args[1]);
                         if(raceGame.getCheckpointManager().isIdValid(id)) {
+                            if(areaInUse(cs, raceGame, loc)) {
+                                return;
+                            }
                             if(args.length>2 && args[2].equals("-i")) {
                                 raceGame.getCheckpointManager().insertCheckpointLocation(loc, id);
                                 sendCheckpointAddedMessage(cs);
@@ -81,6 +93,15 @@ public class RaceGameSet extends AbstractGameCommand{
             }
             sendInvalidLocationMessage(cs);
         }
+    }
+
+    /** R37: true, after the error, when another live race holds the area; then nothing is placed or changed. */
+    private boolean areaInUse(CommandSender cs, RaceGame raceGame, Location loc) {
+        if(raceGame.nearAnotherRace(loc)) {
+            messages().sendError(cs, RaceGame.AREA_IN_USE);
+            return true;
+        }
+        return false;
     }
 
     private void sendStartSetMessage(CommandSender cs) {

@@ -32,7 +32,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 
 /**
@@ -310,8 +313,11 @@ public class CheckpointManager {
      * Loads the race file. A name with no file throws FileNotFoundException and logs nothing: the command answers
      * "File not found.", and 2.6.3's stack trace for it (prod log, 2026-10-03) said nothing more. A file that can't
      * be read or parsed is still logged.
+     * <p>
+     * Returns false, and changes nothing, when one of the race's locations is {@code inUse} (R37: another live race
+     * holds that area, so a marker placed now would capture that race's marker in its restore data).
      */
-    public void loadRace(File file) throws FileNotFoundException, ParseException{
+    public boolean loadRace(File file, Predicate<Location> inUse) throws FileNotFoundException, ParseException{
         String input;
         try {
             input = Files.readString(file.toPath(), StandardCharsets.UTF_8);
@@ -329,6 +335,18 @@ public class CheckpointManager {
             throw ex;
         }
 
+        List<Location> wanted = new ArrayList<>();
+        wanted.add(readLocation((JSONObject)jInput.get("start"), "location"));
+        wanted.add(readLocation((JSONObject)jInput.get("finish"), "location"));
+        for (Object jCheck : (JSONArray) jInput.get("checkpoints")) {
+            wanted.add(readLocation((JSONObject)jCheck, "location"));
+        }
+        for (Location loc : wanted) {
+            if (loc != null && inUse.test(loc)) {
+                return false;
+            }
+        }
+
         deleteCheckpoints();
         checkpointCount = 0;
 
@@ -339,6 +357,28 @@ public class CheckpointManager {
             checkpoints.add(loadCheckpoint((JSONObject)jCheck,gameName+nextCheckpointName()));
         }
         setLables();
+        return true;
+    }
+
+    /** The locations of the start, the finish and the checkpoints that are set. */
+    public List<Location> locations() {
+        List<Location> out = new ArrayList<>();
+        if (start != null) out.add(start.getLocation());
+        if (finish != null) out.add(finish.getLocation());
+        for (Checkpoint check : checkpoints) {
+            if (check != null) out.add(check.getLocation());
+        }
+        return out;
+    }
+
+    /** True when the location is within {@link #FAR_DISTANCE} of one of the given locations in its world. */
+    public static boolean nearAny(Location loc, List<Location> others) {
+        for (Location other : others) {
+            if (!isFar(other, loc)) {
+                return true;
+            }
+        }
+        return false;
     }
     
     private Checkpoint loadCheckpoint(JSONObject jCheck, String name) {

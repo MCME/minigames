@@ -48,7 +48,10 @@ public class RaceGameLoad extends AbstractGameCommand{
             }
             File file = resolved.get();
             try {
-                raceGame.getCheckpointManager().loadRace(file);
+                if(!raceGame.getCheckpointManager().loadRace(file, raceGame::nearAnotherRace)) {
+                    messages().sendError(cs, RaceGame.AREA_IN_USE);
+                    return;
+                }
                 raceGame.setRaceName(args[0]);
                 sendRaceLoadedMessage(cs);
             } catch (FileNotFoundException ex) {

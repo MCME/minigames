@@ -789,6 +789,73 @@ class RaceGameTest extends MiniGamesTest {
 
     // ------------------------------------------------------------- fix tests
 
+    private static final String AREA_IN_USE = "[MiniGames] Another race is using this area. Wait until it has ended.";
+
+    private List<String> restoreFilesOf(String game) throws IOException {
+        return restoreFiles().stream().filter(f -> f.startsWith(game)).toList();
+    }
+
+    /** R37: a second live game can't load a race whose checkpoints lie on a live race's track. */
+    @Test
+    void secondRaceOnTheSameTrackIsRefused() throws IOException {
+        RecordingPlayer m1 = racer("Mgr1");
+        RecordingPlayer m2 = racer("Mgr2");
+        raceFromFile(m1, "r1", "track1");
+        plainMessages(m2);
+
+        RaceGame r2 = raceFromFile(m2, "r2", "track1");
+
+        assertEquals(List.of("[MiniGames] You created a new Race game.", AREA_IN_USE), plainMessages(m2));
+        assertFalse(r2.hasStart());
+        assertFalse(r2.hasFinish());
+        assertEquals(List.of(), restoreFilesOf("r2"), "nothing of r2 was placed");
+        assertEquals(3, restoreFilesOf("r1").size());
+        assertEquals("temporaryRace", r2.getRaceName(), "the refused file is not r2's race");
+    }
+
+    /** R37: raceset refuses a start or a checkpoint within 21 blocks of another live race's checkpoint. */
+    @Test
+    void overlappingRaceSetIsRefused() throws IOException {
+        RecordingPlayer m1 = racer("Mgr1");
+        RecordingPlayer m2 = racer("Mgr2");
+        raceSetByHand(m1, "r1", TRACK_X);
+        m2.setLocation(at(SECOND_TRACK_X, START_Z));
+        run(m2, "game create race r2");
+        plainMessages(m2);
+
+        m2.setLocation(at(TRACK_X + 15, START_Z));
+        run(m2, "game raceset start");
+        m2.setLocation(at(TRACK_X, FINISH_Z + 10));
+        run(m2, "game raceset checkpoint");
+
+        assertEquals(List.of(AREA_IN_USE, AREA_IN_USE), plainMessages(m2));
+        assertFalse(game("r2").hasStart());
+        assertTrue(game("r2").getCheckpointManager().getCheckpoints().isEmpty());
+        assertEquals(List.of(), restoreFilesOf("r2"));
+        assertEquals(Material.GRASS_BLOCK, world.typeAt(bx(TRACK_X) + 15, 4, bx(START_Z)), "nothing placed");
+
+        m2.setLocation(at(SECOND_TRACK_X, START_Z));
+        run(m2, "game raceset start");
+        assertEquals(List.of("[MiniGames] Start location saved."), plainMessages(m2), "a free area is fine");
+    }
+
+    /** R37: with the second game refused, both games ending leave the ground as it was before either race. */
+    @Test
+    void twoGamesOnTheSameTrackEndWithTheGroundBack() {
+        RecordingPlayer m1 = racer("Mgr1");
+        RecordingPlayer m2 = racer("Mgr2");
+        raceFromFile(m1, "r1", "track1");
+        raceFromFile(m2, "r2", "track1");
+
+        run(m1, "game end");
+        run(m2, "game end");
+
+        for (double z : new double[] {START_Z, CHECK_Z, FINISH_Z}) {
+            assertEquals(Material.GRASS_BLOCK, world.typeAt(bx(TRACK_X), 4, bx(z)), "ground back at z " + z);
+            assertEquals(Material.AIR, world.typeAt(bx(TRACK_X), 8, bx(z)), "no glowstone left at z " + z);
+        }
+    }
+
     @Test
     void endRestoresElytraAndCompassSlot() {
         RecordingPlayer manager = racer("Mgr");

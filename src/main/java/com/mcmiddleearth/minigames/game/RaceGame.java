@@ -46,6 +46,8 @@ import java.util.*;
 public class RaceGame extends AbstractGame {
     
     private static final UUID GAME_MASTER = UUID.fromString("b8d1ce5c-2b38-428c-9bb8-c8ee6ad58c4b");
+    /** R37: refused raceset and loadrace. */
+    public static final String AREA_IN_USE = "Another race is using this area. Wait until it has ended.";
     /** TitleUtil's times, which 2.6.3's titles used unless they named their own. */
     private static final Title.Times TITLE_TIMES = times(20, 80, 20);
 
@@ -499,6 +501,21 @@ public class RaceGame extends AbstractGame {
         }
     }
     
+    /**
+     * True when the location is within {@link CheckpointManager#FAR_DISTANCE} of a checkpoint of another live race
+     * game in the same world (R37). A marker placed there would capture that race's marker in its restore data, and
+     * whichever game ended last would write it back for good.
+     */
+    public boolean nearAnotherRace(Location loc) {
+        for(AbstractGame game : plugin.games().all()) {
+            if(game != this && game instanceof RaceGame other && !other.hasEnded()
+                    && CheckpointManager.nearAny(loc, other.getCheckpointManager().locations())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean hasStart() {
         return checkpointManager.getStart()!=null;
     }
