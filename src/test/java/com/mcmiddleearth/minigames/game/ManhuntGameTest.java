@@ -1105,6 +1105,74 @@ class ManhuntGameTest extends MiniGamesTest {
     }
 
     /**
+     * Review I2: a player offline when the game ends is never taken out by {@code end}, and the snapshot has no
+     * record of slot 2, so the item Manhunt held for them died with the game. It goes back when they quit, while
+     * they are still there. Here a hunter of round 1, who still has the fire charge, logs off between rounds.
+     */
+    @Test
+    void quittingHunterKeepsTheirSlot2Item() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        ItemStack lunch = named(Material.BREAD, "Lunch");
+        lunch.setAmount(3);
+        b.getInventory().setItem(2, lunch);
+        ManhuntGame game = huntingRound(m, a, b, c);
+        startSeeking();
+        ticks(30 * 20);
+        assertFalse(game.isSeeking());
+        assertEquals(Material.FIRE_CHARGE, b.getInventory().getItem(2).getType(), "the charge stays until B leaves");
+
+        b.disconnect();
+        assertEquals("Lunch", nameOf(b.getInventory().getItem(2)), "given back while B is still there");
+        run(m, "game end");                 // B is away: their snapshot waits for them
+        server.addPlayer(b);
+
+        ItemStack back = b.getInventory().getItem(2);
+        assertNotNull(back);
+        assertEquals("Lunch", nameOf(back));
+        assertEquals(3, back.getAmount());
+        assertEquals(3, count(b.getInventory(), Material.BREAD), "neither lost nor doubled");
+        assertNothingHandedOutLeft(b);
+    }
+
+    /**
+     * Review I2: the same for a hider who quits during the round (which counts as found): a helmet put on after
+     * joining, which the snapshot can't give back, and the chestplate worn at the join, which it can, are both kept
+     * once.
+     */
+    @Test
+    void quittingHiderKeepsTheirOwnArmour() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        a.getInventory().setChestplate(named(Material.IRON_CHESTPLATE, "A's chestplate"));
+        ManhuntGame game = gameWith("g1", m, a, b, c);
+        a.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));    // put on after joining
+        run(m, "game hunter B");
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+        startSeeking();
+        assertWhiteLeather(a);
+
+        a.disconnect();
+        assertEquals("Cap", nameOf(a.getInventory().getHelmet()), "given back while A is still there");
+        assertEquals("A's chestplate", nameOf(a.getInventory().getChestplate()));
+        assertTrue(game.isSeeking(), "M and C still hide");
+        run(m, "game end");
+        server.addPlayer(a);
+
+        PlayerInventory inventory = a.getInventory();
+        assertTrue(inventory.containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1), "the Cap is kept");
+        assertEquals(1, count(inventory, Material.GOLDEN_HELMET));
+        assertEquals("A's chestplate", nameOf(inventory.getChestplate()));
+        assertEquals(1, count(inventory, Material.IRON_CHESTPLATE));
+        assertNothingHandedOutLeft(a);
+    }
+
+    /**
      * R38, R39 and R44. 2.6.3 reset every display name to the plain name at the round end, which wiped nicknames from
      * other plugins. No game changes names in 3.0, so a nickname another plugin sets during the round (a /nick, a
      * prefix after a promotion) survives the round end and the game end.

@@ -57,10 +57,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * stops: the game mode, flight, glow and the effects. Every item the game hands out is marked (R22): the leather
  * armour, the skull of a found hider, the carrot and the fire charge, so the snapshot takes them back wherever they
  * are. What the leather replaces on a hider, and what the fire charge replaces in a hunter's slot 2, is held by the
- * game and put back when the player leaves, so nothing is destroyed (R36). Slot 2 is not declared in
- * {@link #slotsUsed()}: the game writes it only for hunters. As in 2.6.3, the leather, the skull and the effects stay
- * from the round's end until the player leaves. The game leaves names alone, where 2.6.3 reset them to the plain name
- * at the round's end (R44). Titles go out as Adventure titles with TitleUtil's times.
+ * game and put back when the player leaves the game or quits the server, so nothing is destroyed (R36). Slot 2 is
+ * not declared in {@link #slotsUsed()}: the game writes it only for hunters. As in 2.6.3, the leather, the skull and
+ * the effects stay from the round's end until the player leaves. The game leaves names alone, where 2.6.3 reset them
+ * to the plain name at the round's end (R44). Titles go out as Adventure titles with TitleUtil's times.
  *
  * @author Jubo
  */
@@ -468,6 +468,11 @@ public class ManhuntGame extends AbstractGame implements Listener {
         return online;
     }
 
+    /**
+     * A player of the game quits the server and stays in the game. A hider counts as found, and the round stops when
+     * the last hunter goes, as in 2.6.3. What the game holds for the player goes back now, while they are still here:
+     * a player who is away when the game ends is never taken out by it, and their snapshot has no record of slot 2.
+     */
     @Override
     public void playerLeaveServer(PlayerQuitEvent event) {
         super.playerLeaveServer(event);
@@ -479,6 +484,8 @@ public class ManhuntGame extends AbstractGame implements Listener {
             sendSeekerLeavingMessage(player);
             stop();
         }
+        // after the skull: the helmet held goes back on over it
+        giveBackTaken(player);
     }
 
     @Override
