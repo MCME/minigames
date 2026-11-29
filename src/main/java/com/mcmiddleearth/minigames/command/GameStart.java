@@ -58,7 +58,7 @@ public class GameStart extends AbstractGameCommand{
                     break;
                 case WEREWOLF:
                     WerewolfGame werewolf = (WerewolfGame) game;
-                    werewolf.start();
+                    werewolf.start((Player) cs);
                     break;
                 default:
                     sendInvalidGameTypeErrorMessage(cs);

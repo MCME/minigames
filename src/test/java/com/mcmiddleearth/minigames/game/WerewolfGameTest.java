@@ -70,6 +70,10 @@ class WerewolfGameTest extends MiniGamesTest {
     private static final String ASSIGNED =
             "[MiniGames] The players were assigned a role. Type /game start to start the game and give them their role-book.";
     private static final String TOO_MANY = "[MiniGames] You chose to many roles. Please reduce them!";
+    private static final String NO_ROLES_YET =
+            "[MiniGames] No roles were given yet. Choose them with /game config and confirm, then type /game start.";
+    private static final String LIVING_CHANGED = "[MiniGames] The living players changed since the roles were "
+            + "given. Confirm the roles again with /game config, then type /game start.";
 
     private World world;
     private int nextId = 1;
@@ -893,9 +897,12 @@ class WerewolfGameTest extends MiniGamesTest {
         assertEquals(InventoryType.CHEST, m.getOpenInventory().getType(), "the screen stays open");
         assertEquals(Material.SKELETON_SKULL, top(m).getItem(49).getType(), "fewer players than roles");
         plainMessages(b);
+        plainMessages(m);
         run(m, "game start");
-        assertNull(roleIn(plainMessages(b)), "nobody was given a role");
+        assertEquals(List.of(NO_ROLES_YET), plainMessages(m), "spec 1.18: the game refuses to start");
+        assertEquals(List.of(), plainMessages(b), "nobody was given a role, and the game did not start");
         assertNull(b.getInventory().getItem(5));
+        assertEquals("Game starting", plain(board(game("w1")).getObjective(DisplaySlot.SIDEBAR).displayName()));
 
         // one role fewer, and the confirm goes through
         openPageOf(m, "Seer");
@@ -905,6 +912,55 @@ class WerewolfGameTest extends MiniGamesTest {
         assertEquals(List.of(ASSIGNED), plainMessages(m));
         run(m, "game start");
         assertEquals("Alpha Wolf", roleIn(plainMessages(b)));
+        assertEquals(List.of("[MiniGames] The game was started."), plainMessages(m));
+    }
+
+    /**
+     * Spec 1.18: the game refuses to start unless the roles were confirmed for the players alive now. 2.6.3 started
+     * with the roles of an earlier confirm, so a player eliminated since was handed a role too, and a role could be
+     * held twice.
+     */
+    @Test
+    void startAfterAnEliminationNeedsANewConfirm() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        WerewolfGame game = gameWith("w1", m, a, b, c);
+        assign(m, "Seer", "Alpha Wolf", "Baker");
+        run(m, "game eliminate A");
+        for (RecordingPlayer p : List.of(m, a, b, c)) {
+            plainMessages(p);
+        }
+
+        run(m, "game start");
+
+        assertEquals(List.of(LIVING_CHANGED), plainMessages(m));
+        for (RecordingPlayer p : List.of(a, b, c)) {
+            assertEquals(List.of(), plainMessages(p), p.getName() + " gets no role and no start");
+            assertNull(p.getInventory().getItem(5), p.getName());
+        }
+        assertEquals("Game starting", plain(board(game).getObjective(DisplaySlot.SIDEBAR).displayName()));
+
+        // a confirm for the two players alive now
+        openPageOf(m, "Baker");
+        click(m, slotNamed(m, "Baker"), ClickType.RIGHT);
+        confirm(m);
+        plainMessages(m);
+        run(m, "game start");
+
+        assertEquals(List.of("[MiniGames] The game was started."), plainMessages(m));
+        String bRole = roleIn(plainMessages(b));
+        String cRole = roleIn(plainMessages(c));
+        assertEquals(Set.of("Seer", "Alpha Wolf"), new HashSet<>(java.util.Arrays.asList(bRole, cRole)));
+        assertNull(roleIn(plainMessages(a)), "the dead player is handed no role of the earlier confirm");
+        assertNull(a.getInventory().getItem(5));
+
+        // a revive changes the living players again
+        run(m, "game revive A");
+        plainMessages(m);
+        run(m, "game start");
+        assertEquals(List.of(LIVING_CHANGED), plainMessages(m));
     }
 
     /**
@@ -1101,12 +1157,19 @@ class WerewolfGameTest extends MiniGamesTest {
         RecordingPlayer b = member("B", 0, 0);
         b.getInventory().setItem(5, named(Material.IRON_SWORD, "Sword"));
         gameWith("w1", m, a, b);
-        assign(m, "Seer", "Alpha Wolf");
+        assign(m, "Seer");
         run(b, "game leave");
         plainMessages(b);
+        plainMessages(m);
 
         run(m, "game start");
+        assertEquals(List.of(LIVING_CHANGED), plainMessages(m), "the living players changed");
+        run(m, "game config");
+        confirm(m);
+        plainMessages(a);
+        run(m, "game start");
 
+        assertEquals("Seer", roleIn(plainMessages(a)));
         assertNull(roleIn(plainMessages(b)));
         assertEquals("Sword", nameOf(b.getInventory().getItem(5)));
         assertEquals(0, count(b.getInventory(), Material.WRITTEN_BOOK));
@@ -1191,6 +1254,69 @@ class WerewolfGameTest extends MiniGamesTest {
 
         run(m2, "game end");
         assertEquals(GameMode.SURVIVAL, b.getGameMode(), "the other game puts B back as usual");
+    }
+
+    /**
+     * Fix 2.1 with the review's I1: {@code /game revive} refuses the manager of another game, as {@code /game join}
+     * does. A quiz manager isn't one of its players until {@code /game ready}, so the player check alone let them into
+     * the Werewolf game, where they were sent to its warp and put in adventure mode.
+     */
+    @Test
+    void reviveRefusesAManagerOfAnotherGame() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer m2 = member("M2", 100, 100);
+        WerewolfGame game = gameWith("w1", m, a);
+        run(m2, "game create quiz q2");
+        assertFalse(plugin.games().byName("q2").orElseThrow().isInGame(m2.getUniqueId()), "not a player yet");
+        plainMessages(m);
+
+        run(m, "game revive M2");
+
+        assertEquals(List.of("[MiniGames] M2 is already the manager of an other game."), plainMessages(m));
+        assertFalse(game.isInGame(m2.getUniqueId()));
+        assertEquals(GameMode.SURVIVAL, m2.getGameMode());
+        assertEquals(0.0, m2.getLocation().distance(at(100, 100)), 0.01, "M2 stays where their game is");
+        assertEquals(2, playerCount(game));
+
+        // the Werewolf game's own manager may still be revived into it
+        run(m, "game leave");
+        assertFalse(game.isInGame(m.getUniqueId()));
+        run(m, "game revive M");
+        assertTrue(game.isInGame(m.getUniqueId()));
+    }
+
+    /**
+     * Fix 2.1 with the review's I1: {@code /game revive} stops a spectator spectating before adding them, as
+     * {@code /game join} does, whichever game they watch.
+     */
+    @Test
+    void reviveStopsSpectatingFirst() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer m2 = member("M2", 100, 100);
+        RecordingPlayer c = member("C", 0, 0);
+        RecordingPlayer d = member("D", 0, 0);
+        WerewolfGame game = gameWith("w1", m, a);
+        run(m2, "game create hide g2");
+        AbstractGame other = plugin.games().byName("g2").orElseThrow();
+        run(c, "game spectate g2");
+        run(d, "game spectate w1");
+        assertTrue(other.isSpectating(c.getUniqueId()));
+        assertTrue(game.isSpectating(d.getUniqueId()));
+        plainMessages(c);
+        plainMessages(d);
+
+        run(m, "game revive C");
+        run(m, "game revive D");
+
+        assertFalse(other.isSpectating(c.getUniqueId()), "C no longer watches the other game");
+        assertFalse(game.isSpectating(d.getUniqueId()), "D no longer watches this game");
+        for (RecordingPlayer p : List.of(c, d)) {
+            assertTrue(game.isInGame(p.getUniqueId()), p.getName());
+            assertTrue(plainMessages(p).contains("[MiniGames] You stopped spectating."), p.getName());
+            assertSame(board(game), p.getScoreboard(), p.getName() + " is on the game's board");
+        }
     }
 
     /**

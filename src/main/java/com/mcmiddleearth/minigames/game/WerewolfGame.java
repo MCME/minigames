@@ -2,6 +2,7 @@ package com.mcmiddleearth.minigames.game;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.core.HandedOutItems;
+import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.scoreboard.WerewolfGameScoreboard;
 import com.mcmiddleearth.minigames.text.LegacyText;
 import com.mcmiddleearth.minigames.text.Messages;
@@ -106,6 +107,8 @@ public class WerewolfGame extends AbstractGame implements Listener {
     private final Map<UUID,String> assignedRole = new LinkedHashMap<>();
     /** The players who were away at the start: their books wait for their next join. */
     private final Set<UUID> booksOwed = new HashSet<>();
+    /** The living players at the last confirm that gave the roles out, or null before the first one. */
+    private Set<UUID> confirmedFor = null;
 
     /** What the skull replaced on a dead player's head. */
     private final Map<UUID,ItemStack> takenHelmet = new HashMap<>();
@@ -188,20 +191,28 @@ public class WerewolfGame extends AbstractGame implements Listener {
         return names;
     }
 
-    /** Hands out the books of the roles given at the last confirm. A player who is away gets them on their return. */
-    public void start(){
+    /**
+     * Hands out the books of the roles given at the last confirm. A player who is away gets them on their return. The
+     * game refuses to start (spec 1.18) before a confirm, and when the living players changed since the confirm (an
+     * elimination, a revive, a leave): 2.6.3 started with the roles of an earlier confirm, so a player eliminated since
+     * was handed a role, and a role could be held twice. The manager is told why.
+     */
+    public void start(Player manager){
+        if(confirmedFor == null) {
+            sendNoRolesYet(manager);
+            return;
+        }
+        if(!confirmedFor.equals(alive)) {
+            sendLivingChanged(manager);
+            return;
+        }
         scoreboard().start();
-        for(Map.Entry<UUID,String> entry : assignedRole.entrySet()) {
-            UUID id = entry.getKey();
-            if(!isInGame(id)) {
-                // left the game since the confirm: a marked book given now would never be taken back
-                continue;
-            }
+        for(UUID id : alive) {
             Player player = Bukkit.getPlayer(id);
             if(player == null) {
                 booksOwed.add(id);
             } else {
-                handOutBooks(player, entry.getValue());
+                handOutBooks(player, assignedRole.get(id));
             }
         }
         sendGameStartMessage();
@@ -222,19 +233,32 @@ public class WerewolfGame extends AbstractGame implements Listener {
         sendPlayerEliminated(player);
     }
 
+    /** What a revive did. */
+    public enum Revival {
+        REVIVED,
+        /** Refused: the player is a player of another game. */
+        IN_ANOTHER_GAME,
+        /** Refused: the player manages another game. */
+        MANAGER_OF_ANOTHER_GAME
+    }
+
     /**
      * Brings the player back (R23). A player of the game is set up again where they stand in it, and is never listed
      * a second time; 2.6.3 ran addPlayer again, which listed them twice and doubled the player count. A dead player is
-     * alive again: the skull and the invisibility come off. A player who is in no game is added to it, as in 2.6.3. A
-     * player of another game is refused and left alone, since a player is in one game at most (R46, fix 2.1).
-     *
-     * @return false when the player is in another game
+     * alive again: the skull and the invisibility come off. A player who is in no game is added to it, as in 2.6.3,
+     * with {@code /game join}'s guards (fix 2.1, R46): a player or the manager of another game is refused and left
+     * alone, and a spectator stops spectating first.
      */
-    public boolean Revive(Player player){
+    public Revival Revive(Player player){
         UUID id = player.getUniqueId();
         Optional<AbstractGame> theirs = MiniGamesPlugin.getPluginInstance().games().gameOf(id);
         if(theirs.isPresent() && theirs.get() != this) {
-            return false;
+            return Revival.IN_ANOTHER_GAME;
+        }
+        for(AbstractGame game : MiniGamesPlugin.getPluginInstance().games().all()) {
+            if(game != this && game.getManager() != null && game.getManager().getUniqueId().equals(id)) {
+                return Revival.MANAGER_OF_ANOTHER_GAME;
+            }
         }
         boolean wasDead = eliminated.remove(id);
         if(isInGame(id)) {
@@ -243,13 +267,14 @@ public class WerewolfGame extends AbstractGame implements Listener {
             }
             setUp(player);
         } else {
+            PluginData.stopSpectating(player);
             addPlayer(player);
         }
         Player manager = Bukkit.getPlayer(creator);
         if(manager != null) {
             sendPlayerRevived(manager,player);
         }
-        return true;
+        return Revival.REVIVED;
     }
 
     public void pardon(){
@@ -665,6 +690,7 @@ public class WerewolfGame extends AbstractGame implements Listener {
             sendRolesExceedPlayers(player, chosen, players);
             return;
         }
+        confirmedFor = new HashSet<>(alive);
         player.closeInventory();
         sendAssignmentConfirmed(player);
     }
@@ -852,6 +878,17 @@ public class WerewolfGame extends AbstractGame implements Listener {
     private void sendRolesExceedPlayers(CommandSender cs, int roles, int players){
         messages().sendError(cs,"No role was given: there are "+count(roles,"role")+" for "+count(players,"player")
                 +" still alive. Remove "+count(roles-players,"role")+" and confirm again.");
+    }
+
+    /** Spec 1.18: {@code /game start} before any confirm. */
+    private void sendNoRolesYet(CommandSender cs){
+        messages().sendError(cs,"No roles were given yet. Choose them with /game config and confirm, then type /game start.");
+    }
+
+    /** Spec 1.18: {@code /game start} after the living players changed since the confirm. */
+    private void sendLivingChanged(CommandSender cs){
+        messages().sendError(cs,"The living players changed since the roles were given. Confirm the roles again with "
+                +"/game config, then type /game start.");
     }
 
     private static String count(int n, String noun) {
