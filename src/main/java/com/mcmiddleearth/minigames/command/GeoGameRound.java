@@ -8,7 +8,6 @@ import com.mcmiddleearth.minigames.game.GeoGuessrGame;
 import com.mcmiddleearth.pluginutil.StringUtil;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
 /**
  *
@@ -41,22 +40,15 @@ public class GeoGameRound extends AbstractGameCommand{
                 int time = 0;
                 if(radius >= 5) {
                     if(!geogame.isStarted()){
-                       time = PluginData.getTimer();
-                        PluginData.startTimerRunnable((Player)cs);
+                       time = geogame.startTimer();
+                        geogame.startCountdown();
                     }
                     geogame.setGuessRadius(radius);
                     if(args.length>1){
                         int guessTime = StringUtil.parseInt(args[1]);
                         geogame.setGuessTime(guessTime);
                     }
-                    BukkitRunnable waitTask;
-                    waitTask = new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            geogame.sendRound();
-                        }
-                    };
-                    waitTask.runTaskLater(MiniGamesPlugin.getPluginInstance(),(20L*time)+1);
+                    geogame.runLater(geogame::sendRound, (20L*time)+1);
                 }else {
                     sendRadiusToSmall(cs);
                 }

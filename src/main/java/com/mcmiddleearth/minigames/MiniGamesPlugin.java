@@ -12,7 +12,11 @@ import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
 import com.mcmiddleearth.pluginutil.EntityUtil;
+import com.mcmiddleearth.minigames.game.AbstractGame;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.ArrayList;
+import java.util.logging.Level;
 
 /**
  *
@@ -48,6 +52,27 @@ public class MiniGamesPlugin extends JavaPlugin{
         PluginData.createConversationFactories();
         this.getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
         getLogger().info("Enabled!");
+    }
+
+    @Override
+    public void onDisable() {
+        endAllGamesForShutdown();
+        pluginInstance = null;
+    }
+
+    /**
+     * Ends every running game at once. Runs from onDisable, where Paper has already cleared isEnabled and
+     * scheduling throws: nothing here may schedule a task. Each game's lifecycle cancels its own tasks.
+     */
+    void endAllGamesForShutdown() {
+        for (AbstractGame game : new ArrayList<>(games.all())) {
+            try {
+                game.end(null);
+            } catch (RuntimeException e) {
+                getLogger().log(Level.SEVERE, "Could not end game " + game.getName() + " cleanly.", e);
+                games.remove(game);
+            }
+        }
     }
 
     /** The registry of all games on this server. */

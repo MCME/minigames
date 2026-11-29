@@ -12,7 +12,6 @@ import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
 /**
  *
@@ -51,8 +50,8 @@ public class QuizGameSend extends AbstractGameCommand{
             }
             int time = 0;
             if(!quizGame.isStarted()){
-                time = PluginData.getTimer();
-                PluginData.startTimerRunnable((Player)cs);
+                time = quizGame.startTimer();
+                quizGame.startCountdown();
             }
             if(args.length>0) {
                 try{
@@ -60,14 +59,7 @@ public class QuizGameSend extends AbstractGameCommand{
                     quizGame.setAnswerTime(answerTime);
                 } catch(NumberFormatException e) { }
             }
-            BukkitRunnable waitTask;
-            waitTask = new BukkitRunnable() {
-                @Override
-                public void run() {
-                    quizGame.sendQuestion();
-                }
-            };
-            waitTask.runTaskLater(MiniGamesPlugin.getPluginInstance(),(20L*time)+1);
+            quizGame.runLater(quizGame::sendQuestion, (20L*time)+1);
     }
     
  }

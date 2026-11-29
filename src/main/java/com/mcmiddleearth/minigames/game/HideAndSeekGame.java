@@ -31,7 +31,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Team;
 
 import java.util.ArrayList;
@@ -59,14 +59,14 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     public OfflinePlayer seeker;
     public final List<Player> hiddenPlayers = new ArrayList<>();
     
-    private BukkitRunnable seekTask, stopTask;
+    private BukkitTask seekTask, stopTask;
 
     private BossBar bar;
     
     public HideAndSeekGame(Player manager, String name) {
         super(manager, name, GameType.HIDE_AND_SEEK, new HideAndSeekGameScoreboard());
 
-        Bukkit.getServer().getPluginManager().registerEvents(this, MiniGamesPlugin.getPluginInstance());
+        lifecycle().listen(this);
 
         setTeleportAllowed(false);
         setFlightAllowed(false);
@@ -114,12 +114,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         Location loc = getWarp().clone();
         loc.setPitch(80);
         forceTeleport((Player) seeker,loc);
-        seekTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                seeking();
-            }};
-        seekTask.runTaskLater(MiniGamesPlugin.getPluginInstance(), hideTime*20);
+        seekTask = lifecycle().later(this::seeking, hideTime*20L);
     }
     
     public void seeking() {
@@ -135,12 +130,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         ((HideAndSeekGameScoreboard)this.getBoard()).startSeeking(seekTime,bar);
 
         sendStartSeekingMessage();
-        stopTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                stop();
-            }};
-        stopTask.runTaskLater(MiniGamesPlugin.getPluginInstance(),seekTime*20);
+        stopTask = lifecycle().later(this::stop, seekTime*20L);
     }
     
     public void stop() {

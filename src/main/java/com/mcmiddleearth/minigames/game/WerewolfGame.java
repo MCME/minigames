@@ -80,7 +80,7 @@ public class WerewolfGame extends AbstractGame implements Listener {
     public WerewolfGame(Player manager, String name){
         super(manager,name,GameType.WEREWOLF,new WerewolfGameScoreboard());
         this.manager = manager;
-        Bukkit.getServer().getPluginManager().registerEvents(this, MiniGamesPlugin.getPluginInstance());
+        lifecycle().listen(this);
 
         setTeleportAllowed(false);
         setFlightAllowed(true);
@@ -548,6 +548,7 @@ public class WerewolfGame extends AbstractGame implements Listener {
 
     @Override
     public void end(Player sender){
+        if(hasEnded()) return;
         super.end(sender);
         for(Player player: getOnlinePlayers()){
             bar.removePlayer(player);

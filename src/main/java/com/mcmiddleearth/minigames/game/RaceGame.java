@@ -23,7 +23,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
 
@@ -41,7 +41,7 @@ public class RaceGame extends AbstractGame {
     private boolean autoShow = true;
     private int timer = 10;
     
-    private BukkitRunnable goTask; 
+    private BukkitTask goTask;
     
     private List<Location> cageLocations = new ArrayList<>();
     
@@ -238,6 +238,7 @@ public class RaceGame extends AbstractGame {
 
     @Override
     public void end(Player player) {
+        if(hasEnded()) return;
         checkpointManager.deleteCheckpoints();
         if(steady) cagePlayer(false);
         super.end(player);
@@ -276,25 +277,17 @@ public class RaceGame extends AbstractGame {
         final String title = ChatColor.RED+"start in";
         TitleUtil.showTitleAll(getOnlinePlayers(), null, title,"",20,300,0);
         timer = 11;
-        goTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if(timer>1) {
-                    timer--;
-                    TitleUtil.showTitleAll(getOnlinePlayers(), null, null, timer+"",0,300,0);
-                }
-                else {
-                    cancel();
-                    TitleUtil.showTitleAll(getOnlinePlayers(), null, ChatColor.GREEN+"GO","",0,30,60);
-                    go();
-                }
+        goTask = lifecycle().repeat(() -> {
+            if(timer>1) {
+                timer--;
+                TitleUtil.showTitleAll(getOnlinePlayers(), null, null, timer+"",0,300,0);
             }
-        
-            @Override
-            public void cancel() {
-                super.cancel();
-            }};
-        goTask.runTaskTimer(MiniGamesPlugin.getPluginInstance(), 20, 20);
+            else {
+                goTask.cancel();
+                TitleUtil.showTitleAll(getOnlinePlayers(), null, ChatColor.GREEN+"GO","",0,30,60);
+                go();
+            }
+        }, 20, 20);
     }
     
     public void go() {

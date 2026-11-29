@@ -27,7 +27,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Team;
 
 import java.util.ArrayList;
@@ -63,11 +63,11 @@ public class ManhuntGame extends AbstractGame implements Listener {
     private final List<Player> hiddenPlayers = new ArrayList<>();
 
     private final Map<Player,Boolean> jumpBoost = new HashMap<>();
-    private final Map<Player,BukkitRunnable> jumpRunnbales = new HashMap<>();
+    private final Map<Player,BukkitTask> jumpRunnbales = new HashMap<>();
 
     private final Player manager;
 
-    private BukkitRunnable seekTask, stopTask;
+    private BukkitTask seekTask, stopTask;
 
     private BossBar bar;
 
@@ -83,7 +83,7 @@ public class ManhuntGame extends AbstractGame implements Listener {
 
         this.manager = manager;
 
-        Bukkit.getServer().getPluginManager().registerEvents(this, MiniGamesPlugin.getPluginInstance());
+        lifecycle().listen(this);
 
         setTeleportAllowed(false);
         setFlightAllowed(false);
@@ -166,12 +166,7 @@ public class ManhuntGame extends AbstractGame implements Listener {
         for(OfflinePlayer op:seeker){
             forceTeleport((Player) op,loc);
         }
-        seekTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                seeking();
-            }};
-        seekTask.runTaskLater(MiniGamesPlugin.getPluginInstance(), hideTime*20);
+        seekTask = lifecycle().later(this::seeking, hideTime*20L);
     }
 
     public void seeking() {
@@ -188,12 +183,7 @@ public class ManhuntGame extends AbstractGame implements Listener {
         setCollision(true);
 
         sendStartSeekingMessage();
-        stopTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                stop();
-            }};
-        stopTask.runTaskLater(MiniGamesPlugin.getPluginInstance(),seekTime*20);
+        stopTask = lifecycle().later(this::stop, seekTime*20L);
     }
 
     public void stop() {
@@ -492,17 +482,14 @@ public class ManhuntGame extends AbstractGame implements Listener {
     }
 
     private void setCooldown(Player player){
-        BukkitRunnable jumpCooldownTask;
+        BukkitTask jumpCooldownTask;
         setJumpCooldown(player,false);
         //player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(ChatColor.RED+"Test"));
-        jumpCooldownTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                setJumpCooldown(player,true);
-                jumpRunnbales.remove(player);
-                sendJumpReadyMessage(player);
-            }};
-        jumpCooldownTask.runTaskLater(MiniGamesPlugin.getPluginInstance(), jumpCooldown*20);
+        jumpCooldownTask = lifecycle().later(() -> {
+            setJumpCooldown(player,true);
+            jumpRunnbales.remove(player);
+            sendJumpReadyMessage(player);
+        }, jumpCooldown*20L);
         jumpRunnbales.put(player,jumpCooldownTask);
     }
 

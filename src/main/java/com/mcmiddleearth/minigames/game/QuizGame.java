@@ -282,6 +282,7 @@ public class QuizGame extends AbstractGame {
     
     @Override
     public void end(Player sender) {
+        if(hasEnded()) return;
         removeAllPlayersFromQuestion();
         for(Player player : getOnlinePlayers()){
             bar.removePlayer(player);

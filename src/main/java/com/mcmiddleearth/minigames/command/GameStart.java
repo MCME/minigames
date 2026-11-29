@@ -11,7 +11,6 @@ import com.mcmiddleearth.minigames.game.*;
 import com.mcmiddleearth.pluginutil.NumericUtil;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
 /**
  *
@@ -56,15 +55,8 @@ public class GameStart extends AbstractGameCommand{
                         sendRaceNotEnoughPlayerMessage(cs);
                         return;
                     }
-                    PluginData.startTimerRunnable((Player)cs);
-                    BukkitRunnable waitTask;
-                    waitTask = new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            raceGame.steady();
-                        }
-                    };
-                    waitTask.runTaskLater(MiniGamesPlugin.getPluginInstance(), 20L *(PluginData.getTimer())+1);
+                    raceGame.startCountdown();
+                    raceGame.runLater(raceGame::steady, 20L * raceGame.startTimer() + 1);
                     break;
                 case WEREWOLF:
                     WerewolfGame werewolf = (WerewolfGame) game;

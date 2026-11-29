@@ -80,7 +80,7 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
 
     public GeoGuessrGame(Player manager, String name) {
         super(manager, name, GameType.GEO_GUESSR, new GeoGuessrGameScoreboard());
-        Bukkit.getServer().getPluginManager().registerEvents(this, MiniGamesPlugin.getPluginInstance());
+        lifecycle().listen(this);
         setTeleportAllowed(false);
         setFlightAllowed(false);
         setGm2Forced(true);
@@ -416,6 +416,7 @@ public class GeoGuessrGame extends AbstractGame implements Listener {
 
     @Override
     public void end(Player sender){
+        if(hasEnded()) return;
         super.end(sender);
         if(getSigns()){
             signs.replaceSigns();

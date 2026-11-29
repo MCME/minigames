@@ -12,7 +12,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +21,6 @@ import java.util.List;
  */
 public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
 
-    private HideAndSeekGame hasGame;
     private List<String> moved = new ArrayList<>();
     private List<String> request = new ArrayList<>();
 
@@ -40,7 +38,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
     protected void execute(CommandSender cs, String... args) {
         AbstractGame game = getGame((Player) cs);
         if(game != null && isCorrectGameType((Player) cs, game, GameType.HIDE_AND_SEEK)) {
-            hasGame = (HideAndSeekGame) game;
+            HideAndSeekGame hasGame = (HideAndSeekGame) game;
             Player player = (Player) cs;
 
             if (((HideAndSeekGame) game).isSeeking()) {
@@ -51,30 +49,24 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                         PluginData.getMessageUtil().sendInfoMessage(player, "You will get teleported back to the game warp in 10 seconds, don't move.");
                         request.add(player.getName());
 
-                        new BukkitRunnable() {
-                            @Override
-                            public void run() {
-                                if (!moved.contains(player.getName())) {
-                                    ((HideAndSeekGame) game).teleportToWarp(player);
-                                    request.remove(player.getName());
-                                }
+                        game.runLater(() -> {
+                            if (!moved.contains(player.getName())) {
+                                ((HideAndSeekGame) game).teleportToWarp(player);
+                                request.remove(player.getName());
                             }
-                        }.runTaskLater(MiniGamesPlugin.getPluginInstance(), 20 * 10);
+                        }, 20 * 10);
                     }
 
                     if (hasGame.getSeeker().equals(player)) {
                         PluginData.getMessageUtil().sendInfoMessage(player, "You will get teleported back to the game warp in 5 seconds, don't move.");
                         request.add(player.getName());
 
-                        new BukkitRunnable() {
-                            @Override
-                            public void run() {
-                                if (!moved.contains(player.getName())) {
-                                    ((HideAndSeekGame) game).teleportToWarp(player);
-                                    request.remove(player.getName());
-                                }
+                        game.runLater(() -> {
+                            if (!moved.contains(player.getName())) {
+                                ((HideAndSeekGame) game).teleportToWarp(player);
+                                request.remove(player.getName());
                             }
-                        }.runTaskLater(MiniGamesPlugin.getPluginInstance(), 20 * 5);
+                        }, 20 * 5);
                     }
                 } else {
                     PluginData.getMessageUtil().sendErrorMessage(player, "You are already waiting to get teleported.");
@@ -88,6 +80,9 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
     @EventHandler
     public void onPlayerMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
+        // the player's own game: a request made in another Hide and Seek game must not hide this move
+        HideAndSeekGame hasGame = MiniGamesPlugin.getPluginInstance().games().gameOf(player.getUniqueId())
+                .filter(HideAndSeekGame.class::isInstance).map(HideAndSeekGame.class::cast).orElse(null);
 
         if (hasGame != null && hasGame.isSeeking()) {
             if (hasGame.getHiddenPlayers().contains(player) || hasGame.getSeeker().equals(player)) {

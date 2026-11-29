@@ -8,6 +8,7 @@ package com.mcmiddleearth.minigames.game;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.core.GameLifecycle;
 import com.mcmiddleearth.minigames.core.Switch;
 import com.mcmiddleearth.minigames.core.Switches;
 import com.mcmiddleearth.minigames.data.PluginData;
@@ -33,7 +34,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 
@@ -90,6 +91,14 @@ public abstract class AbstractGame {
 
     private gameWinHighscore winHighscore;
 
+    /** Owns this game's listeners and tasks. Closed when the game ends. */
+    private final GameLifecycle lifecycle = new GameLifecycle(MiniGamesPlugin.getPluginInstance());
+    private boolean ended = false;
+
+    /** Seconds the manager asked to wait before a start command takes effect. 0 starts at once. */
+    private int startTimer = 0;
+    private BukkitTask countdown;
+
     public AbstractGame(Player manager, String name, GameType type, GameScoreboard board) {
         this.name = name;
         this.manager = manager;
@@ -111,32 +120,90 @@ public abstract class AbstractGame {
             gameWinHighscore winHighscore = new gameWinHighscore();
             this.winHighscore = winHighscore;
             manager.setScoreboard(getBoard().getScoreboard());
-            BukkitRunnable cleanupTask = new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if(!getManager().isOnline()) {
-                        if(!managerOnlineLastTime) {
-                            end(null);
-                            cancel();
-                        }
-                        else {
-                            managerOnlineLastTime = false;
-                        }
+            lifecycle.repeat(() -> {
+                if(!getManager().isOnline()) {
+                    if(!managerOnlineLastTime) {
+                        end(null);
                     }
                     else {
-                        managerOnlineLastTime = true;
+                        managerOnlineLastTime = false;
                     }
-                }};
-            cleanupTask.runTaskTimer(MiniGamesPlugin.getPluginInstance(), 3000, 3000);
+                }
+                else {
+                    managerOnlineLastTime = true;
+                }
+            }, 3000, 3000);
         }
     }
     
+    protected final GameLifecycle lifecycle() {
+        return lifecycle;
+    }
+
+    /** Runs the task later and cancels it when this game ends. Returns null if nothing could be scheduled. */
+    public BukkitTask runLater(Runnable runnable, long delayTicks) {
+        return lifecycle.later(runnable, delayTicks);
+    }
+
+    public boolean hasEnded() {
+        return ended;
+    }
+
+    /** Ends the game. Subclasses that add work check {@link #hasEnded()} first, so a second call does nothing. */
     public void end(Player sender) {
-        sendGameEndMessage(sender);    
+        if(ended) return;
+        ended = true;
+        sendGameEndMessage(sender);
         for(Player player: getOnlinePlayers()) {
-                removePlayer(player); 
+            removePlayer(player);
+        }
+        PluginData.removeGame(this);
+        lifecycle.close();
+    }
+
+    public int startTimer() {
+        return startTimer;
+    }
+
+    /** Sets the start timer. A negative time counts as no timer. */
+    public void setStartTimer(int seconds) {
+        this.startTimer = Math.max(0, seconds);
+    }
+
+    public boolean isCountingDown() {
+        return countdown != null && !countdown.isCancelled();
+    }
+
+    /**
+     * Announces the start timer's countdown (60, 30 and 10 seconds left) and stops at zero. Does nothing when the
+     * timer is 0. A command waits for the same time with {@link #runLater}.
+     */
+    public void startCountdown() {
+        if(startTimer == 0) return;
+        Plugin connectPlugin = Bukkit.getPluginManager().getPlugin("MCME-Connect");
+        Player player = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
+        if(countdown != null) countdown.cancel();
+        final int[] remaining = {startTimer};
+        countdown = lifecycle.repeat(() -> {
+            if(remaining[0] == 60 || remaining[0] == 30 || remaining[0] == 10) {
+                String text = "The game " + getName() + " will start in " + remaining[0] + " seconds.";
+                if (player != null && connectPlugin != null && connectPlugin.isEnabled()) {
+                    ByteArrayDataOutput out = ByteStreams.newDataOutput();
+                    out.writeUTF("Message");
+                    out.writeUTF("ALL");
+                    String message = PluginData.getMessageUtil().INFO + text;
+                    out.writeUTF(message);
+                    player.sendPluginMessage(MiniGamesPlugin.getPluginInstance(), "BungeeCord", out.toByteArray());
+                    Logger.getGlobal().info("Bungee Broadcast sent! " + message);
+                } else {
+                    PluginData.getMessageUtil().sendBroadcastMessage(text);
+                }
             }
-            PluginData.removeGame(this);
+            remaining[0]--;
+            if(remaining[0] <= 0 && countdown != null) {
+                countdown.cancel();
+            }
+        }, 1, 20);
     }
     
     public int countOnlinePlayer() {
@@ -292,12 +359,7 @@ public abstract class AbstractGame {
                 sendLeaveNotAllowed(event.getPlayer());
                 final UUID uuid = event.getPlayer().getUniqueId();
                 leaveMessaged.add(uuid);
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        leaveMessaged.remove(uuid);
-                    }
-                }.runTaskLater(MiniGamesPlugin.getPluginInstance(), 200);
+                lifecycle.later(() -> leaveMessaged.remove(uuid), 200);
             }
             Vector vel = to.toVector().subtract(event.getFrom().toVector());
             Vector radial = event.getPlayer().getLocation().toVector().subtract(getWarp().toVector());
@@ -332,13 +394,10 @@ public abstract class AbstractGame {
                 radialNorm = new Vector(0,0,0);
             }
             final Vector push = radialNorm;
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    play.teleport(loc, TeleportCause_FORCE);  
-                    play.setVelocity(push);
-                }
-            }.runTaskLater(MiniGamesPlugin.getPluginInstance(), 1);
+            lifecycle.later(() -> {
+                play.teleport(loc, TeleportCause_FORCE);
+                play.setVelocity(push);
+            }, 1);
         }
     }
 
