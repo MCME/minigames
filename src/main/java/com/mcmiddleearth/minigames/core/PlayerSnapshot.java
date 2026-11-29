@@ -49,6 +49,7 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
             p.addPotionEffect(effect);
         }
         PlayerInventory inventory = p.getInventory();
+        removeHandedOutItems(p, inventory);
         inventory.setArmorContents(copyAll(armour));
         for (Map.Entry<Integer, ItemStack> slot : slots.entrySet()) {
             inventory.setItem(slot.getKey(), copy(slot.getValue()));
@@ -60,6 +61,19 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
         // flight last: a game mode change can reset it
         p.setAllowFlight(allowFlight);
         p.setFlying(flying && allowFlight);
+    }
+
+    /** Takes every item a game marked out of the whole inventory, armour and off-hand included, and the cursor. */
+    private static void removeHandedOutItems(Player p, PlayerInventory inventory) {
+        ItemStack[] contents = inventory.getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            if (HandedOutItems.isMarked(contents[slot])) {
+                inventory.setItem(slot, null);
+            }
+        }
+        if (HandedOutItems.isMarked(p.getItemOnCursor())) {
+            p.setItemOnCursor(null);
+        }
     }
 
     private static ItemStack copy(ItemStack item) {

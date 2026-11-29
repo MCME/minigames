@@ -16,6 +16,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -257,5 +258,39 @@ class SnapshotTest extends MiniGamesTest {
         plugin.snapshots().restoreOrOwe(p.getUniqueId());
 
         assertDressed(p);
+    }
+
+    @Test
+    void markedItemsRemovedOnRestore() {
+        PlayerMock p = player("P1");
+        p.getInventory().setItem(0, new ItemStack(Material.APPLE));
+        plugin.snapshots().take(p, Set.of());
+
+        p.getInventory().addItem(HandedOutItems.mark(new ItemStack(Material.COMPASS)));
+        p.getInventory().setHelmet(HandedOutItems.mark(new ItemStack(Material.SKELETON_SKULL)));
+        p.getInventory().setItemInOffHand(HandedOutItems.mark(new ItemStack(Material.CARROT)));
+        p.getInventory().addItem(new ItemStack(Material.DIAMOND));
+        assertTrue(HandedOutItems.isMarked(p.getInventory().getItem(1)));
+
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+
+        for (ItemStack item : p.getInventory().getContents()) {
+            assertTrue(item == null || !HandedOutItems.isMarked(item), "no marked item is left: " + item);
+        }
+        assertNull(p.getInventory().getHelmet());
+        assertEquals(Material.APPLE, p.getInventory().getItem(0).getType());
+        assertTrue(p.getInventory().contains(Material.DIAMOND), "an item the player picked up stays");
+        assertFalse(p.getInventory().contains(Material.COMPASS));
+    }
+
+    @Test
+    void leaveRestoresEvenInAGameThatForcesTheGameMode() {
+        AbstractGame game = create(player("M1"), "hide", "g1");
+        PlayerMock p = player("P1");
+        p.setGameMode(GameMode.CREATIVE);
+        game.addPlayer(p);
+        assertEquals(GameMode.ADVENTURE, p.getGameMode());
+        game.removePlayer(p);
+        assertEquals(GameMode.CREATIVE, p.getGameMode(), "the game's listener no longer sees the player");
     }
 }
