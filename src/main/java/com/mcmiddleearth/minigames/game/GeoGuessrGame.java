@@ -57,6 +57,8 @@ public class GeoGuessrGame extends AbstractGame {
 
     private static final String DIALOG_TITLE = "GeoGuessr";
     private static final String SHOW_FAILED = "The guess couldn't be shown. Click [Guess] in chat to try again.";
+    /** R42: the error when a round would overlap another live GeoGuessr round. */
+    public static final String AREA_IN_USE = "Another GeoGuessr round is using this area. Wait until it has ended.";
     /** PluginUtils' TitleUtil times, which 2.6.3's titles used. */
     private static final Title.Times TITLE_TIMES
             = Title.Times.times(Ticks.duration(20), Ticks.duration(80), Ticks.duration(20));
@@ -100,7 +102,7 @@ public class GeoGuessrGame extends AbstractGame {
 
     private final World world;
 
-    private GeoGuessrSigns signs = new GeoGuessrSigns();
+    private GeoGuessrSigns signs;
 
     private GeoGuessrAreas geoArea;
 
@@ -119,6 +121,7 @@ public class GeoGuessrGame extends AbstractGame {
         sendReminder(manager);
         world = manager.getWorld();
         geoArea = new GeoGuessrAreas(area);
+        signs = new GeoGuessrSigns(plugin.geoSignBackup());
 
         BossBar bar = getBossBar();
         bar.setTitle(barTitle());
@@ -367,12 +370,20 @@ public class GeoGuessrGame extends AbstractGame {
             }
             return;
         }
-        setPoints();
-        this.started = true;
-        this.first = false;
         if (this.radius <= 0) {
             this.radius = this.defaultRadius;
         }
+        if (nextRoundOverlapsAnotherRound(radius)) {
+            // another game's round started here during this one's start delay (R42)
+            Player manager = onlineManager();
+            if (manager != null) {
+                messages().sendError(manager, AREA_IN_USE);
+            }
+            return;
+        }
+        setPoints();
+        this.started = true;
+        this.first = false;
         WarpPoint target = picked.get(row);
 
         bar.setProgress(1.0);
@@ -381,7 +392,7 @@ public class GeoGuessrGame extends AbstractGame {
 
         warp = new Location(world, target.x(), target.y(), target.z());
         if(getSigns()){
-            signs = new GeoGuessrSigns();
+            signs = new GeoGuessrSigns(plugin.geoSignBackup());
             signs.removeSigns(warp,radius);
         }
 
@@ -606,6 +617,29 @@ public class GeoGuessrGame extends AbstractGame {
         bar.setProgress(1.0);
         // Restored whatever the switch says now: a host who switched the signs on mid-round still gets them back.
         signs.replaceSigns();
+    }
+
+    /**
+     * True when this game's next round, at its next warp with this radius, would overlap a round another GeoGuessr
+     * game has out in the same world (R42). Their cubes overlap when they are closer than both radii on every axis; one
+     * block more allows for the scan's rounding to whole blocks.
+     */
+    public boolean nextRoundOverlapsAnotherRound(int radius) {
+        if (row < 0 || row >= picked.size()) {
+            return false;
+        }
+        WarpPoint next = picked.get(row);
+        for (AbstractGame other : plugin.games().all()) {
+            if (other != this && other instanceof GeoGuessrGame geo && geo.round != null && geo.warp != null
+                    && geo.warp.getWorld().equals(world)) {
+                double reach = Math.abs(radius) + Math.abs(geo.radius) + 1;
+                if (Math.abs(next.x() - geo.warp.getX()) <= reach && Math.abs(next.y() - geo.warp.getY()) <= reach
+                        && Math.abs(next.z() - geo.warp.getZ()) <= reach) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override

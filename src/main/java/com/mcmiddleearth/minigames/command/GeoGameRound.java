@@ -37,6 +37,10 @@ public class GeoGameRound extends AbstractGameCommand{
                 int radius = StringUtil.parseInt(args[0]);
                 int time = 0;
                 if(radius >= 5) {
+                    if(geogame.nextRoundOverlapsAnotherRound(radius)) {
+                        sendAreaInUse(cs);
+                        return;
+                    }
                     if(!geogame.isStarted()){
                        time = geogame.startTimer();
                         geogame.startCountdown();
@@ -52,6 +56,10 @@ public class GeoGameRound extends AbstractGameCommand{
                 }
             }
         }
+    }
+    /** R42: two rounds in one place would hide the same signs twice and send both games' players there. */
+    private void sendAreaInUse(CommandSender cs){
+        messages().sendError(cs, GeoGuessrGame.AREA_IN_USE);
     }
     private void sendRadiusToSmall(CommandSender cs){
         messages().sendError(cs, "The radius can´t be smaller than 5.");

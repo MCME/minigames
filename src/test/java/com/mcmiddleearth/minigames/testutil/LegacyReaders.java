@@ -2,8 +2,6 @@ package com.mcmiddleearth.minigames.testutil;
 
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.block.Sign;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.json.simple.JSONArray;
@@ -16,6 +14,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 import java.util.UUID;
 
@@ -96,26 +96,33 @@ public final class LegacyReaders {
     }
 
     /**
-     * 2.6.3's {@code GeoGuessrSigns.restoreSigns}: reads {@code restoreGeo.yml} entry by entry from key "0" until one
-     * is missing, and writes each entry's four {@code §} lines back with the legacy {@code Sign.setLine}, in the
-     * given world (the file holds none). Returns how many entries were not a sign any more.
+     * 2.6.3's {@code GeoGuessrSigns.restoreSigns} (a962100, GeoGuessrSigns.java:131-153), kept verbatim but for the
+     * world, which 2.6.3 took from the player who ran the command: it reads {@code restoreGeo.yml} entry by entry from
+     * key "0" until one is missing, and writes each entry's four {@code §} lines back with the legacy
+     * {@code Sign.setLine}. It casts every entry's block to a sign unconditionally, so an entry whose block is no
+     * longer a sign throws a ClassCastException and the entries after it are never restored.
      */
     @SuppressWarnings("deprecation")
-    public static int restoreGeoSigns(File file, World world) {
-        int skipped = 0;
+    public static void restoreGeoSigns(File file, World world) {
         FileConfiguration config = YamlConfiguration.loadConfiguration(file);
-        for (int i = 0; config.contains(String.valueOf(i)); i++) {
-            ConfigurationSection entry = config.getConfigurationSection(String.valueOf(i));
-            Location loc = new Location(world, entry.getDouble("x"), entry.getDouble("y"), entry.getDouble("z"));
-            if (!(loc.getBlock().getState() instanceof Sign sign)) {
-                skipped++;
-                continue;
+        for(int i = 0; i <= Integer.MAX_VALUE; i++){
+            if(config.contains(String.valueOf(i))){
+                double x = config.getConfigurationSection(String.valueOf(i)).getDouble("x");
+                double y = config.getConfigurationSection(String.valueOf(i)).getDouble("y");
+                double z = config.getConfigurationSection(String.valueOf(i)).getDouble("z");
+                List<String> signText = new ArrayList<>();
+                for(int l = 0;l < 4;l++){
+                    signText.add(config.getConfigurationSection(String.valueOf(i)).getString(String.valueOf(l)));
+                }
+                Location loc = new Location(world,x,y,z);
+                org.bukkit.block.Sign sign = (org.bukkit.block.Sign) loc.getBlock().getState();
+                for(int j = 0; j < 4;j++ ){
+                    sign.setLine(j,signText.get(j));
+                }
+                sign.update();
+            }else{
+                return;
             }
-            for (int line = 0; line < 4; line++) {
-                sign.setLine(line, entry.getString(String.valueOf(line)));
-            }
-            sign.update();
         }
-        return skipped;
     }
 }

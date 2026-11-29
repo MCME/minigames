@@ -1,8 +1,5 @@
 package com.mcmiddleearth.minigames.geoGuessr;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.AtomicFiles;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.text.LegacyText;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -17,20 +14,14 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.*;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * Hides the front text of the signs near a GeoGuessr warp for one round, and puts it back (spec §5.3: Paper's
- * component sign API, {@code getSide(Side.FRONT)}). While the text is hidden it is also kept in
- * {@code GeoGuessrRestore/restoreGeo.yml}, so {@code /game restoresigns} can undo a crash. The file keeps 2.6.3's
- * format, so a 2.6.3 jar reads what 3.0 wrote: {@code '<i>': {x, y, z (doubles), '0'…'3': <the line as § text>}},
- * with no world. Once the round's text is back, the file keeps only the signs that could not be put back (empty when
- * all came back), so a later {@code /game restoresigns} never writes old text over newer edits (R40).
+ * component sign API, {@code getSide(Side.FRONT)}). While the text is hidden it is also in the plugin's
+ * {@link GeoGuessrSignBackup} ({@code restoreGeo.yml}, 2.6.3's format), so {@code /game restoresigns} can undo a crash.
+ * When the round puts its text back, its signs leave the file, also those that could not be put back (R40): they are
+ * no longer signs, and 2.6.3's reader would throw on them.
  *
  * @author Jubo
  */
@@ -39,20 +30,20 @@ public class GeoGuessrSigns {
 
     private static final int LINES = 4;
 
+    private final GeoGuessrSignBackup backup;
+
     /** The front lines of every sign this round hid, by its block. */
     private final Map<Location, List<Component>> hidden = new LinkedHashMap<>();
 
-    public GeoGuessrSigns(){}
-
-    private static File restoreFile() {
-        return new File(PluginData.getGeoGuessrRestoreDir(), "restoreGeo.yml");
+    public GeoGuessrSigns(GeoGuessrSignBackup backup){
+        this.backup = backup;
     }
 
     /**
-     * Blanks the front of every sign in the cube of side 2·radius+1 around the location, as 2.6.3 did, and writes
-     * their text to {@code restoreGeo.yml} (the file is replaced whole, also when no sign was found). Every sign type
-     * counts, standing, on a wall or hanging, of every wood (R40): 2.6.3 knew only 16 of them, and the others gave the
-     * place away.
+     * Blanks the front of every sign in the cube of side 2·radius+1 around the location, as 2.6.3 did, and adds their
+     * text to {@code restoreGeo.yml}. Every sign type counts, standing, on a wall or hanging, of every wood (R40):
+     * 2.6.3 knew only 16 of them, and the others gave the place away. When no sign is found nothing is written, so a
+     * backup left by an interrupted round stays.
      */
     public void removeSigns(Location location, double radius) {
         World world = location.getWorld();
@@ -76,24 +67,24 @@ public class GeoGuessrSigns {
                 }
             }
         }
-        writeRestoreFile(hidden);
+        if(!hidden.isEmpty()) {
+            backup.hidden(this, hidden);
+        }
     }
 
     /**
      * Puts the hidden text back, then forgets it, so a second call does nothing. A block that is no longer a sign is
-     * skipped (2.6.3 threw a ClassCastException there) and stays in {@code restoreGeo.yml}; the file is rewritten
-     * with only those, so it is empty when every sign came back. When this store hid nothing, the file is left as it
-     * is: it may hold the signs of an interrupted round.
+     * skipped (2.6.3 threw a ClassCastException there). Then this round's signs leave {@code restoreGeo.yml}, which
+     * keeps only other live rounds' signs (empty when there are none). When this store hid nothing, the file is left
+     * as it is.
      */
     public void replaceSigns(){
         if(hidden.isEmpty()) {
             return;
         }
-        Map<Location,List<Component>> notRestored = new LinkedHashMap<>();
         for (Map.Entry<Location,List<Component>> entry : hidden.entrySet()) {
             Block block = entry.getKey().getBlock();
             if(!(block.getState() instanceof Sign sign)) {
-                notRestored.put(entry.getKey(), entry.getValue());
                 continue;
             }
             SignSide front = sign.getSide(Side.FRONT);
@@ -104,63 +95,43 @@ public class GeoGuessrSigns {
             sign.update();
         }
         hidden.clear();
-        writeRestoreFile(notRestored);
+        backup.restored(this);
     }
 
     /**
-     * Written whole through AtomicFiles (R26), numbered from '0' with no gap, because 2.6.3's reader stops at the
-     * first missing number. No entry gives an empty file. 2.6.3 deleted the file first and then saved it.
+     * Restores the signs saved in {@code restoreGeo.yml} in the player's world: the file holds no world. The file is
+     * then rewritten with only the entries that were skipped because their block is not a sign (in this world: the
+     * player may be in the wrong one), so a second restore never writes old text over newer edits. Returns how many
+     * were skipped.
      */
-    private static void writeRestoreFile(Map<Location,List<Component>> signs){
-        FileConfiguration config = new YamlConfiguration();
-        int i = 0;
-        for(Map.Entry<Location,List<Component>> entry : signs.entrySet()){
-            ConfigurationSection section = config.createSection(String.valueOf(i));
-            section.set("x",entry.getKey().getX());
-            section.set("y",entry.getKey().getY());
-            section.set("z",entry.getKey().getZ());
-            for(int line = 0; line < LINES; line++){
-                section.set(String.valueOf(line), LegacyText.toSection(entry.getValue().get(line)));
-            }
-            i++;
-        }
-        File file = restoreFile();
-        try {
-            Files.createDirectories(file.toPath().getParent());
-            AtomicFiles.writeString(file.toPath(), config.saveToString());
-        } catch (IOException e) {
-            // also reached from onDisable (a game ends at a server stop), when the instance may be going
-            MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
-            Logger log = plugin != null ? plugin.getLogger() : Logger.getLogger(GeoGuessrSigns.class.getName());
-            log.log(Level.SEVERE, "Could not save the hidden sign text to " + file + ".", e);
-        }
-    }
-
-    /**
-     * Restores the signs saved in {@code restoreGeo.yml} in the player's world: the file holds no world. Returns how
-     * many could not be restored because the block is no longer a sign.
-     */
-    public int restoreSigns(Player player){
+    public static int restoreSigns(Player player){
         int skipped = 0;
-        FileConfiguration config = YamlConfiguration.loadConfiguration(restoreFile());
+        List<GeoGuessrSignBackup.SavedSign> notRestored = new ArrayList<>();
+        FileConfiguration config = YamlConfiguration.loadConfiguration(GeoGuessrSignBackup.file());
         for(int i = 0; config.contains(String.valueOf(i)); i++){
             ConfigurationSection entry = config.getConfigurationSection(String.valueOf(i));
             if(entry == null) {
-                skipped++;
+                skipped++;      // not an entry at all: it can never be restored, so it isn't kept
                 continue;
+            }
+            List<String> lines = new ArrayList<>();
+            for(int line = 0; line < LINES; line++){
+                String text = entry.getString(String.valueOf(line));
+                lines.add(text == null ? "" : text);
             }
             Location loc = new Location(player.getWorld(), entry.getDouble("x"), entry.getDouble("y"), entry.getDouble("z"));
             if(!(loc.getBlock().getState() instanceof Sign sign)) {
                 skipped++;
+                notRestored.add(new GeoGuessrSignBackup.SavedSign(loc.getX(), loc.getY(), loc.getZ(), lines));
                 continue;
             }
             SignSide front = sign.getSide(Side.FRONT);
             for(int line = 0; line < LINES; line++){
-                String text = entry.getString(String.valueOf(line));
-                front.line(line, text == null ? Component.empty() : LegacyText.fromSection(text));
+                front.line(line, LegacyText.fromSection(lines.get(line)));
             }
             sign.update();
         }
+        GeoGuessrSignBackup.write(notRestored);
         return skipped;
     }
 }

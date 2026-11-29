@@ -11,6 +11,7 @@ import com.mcmiddleearth.minigames.core.SnapshotStore;
 import com.mcmiddleearth.minigames.command.GameCommandExecutor;
 import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrSignBackup;
 import com.mcmiddleearth.minigames.input.ChatGuard;
 import com.mcmiddleearth.minigames.input.Confirmations;
 import com.mcmiddleearth.minigames.input.DialogPort;
@@ -51,6 +52,7 @@ public class MiniGamesPlugin extends JavaPlugin{
     private DialogPort dialogs = new PaperDialogPort(this);
     private final DialogTracker dialogTracker = new DialogTracker(this::dialogs, messages, this::getLogger);
     private final ChatGuard chatGuard = new ChatGuard();
+    private final GeoGuessrSignBackup geoSignBackup = new GeoGuessrSignBackup();
     private final Confirmations confirmations = new Confirmations(this);
     private final Forms forms = new Forms(this);
     private final QuestionForms questionForms = new QuestionForms(this);
@@ -185,6 +187,11 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** Holds back the public chat of players who have a quiz question or a GeoGuessr guess open (R41). */
     public ChatGuard chatGuard() {
         return chatGuard;
+    }
+
+    /** restoreGeo.yml: the hidden sign text of every live GeoGuessr round (R42). */
+    public GeoGuessrSignBackup geoSignBackup() {
+        return geoSignBackup;
     }
 
     /** Yes/no questions (fix 1.12). */

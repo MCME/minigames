@@ -56,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -136,6 +137,45 @@ class GeoGuessrGameTest extends MiniGamesTest {
     private void round() {
         run(host, "game round 5 30");
         server.getScheduler().performOneTick();
+    }
+
+    /** Another GeoGuessr game on the same server, readied by its own host in the area given ("a" = all). */
+    private GeoGuessrGame otherGame(String name, RecordingPlayer manager, String area, RecordingPlayer... players)
+            throws InterruptedException {
+        run(manager, "game create geo " + name);
+        GeoGuessrGame other = (GeoGuessrGame) PluginData.getGame(name);
+        assertNotNull(other);
+        if (!area.equals("a")) {
+            run(manager, "game setarea " + area);
+        }
+        run(manager, "game ready");
+        for (int i = 0; i < 50 && !other.isAnnounced(); i++) {
+            server.getScheduler().performTicks(1);
+            Thread.sleep(10);
+        }
+        assertTrue(other.isAnnounced());
+        for (RecordingPlayer p : players) {
+            run(p, "game join " + name);
+        }
+        lines(manager);
+        for (RecordingPlayer p : players) {
+            lines(p);
+        }
+        return other;
+    }
+
+    /** areas.yml with "b" around Helm's Deep (1000, 1000) and "c" around Bree (2000, 2000). */
+    private void westAndEastAreas() throws IOException {
+        Files.writeString(PluginData.getGeoGuessrDir().toPath().resolve("areas.yml"),
+                "a:\n  name: all\n  x1: 0\n  z1: 0\n  x2: 0\n  z2: 0\n"
+                + "b:\n  name: west\n  x1: 0\n  z1: 0\n  x2: 1500\n  z2: 1500\n"
+                + "c:\n  name: east\n  x1: 1500\n  z1: 1500\n  x2: 2500\n  z2: 2500\n");
+    }
+
+    /** One restoreGeo.yml entry, in 2.6.3's layout. */
+    private static String entry(int index, double x, double y, double z, String line0) {
+        return "'" + index + "':\n  x: " + x + "\n  y: " + y + "\n  z: " + z + "\n  '0': " + line0
+                + "\n  '1': ''\n  '2': ''\n  '3': ''\n";
     }
 
     /** The name of the warp the round that is out went to. */
@@ -894,7 +934,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
         }
 
         // Rollback after a crash mid-round: 2.6.3's reader puts the text back from the file 3.0 wrote.
-        assertEquals(0, LegacyReaders.restoreGeoSigns(restoreFile().toFile(), world));
+        LegacyReaders.restoreGeoSigns(restoreFile().toFile(), world);
         assertEquals(Component.text("Bree", NamedTextColor.BLACK), front(world, 1002, 70, 1000, 0));
         assertEquals(Component.text("north"), front(world, 1002, 70, 1000, 2));
 
@@ -972,7 +1012,7 @@ class GeoGuessrGameTest extends MiniGamesTest {
     }
 
     @Test
-    void restoreGeoKeepsOnlyTheSignsThatCouldNotBeRestored() throws Exception {
+    void restoreGeoIsEmptyAfterARoundEndWithABrokenSign() throws Exception {
         start();
         Sign rohan = sign(world, 998, 70, 1000);
         rohan.getSide(Side.FRONT).line(0, Component.text("Rohan"));
@@ -984,21 +1024,149 @@ class GeoGuessrGameTest extends MiniGamesTest {
         server.getScheduler().performTicks(30 * 20);
 
         assertEquals(Component.text("Rohan"), front(world, 998, 70, 1000, 0));
-        assertEquals(RESTORE_GEO_263, Files.readString(restoreFile()),
-                "only the sign that could not be put back stays, as entry '0' in the same format");
+        assertEquals("", Files.readString(restoreFile()),
+                "the broken sign is dropped: it is no longer a sign, and 2.6.3's reader would throw on it");
+    }
+
+    @Test
+    void legacy263RestoresignsThrowsOnANonSignEntry() throws Exception {
+        Files.createDirectories(restoreFile().getParent());
+        sign(world, 5, 64, 5);
+        Files.writeString(restoreFile(), entry(0, 6.0, 64.0, 5.0, "gone") + entry(1, 5.0, 64.0, 5.0, SECTION + "0Bree"));
+
+        // 2.6.3's /game restoresigns casts every entry's block to a sign: on a block that isn't one it throws and stops
+        assertThrows(ClassCastException.class, () -> LegacyReaders.restoreGeoSigns(restoreFile().toFile(), world));
+        assertEquals(Component.empty(), front(world, 5, 64, 5, 0), "the entries after it are never reached");
     }
 
     @Test
     void aRoundThatHidNothingLeavesAnEarlierRestoreFileAlone() throws Exception {
         start();
         Files.writeString(restoreFile(), RESTORE_GEO_263);          // left by a round a crash interrupted
-        run(host, "game allow signs");
-        round();
+        round();                                                     // signs on, but no sign near the warp
+        assertEquals(RESTORE_GEO_263, Files.readString(restoreFile()), "nothing hidden, nothing written");
+        server.getScheduler().performTicks(30 * 20);
+        assertEquals(RESTORE_GEO_263, Files.readString(restoreFile()));
 
+        run(host, "game allow signs");
         server.getScheduler().performTicks(30 * 20);
         run(host, "game end");
 
         assertEquals(RESTORE_GEO_263, Files.readString(restoreFile()), "still there for /game restoresigns");
+    }
+
+    @Test
+    void roundEndKeepsAnotherLiveGamesBackup() throws Exception {
+        westAndEastAreas();
+        warp("bree", "Bree", 2000, 70, 2000);
+        RecordingPlayer west = member("West");
+        RecordingPlayer westPlayer = member("WP");
+        RecordingPlayer east = member("East");
+        RecordingPlayer eastPlayer = member("EP");
+        GeoGuessrGame g1 = otherGame("g1", west, "b", westPlayer);
+        GeoGuessrGame g2 = otherGame("g2", east, "c", eastPlayer);
+        brightSign();                                               // near Helm's Deep, g1's only warp
+        Sign rohan = sign(world, 2002, 70, 2000);                   // near Bree, g2's only warp
+        rohan.getSide(Side.FRONT).line(0, Component.text("Rohan"));
+        rohan.update();
+
+        run(west, "game round 5 30");
+        server.getScheduler().performOneTick();
+        run(east, "game round 5 60");
+        server.getScheduler().performOneTick();
+        assertTrue(g1.isPlayerInRound());
+        assertTrue(g2.isPlayerInRound());
+        assertEquals(RESTORE_GEO_263 + entry(1, 2002.0, 70.0, 2000.0, "Rohan"), Files.readString(restoreFile()),
+                "both live rounds' signs are backed up");
+
+        server.getScheduler().performTicks(30 * 20);              // g1's round ends
+
+        assertFalse(g1.isPlayerInRound());
+        assertEquals(Component.text("Bree", NamedTextColor.BLACK), front(world, 1002, 70, 1000, 0));
+        assertEquals(entry(0, 2002.0, 70.0, 2000.0, "Rohan"), Files.readString(restoreFile()),
+                "g2's round is still on, so its backup stays");
+
+        server.getScheduler().performTicks(30 * 20);              // and g2's
+
+        assertEquals(Component.text("Rohan"), front(world, 2002, 70, 2000, 0));
+        assertEquals("", Files.readString(restoreFile()));
+    }
+
+    @Test
+    void overlappingRoundIsRefused() throws Exception {
+        start();
+        RecordingPlayer host2 = member("Host2");
+        RecordingPlayer q1 = member("Q1");
+        GeoGuessrGame g2 = otherGame("g2", host2, "a", q1);       // the same single warp as g1
+        brightSign();
+        round();
+        String backup = Files.readString(restoreFile());
+        Location before = q1.getLocation();
+        lines(q1);
+
+        run(host2, "game round 5 30");
+        assertEquals(List.of("[MiniGames] Another GeoGuessr round is using this area. Wait until it has ended."),
+                lines(host2), "refused by the command itself");
+        server.getScheduler().performTicks(2);
+
+        assertEquals(List.of(), lines(host2), "and nothing was scheduled");
+        assertFalse(g2.isPlayerInRound());
+        assertEquals(List.of(), lines(q1), "no round lines");
+        assertEquals(before, q1.getLocation(), "nobody teleported");
+        assertEquals(backup, Files.readString(restoreFile()), "nothing hidden");
+
+        server.getScheduler().performTicks(30 * 20);               // g1's round ends
+        run(host2, "game round 5 30");
+        server.getScheduler().performOneTick();
+        assertTrue(g2.isPlayerInRound(), "the area is free again");
+        assertEquals(1000, q1.getLocation().getBlockX());
+    }
+
+    @Test
+    void overlapIsCheckedAgainWhenADelayedRoundStarts() throws Exception {
+        start();
+        RecordingPlayer host2 = member("Host2");
+        RecordingPlayer q1 = member("Q1");
+        GeoGuessrGame g2 = otherGame("g2", host2, "a", q1);
+        run(host2, "game timer 2");
+        run(host2, "game round 5 30");                             // nothing live yet: accepted, after 2 s
+        round();                                                    // g1 starts at once in the same place
+        lines(host2);
+
+        server.getScheduler().performTicks(2 * 20 + 1);
+
+        assertFalse(g2.isPlayerInRound());
+        assertTrue(lines(host2).contains(
+                "[MiniGames] Another GeoGuessr round is using this area. Wait until it has ended."));
+        assertTrue(game.isPlayerInRound());
+    }
+
+    @Test
+    void secondRestoresignsDoesNotOverwriteEdits() throws Exception {
+        sign(world, 5, 64, 5);
+        Files.createDirectories(restoreFile().getParent());
+        Files.writeString(restoreFile(), entry(0, 5.0, 64.0, 5.0, SECTION + "0Bree") + entry(1, 6.0, 64.0, 5.0, "gone"));
+        RecordingPlayer staff = member("Staff");
+
+        run(staff, "game restoresigns");
+
+        assertEquals(List.of("[MiniGames] 1 sign could not be restored, the block is no longer a sign."), lines(staff));
+        assertEquals(Component.text("Bree", NamedTextColor.BLACK), front(world, 5, 64, 5, 0));
+        assertEquals(entry(0, 6.0, 64.0, 5.0, "gone"), Files.readString(restoreFile()),
+                "only the entry it skipped is left, for a try in the right world");
+
+        Sign edited = (Sign) world.getBlockAt(5, 64, 5).getState();
+        edited.getSide(Side.FRONT).line(0, Component.text("Archet"));
+        edited.update();
+        run(staff, "game restoresigns");
+
+        assertEquals(List.of("[MiniGames] 1 sign could not be restored, the block is no longer a sign."), lines(staff));
+        assertEquals(Component.text("Archet"), front(world, 5, 64, 5, 0), "the second restore leaves the edit alone");
+
+        sign(world, 6, 64, 5);
+        run(staff, "game restoresigns");
+        assertEquals(List.of("[MiniGames] The signs were restored."), lines(staff));
+        assertEquals("", Files.readString(restoreFile()), "empty after a full success");
     }
 
     @Test
