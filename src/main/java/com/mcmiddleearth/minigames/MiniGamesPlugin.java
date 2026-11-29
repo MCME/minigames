@@ -45,7 +45,7 @@ public class MiniGamesPlugin extends JavaPlugin{
     private final Announcer announcer = new Announcer(this);
     private HighscoreStore highscores;
     private DialogPort dialogs = new PaperDialogPort(this);
-    private final DialogTracker dialogTracker = new DialogTracker(this::dialogs);
+    private final DialogTracker dialogTracker = new DialogTracker(this::dialogs, messages, this::getLogger);
     private final Confirmations confirmations = new Confirmations(this);
 
     @Override

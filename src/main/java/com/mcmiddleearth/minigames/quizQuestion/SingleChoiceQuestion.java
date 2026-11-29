@@ -17,7 +17,9 @@
 package com.mcmiddleearth.minigames.quizQuestion;
 
 import com.mcmiddleearth.minigames.data.PluginData;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+
+import java.util.List;
 
 /**
  *
@@ -42,6 +44,11 @@ public class SingleChoiceQuestion extends ChoiceQuestion{
             (correctAnswers[1]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[B] "+answers[1],
             (correctAnswers[2]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[C] "+answers[2],
             (correctAnswers[3]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[D] "+answers[3]};
+    }
+
+    @Override
+    public List<Component> detailLines() {
+        return choiceDetailLines("SINGLE choice question");
     }
 
 }

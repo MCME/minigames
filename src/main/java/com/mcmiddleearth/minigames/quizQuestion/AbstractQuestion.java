@@ -16,6 +16,11 @@
  */
 package com.mcmiddleearth.minigames.quizQuestion;
 
+import com.mcmiddleearth.minigames.text.Messages;
+import net.kyori.adventure.text.Component;
+
+import java.util.List;
+
 /**
  *
  * @author Eriol_Eandur
@@ -49,6 +54,21 @@ public abstract class AbstractQuestion {
     }
     
     public abstract String[] getDetails();
+
+    /**
+     * The lines a manager who isn't playing gets when the question is sent: the words and colours of
+     * {@link #getDetails()}, as components. Stored text is never parsed.
+     */
+    public abstract List<Component> detailLines();
+
+    /** "[Type] ..." and "[Question] ...", the first two detail lines of every type. */
+    protected List<Component> typeAndQuestionLines(String typeText) {
+        return List.of(
+                Component.text().append(Component.text("[Type]", Messages.HIGHLIGHT))
+                        .append(Component.text(" " + typeText, Messages.HIGHLIGHT_STRESSED)).build(),
+                Component.text().append(Component.text("[Question] ", Messages.HIGHLIGHT))
+                        .append(Component.text(getQuestion(), Messages.HIGHLIGHT_STRESSED)).build());
+    }
 
     public String getQuestion() {
         return question;

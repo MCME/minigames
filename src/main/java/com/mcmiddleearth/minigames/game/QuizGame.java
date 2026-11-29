@@ -6,35 +6,43 @@
 package com.mcmiddleearth.minigames.game;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.conversation.quiz.AskQuestionConversationFactory;
+import com.mcmiddleearth.minigames.Permissions;
 import com.mcmiddleearth.minigames.data.AtomicFiles;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.data.QuizJson;
+import com.mcmiddleearth.minigames.input.ChatButtons;
+import com.mcmiddleearth.minigames.input.DialogResponse;
+import com.mcmiddleearth.minigames.input.DialogTracker;
+import com.mcmiddleearth.minigames.input.DialogView;
+import com.mcmiddleearth.minigames.input.TextAnswers;
 import com.mcmiddleearth.minigames.quizQuestion.*;
 import com.mcmiddleearth.minigames.scoreboard.QuizGameScoreboard;
+import com.mcmiddleearth.minigames.text.LegacyText;
+import com.mcmiddleearth.minigames.text.Messages;
 import com.mcmiddleearth.pluginutil.NumericUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
 import com.mcmiddleearth.pluginutil.StringUtil;
-import com.mcmiddleearth.pluginutil.TitleUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+import net.kyori.adventure.util.Ticks;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Effect;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
-import org.bukkit.conversations.Conversation;
-import org.bukkit.conversations.Conversation.ConversationState;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
-import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.*;
+import java.util.function.DoubleSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -42,10 +50,24 @@ import static com.mcmiddleearth.minigames.data.PluginData.getGame;
 
 
 /**
+ * A lore quiz. Each question is a dialog per player (spec §5.2): buttons for a single choice, toggles for a multiple
+ * choice, a text box for a free or a number answer. The texts of the results are 2.6.3's, sent only to the player
+ * who answered.
+ * <p>
+ * The time limit is fixed per question ({@code answerTime}, default 30 s): a wrong-format answer brings the dialog
+ * back with an error line and does not buy more time. Each player also gets an [Answer] button in chat that opens the
+ * question again while it is theirs to answer (after Escape, a teleport, or another dialog on top). A player who has a
+ * MiniGames form open when the question arrives gets only that button. Leaving, a kick, a quit, the end of the game
+ * and {@code /game clear} cancel the question as 2.6.3 did ("Question cancelled."), and close only our own dialog.
  *
  * @author Eriol_Eandur
  */
 public class QuizGame extends AbstractGame {
+
+    private static final String DIALOG_TITLE = "Lore Quiz";
+    private static final String SHOW_FAILED = "The question couldn't be shown. Click [Answer] in chat to try again.";
+    private static final Title.Times TITLE_TIMES
+            = Title.Times.times(Ticks.duration(20), Ticks.duration(80), Ticks.duration(20));
 
     private final List<AbstractQuestion> questions = new ArrayList<>();
     
@@ -58,7 +80,20 @@ public class QuizGame extends AbstractGame {
 
     private int answerTime = 30; //seconds
     
-    private final Map<Player,Conversation> playersInQuestion = new HashMap<>();
+    /** Every player who has the question that is out still to answer, by UUID (fix 1.14), in the order it was sent. */
+    private final Map<UUID, Asked> playersInQuestion = new LinkedHashMap<>();
+
+    /** The question that is out: a new object per send, so an old timer can never end a later question. */
+    private Object round;
+    private int roundSeconds;
+    private long roundDeadline;
+    private BukkitTask roundTimer;
+
+    /** Where the per-player shuffle of the choices draws from; tests feed it. */
+    private DoubleSupplier choiceRandom = Math::random;
+
+    /** The plugin this game runs in. Callbacks use it, never the static instance, which is null after a disable. */
+    private final MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
 
     private BossBar bar;
 
@@ -72,16 +107,42 @@ public class QuizGame extends AbstractGame {
         setWarpAllowed(true);
 
         BossBar bar = getBossBar();
-        bar.setTitle(ChatColor.YELLOW+"Quiz");
+        bar.setTitle(LegacyText.toSection(Component.text("Quiz", NamedTextColor.YELLOW)));
         bar.setProgress(1.0);
         bar.setVisible(true);
         this.bar = bar;
     }
 
+    /** One player's part in the question that is out. It is also the owner of that player's question dialog. */
+    private static final class Asked {
+        final UUID player;
+        final AbstractQuestion question;
+        /** For a choice question: the choices in this player's order, each led by its original letter, as 2.6.3. */
+        final String[] choices;
+
+        Asked(UUID player, AbstractQuestion question, String[] choices) {
+            this.player = player;
+            this.question = question;
+            this.choices = choices;
+        }
+    }
+
+    /** What a player answered: the answer in the question's own terms, and the echo they see; or why it's no answer. */
+    private record Typed(String answer, String echo, String error, String raw) {
+
+        static Typed of(String answer, String echo) {
+            return new Typed(answer, echo, null, null);
+        }
+
+        static Typed invalid(String error, String raw) {
+            return new Typed(null, null, error, raw);
+        }
+    }
+
     @Override
     public void addPlayer(Player player) {
         super.addPlayer(player);
-        ((QuizGameScoreboard)getBoard()).addPlayer(player.getName());
+        board().addPlayer(player.getName());
         bar.addPlayer(player);
     }
     
@@ -93,9 +154,9 @@ public class QuizGame extends AbstractGame {
     @Override
     public String getGameChatTag(Player player) {
         if(player.getUniqueId().equals(UUID.fromString("b8d1ce5c-2b38-428c-9bb8-c8ee6ad58c4b")))
-            return ChatColor.DARK_RED + "<Game Master ";
+            return LegacyText.toSection(Component.text("<Game Master ", NamedTextColor.DARK_RED));
         if(PlayerUtil.isSame(getManager(), player)) {
-            return ChatColor.DARK_AQUA + "<Host ";
+            return LegacyText.toSection(Component.text("<Host ", NamedTextColor.DARK_AQUA));
         }
         else {
             return super.getGameChatTag(player);
@@ -124,12 +185,12 @@ public class QuizGame extends AbstractGame {
                 nextQuestion++;
             }
         }
-        ((QuizGameScoreboard)getBoard()).addQuestion();
+        board().addQuestion();
     }
     
     public void removeQuestion(int index) {
         questions.remove(index);
-        ((QuizGameScoreboard)getBoard()).removeQuestion();
+        board().removeQuestion();
     }
     
     public void resetQuestions() {
@@ -137,7 +198,7 @@ public class QuizGame extends AbstractGame {
         for(AbstractQuestion search: questions) {
             search.setAnswered(false);
         }
-        ((QuizGameScoreboard)getBoard()).restart();
+        board().restart();
     }
     
     public boolean hasNextQuestion() {
@@ -183,54 +244,363 @@ public class QuizGame extends AbstractGame {
         }
     }
     
+    /** Tests: the shuffle of the choices draws from here instead of Math.random. */
+    void shuffleChoicesWith(DoubleSupplier random) {
+        this.choiceRandom = random;
+    }
+
+    /**
+     * Sends the next question to every online player of the game (not to spectators, nor to a manager who isn't
+     * playing; that manager gets the details in chat, as in 2.6.3). Does nothing while a question is still out, so two
+     * quick {@code /game send} can't overlap.
+     */
     public void sendQuestion() {
-        if(hasNextQuestion()) {
-            started = true;
-            AbstractQuestion question = getNextQuestion();
-            nextQuestion++;
-            question.setAnswered(true);
-            bar.setProgress(1.0);
-            ((QuizGameScoreboard)getBoard()).startQuestion(answerTime, this.countOnlinePlayer(),bar);
-            AskQuestionConversationFactory askQuestionFactory 
-                    = new AskQuestionConversationFactory(MiniGamesPlugin.getPluginInstance(),answerTime);
-            for (Player player : getOnlinePlayers()) {
-                if(player.isConversing()) {
-                    PluginData.getMessageUtil().sendErrorMessage(player, "Can't send the next quiz question to you as you are already in another conversation.");
-                } else {
-                    player.playEffect(player.getLocation(), Effect.CLICK1,0);
-                    Conversation newConvo = askQuestionFactory.start(player, this, question);
-                    playersInQuestion.put(player,newConvo);
-                }
-                
+        if(hasEnded() || isPlayerInQuestion() || !hasNextQuestion()) {
+            return;
+        }
+        started = true;
+        AbstractQuestion question = getNextQuestion();
+        nextQuestion++;
+        question.setAnswered(true);
+        bar.setProgress(1.0);
+        board().startQuestion(answerTime, this.countOnlinePlayer(),bar);
+        if(roundTimer != null) {
+            roundTimer.cancel();
+        }
+        Object thisRound = new Object();
+        round = thisRound;
+        roundSeconds = answerTime;
+        roundDeadline = Bukkit.getCurrentTick() + answerTime * 20L;
+        roundTimer = lifecycle().later(() -> timeUp(thisRound), answerTime * 20L);
+        List<Player> online = getOnlinePlayers();
+        for (Player player : online) {
+            playersInQuestion.put(player.getUniqueId(), new Asked(player.getUniqueId(), question, orderFor(question)));
+        }
+        DialogTracker tracker = plugin.dialogTracker();
+        for (Player player : online) {
+            Asked asked = playersInQuestion.get(player.getUniqueId());
+            if(asked == null) {
+                continue;
             }
-            if(!isInGame(this.getManager())) {
-                Player onlineManager = Bukkit.getPlayer(this.getManager().getUniqueId());
-                if(onlineManager!=null) {
-                    String[] details = question.getDetails();
-                    for(String line:details) {
-                        onlineManager.sendMessage(line);
-                    }
-                           /*hatColor.YELLOW+"[Question] "+ChatColor.GOLD
-                                              +question.getQuestion()); 
-                    onlineManager.sendMessage(ChatColor.GREEN+"[Answer] "+ChatColor.DARK_GREEN
-                                              +question.); 
-                    if(question instanceof NumberQuestion) {
-                        onlineManager.sendMessage(ChatColor.GREEN+"[Precision] "+ChatColor.DARK_GREEN
-                                                  +((NumberQuestion)question).getPrecision()); 
-                    }*/
+            // Busy rule (spec §5.2): a player with one of our forms open gets only the [Answer] button.
+            boolean busy = tracker.hasOurForm(player.getUniqueId());
+            // 2.6.3's Effect.CLICK1, which paper-api 26.2 deprecates as an alias of DISPENSER_FAIL (level event 1001)
+            player.playEffect(player.getLocation(), Effect.DISPENSER_FAIL,0);
+            player.sendMessage(questionLine(asked));
+            if(!busy) {
+                showQuestion(player, asked, null, "");
+            }
+        }
+        if(getManager() != null && !isInGame(this.getManager())) {
+            Player onlineManager = Bukkit.getPlayer(this.getManager().getUniqueId());
+            if(onlineManager!=null) {
+                for(Component line : question.detailLines()) {
+                    onlineManager.sendMessage(line);
                 }
             }
         }
     }
 
+    /**
+     * The dialog for the player: the choices as buttons (single) or toggles (multi) in the player's own order, or a
+     * text box for a free or a number answer.
+     */
+    public DialogView viewFor(Player p, AbstractQuestion q) {
+        Asked asked = playersInQuestion.get(p.getUniqueId());
+        if(asked == null || asked.question != q) {
+            return view(new Asked(p.getUniqueId(), q, orderFor(q)), null, "", answerTime);
+        }
+        return view(asked, null, "", secondsLeft());
+    }
+
+    /** The player's answer from their question dialog. Anything that isn't theirs to answer is ignored. */
+    public void answer(Player p, DialogResponse r) {
+        Asked asked = playersInQuestion.get(p.getUniqueId());
+        if(asked != null) {
+            answer(p, asked, r);
+        }
+    }
+
+    private void answer(Player p, Asked asked, DialogResponse r) {
+        if(!stillAsked(p, asked)) {
+            return;
+        }
+        if(!p.hasPermission(Permissions.USER)) {
+            messages().sendError(p, "You don't have permission to run this command.");
+            return;
+        }
+        if(r.cancelled()) {
+            return;     // Escape or Cancel is no answer yet: the [Answer] button opens the question again
+        }
+        Typed typed = read(asked, r);
+        if(typed == null) {
+            return;
+        }
+        if(typed.error() != null) {
+            showQuestion(p, asked, typed.error(), typed.raw());
+            return;
+        }
+        // 2.6.3's local echo: a chat line only this player sees. Nothing about an answer goes anywhere else.
+        p.sendMessage(Component.text("[Your Answer] " + typed.echo(), NamedTextColor.BLUE));
+        sendResult(p, asked, typed.answer());
+        finish(asked);
+    }
+
+    /** True while the player is online, in this game, and this part of the question is still theirs to answer. */
+    private boolean stillAsked(Player p, Asked asked) {
+        return plugin.isEnabled() && !hasEnded() && p.isOnline() && isInGame(p.getUniqueId())
+                && playersInQuestion.get(p.getUniqueId()) == asked;
+    }
+
+    private String[] orderFor(AbstractQuestion question) {
+        if(!(question instanceof ChoiceQuestion choice)) {
+            return null;
+        }
+        return randomChoices ? choice.getInRandomOrder(choiceRandom) : choice.getInProperOrder();
+    }
+
+    private boolean isSingleChoice(AbstractQuestion question) {
+        return question.getType() == QuestionType.SINGLE;
+    }
+
+    /** "[Question] <question> [Answer]": the question in 2.6.3's colours, and the button that opens it again. */
+    private Component questionLine(Asked asked) {
+        Component button = ChatButtons.button(plugin, "Answer", Duration.ofSeconds(roundSeconds),
+                ChatButtons.UNLIMITED_USES, clicker -> reopen(clicker, asked));
+        return Component.text()
+                .append(Component.text("[Question] ", NamedTextColor.YELLOW))
+                .append(Component.text(asked.question.getQuestion(), NamedTextColor.GOLD))
+                .append(Component.text(" "))
+                .append(button)
+                .build();
+    }
+
+    private void reopen(Player clicker, Asked asked) {
+        if(!stillAsked(clicker, asked)) {
+            return;
+        }
+        if(!clicker.hasPermission(Permissions.USER)) {
+            messages().sendError(clicker, "You don't have permission to run this command.");
+            return;
+        }
+        showQuestion(clicker, asked, null, "");
+    }
+
+    private void showQuestion(Player p, Asked asked, String error, String initial) {
+        UUID id = asked.player;
+        plugin.dialogTracker().show(p, asked, view(asked, error, initial, secondsLeft()), SHOW_FAILED, response -> {
+            Player now = Bukkit.getPlayer(id);
+            if(now != null) {
+                answer(now, asked, response);
+            }
+        });
+    }
+
+    private DialogView view(Asked asked, String error, String initial, int seconds) {
+        AbstractQuestion question = asked.question;
+        String time = seconds + (seconds == 1 ? " second to answer" : " seconds to answer");
+        if(asked.choices != null) {
+            List<String> labels = new ArrayList<>();
+            for(int i = 0; i < asked.choices.length; i++) {
+                labels.add("[" + ChoiceQuestion.getAnswerCharacter(i) + "] " + asked.choices[i].substring(1));
+            }
+            boolean multi = !isSingleChoice(question);
+            String body = question.getQuestion() + (multi ? "\nMore than one answer may be correct." : "") + "\n" + time;
+            return new DialogView.Choice(DIALOG_TITLE, body, labels, multi, seconds, error);
+        }
+        String hint = question instanceof NumberQuestion ? "Your answer (a whole number)" : "Your answer";
+        return new DialogView.Text(DIALOG_TITLE, question.getQuestion() + "\n" + time, hint, initial, error, seconds);
+    }
+
+    /** Whole seconds left of the question that is out, rounded up, at least 1. */
+    private int secondsLeft() {
+        long ticks = roundDeadline - Bukkit.getCurrentTick();
+        return (int) Math.max(1, (ticks + 19) / 20);
+    }
+
+    /**
+     * Reads a response. A choice maps the player's letters back to the original ones through their shuffle, as
+     * 2.6.3's prompts did. A typed answer is trimmed and its spaces collapsed first, as the chat client did before
+     * (Review Focus 3). Returns null for a response that is no answer at all.
+     */
+    private Typed read(Asked asked, DialogResponse r) {
+        if(asked.choices != null) {
+            StringBuilder original = new StringBuilder();
+            StringBuilder shown = new StringBuilder();
+            if(isSingleChoice(asked.question)) {
+                int index;
+                try {
+                    index = Integer.parseInt(r.button());
+                } catch(NumberFormatException e) {
+                    return null;
+                }
+                if(index < 0 || index >= asked.choices.length) {
+                    return null;
+                }
+                original.append(asked.choices[index].charAt(0));
+                shown.append(ChoiceQuestion.getAnswerCharacter(index));
+            } else {
+                for(int i = 0; i < asked.choices.length; i++) {
+                    if("true".equals(r.values().get("option_" + i))) {
+                        original.append(asked.choices[i].charAt(0));
+                        shown.append(ChoiceQuestion.getAnswerCharacter(i));
+                    }
+                }
+                if(original.isEmpty()) {
+                    return Typed.invalid("[Invalid input] You did not choose an answer.", "");
+                }
+            }
+            return Typed.of(original.toString(), shown.toString());
+        }
+        String raw = r.values().getOrDefault("answer", "");
+        String typed = TextAnswers.normalise(raw);
+        if(asked.question instanceof NumberQuestion) {
+            // A plain decimal whole number (spec §5.2): "010" is 10. 2.6.3's Conversation API read it as octal.
+            try {
+                Integer.parseInt(typed);
+            } catch(NumberFormatException e) {
+                return Typed.invalid("[Invalid input] You did not type in a whole number.", raw);
+            }
+            return Typed.of(typed, typed);
+        }
+        if(typed.isEmpty()) {
+            return Typed.invalid("[Invalid input] You did not type in an answer.", raw);
+        }
+        return Typed.of(typed, typed);
+    }
+
+    /** 2.6.3's result lines (AskQuestionConversationFactory, graceful exit). */
+    private void sendResult(Player p, Asked asked, String answer) {
+        AbstractQuestion question = asked.question;
+        if(question.isCorrectAnswer(answer)) {
+            incrementScore(p);
+            if(question instanceof NumberQuestion number && Integer.parseInt(answer) != number.getAnswer()) {
+                messages().sendInfo(p, "Almost! The right answer was "+question.getCorrectAnswer()
+                        +" but you were close enough.");
+            } else {
+                messages().sendInfo(p, "You answered this Question correctly.");
+            }
+        } else if(question instanceof NumberQuestion number) {
+            messages().sendInfo(p, "You failed to answer this Question correctly. Correct answer was "
+                    +question.getCorrectAnswer()+". Allowed deviation from correct answer was "+number.getPrecision()+".");
+        } else {
+            messages().sendInfo(p, "You failed to answer this Question correctly. Correct answer: "
+                    +correctAnswerFor(asked));
+        }
+    }
+
+    /** 2.6.3's timeout line, including its missing space before "Allowed" for numbers. */
+    private void sendTimeUp(Player p, Asked asked) {
+        if(asked.question instanceof NumberQuestion number) {
+            messages().sendInfo(p, "Time to answer expired. Correct answer: "
+                    +number.getCorrectAnswer()+"."+"Allowed deviation from correct answer was "+number.getPrecision()+".");
+        } else {
+            messages().sendInfo(p, "Time to answer expired. Correct answer: "+correctAnswerFor(asked));
+        }
+    }
+
+    /**
+     * The correct answer as the player saw it: for choices, each correct original letter (in A to D order) turned
+     * into the letter it had in that player's order, as 2.6.3 did.
+     */
+    private String correctAnswerFor(Asked asked) {
+        AbstractQuestion question = asked.question;
+        if(asked.choices == null) {
+            return question.getCorrectAnswer();
+        }
+        StringBuilder result = new StringBuilder();
+        for(Character letter : ChoiceQuestion.parseAnswer(question.getCorrectAnswer())) {
+            for(int i = 0; i < asked.choices.length; i++) {
+                if(asked.choices[i].charAt(0) == letter) {
+                    result.append(ChoiceQuestion.getAnswerCharacter(i));
+                    break;
+                }
+            }
+        }
+        return result.toString();
+    }
+
+    /** The time limit of the round is up: everyone still answering gets 2.6.3's timeout line. */
+    private void timeUp(Object thisRound) {
+        if(thisRound != round) {
+            return;
+        }
+        roundTimer = null;
+        for(Asked asked : new ArrayList<>(playersInQuestion.values())) {
+            if(playersInQuestion.get(asked.player) != asked) {
+                continue;
+            }
+            Player p = Bukkit.getPlayer(asked.player);
+            if(p != null) {
+                plugin.dialogTracker().closeIfOurs(p, asked);
+                sendTimeUp(p, asked);
+            }
+            finish(asked);
+        }
+    }
+
+    /** The player is done with the question. The last one to finish stops it, as in 2.6.3. */
+    private void finish(Asked asked) {
+        if(playersInQuestion.remove(asked.player, asked)) {
+            board().playerFinished();
+            if(playersInQuestion.isEmpty()) {
+                stopQuestion();
+            }
+        }
+    }
+
+    /**
+     * Leave, kick or quit: 2.6.3's "Question cancelled." for that player, and only our own dialog is closed. A player
+     * who quits is not sent a close, only forgotten.
+     */
+    private void cancelQuestionOf(UUID player, boolean quitting) {
+        Asked asked = playersInQuestion.get(player);
+        if(asked == null) {
+            return;
+        }
+        Player p = Bukkit.getPlayer(player);
+        if(p != null) {
+            DialogTracker tracker = plugin.dialogTracker();
+            if(quitting) {
+                if(tracker.isOurs(player, asked)) {
+                    tracker.cleared(player);
+                }
+            } else {
+                tracker.closeIfOurs(p, asked);
+            }
+            messages().sendInfo(p, "Question cancelled.");
+        }
+        finish(asked);
+    }
+
+    /**
+     * Ends the question that is out: everyone still answering gets "Question cancelled." and their dialog (if ours)
+     * closes; after the last question the winner is announced. 2.6.3 cancelled each player through the Conversation
+     * API, and the last cancel stopped the question a second time inside this one, so {@code /game clear} on the
+     * last question announced and wrote the quiz win twice. Here it happens once (fix 1.10).
+     */
     public void stopQuestion() {
-        ((QuizGameScoreboard)getBoard()).stopQuestion();
-        removeAllPlayersFromQuestion();
+        board().stopQuestion();
+        if(roundTimer != null) {
+            roundTimer.cancel();
+            roundTimer = null;
+        }
+        round = null;
+        DialogTracker tracker = plugin.dialogTracker();
+        for(Asked asked : new ArrayList<>(playersInQuestion.values())) {
+            Player p = Bukkit.getPlayer(asked.player);
+            if(p != null) {
+                tracker.closeIfOurs(p, asked);
+                messages().sendInfo(p, "Question cancelled.");
+            }
+            playersInQuestion.remove(asked.player);
+            board().playerFinished();
+        }
         bar.setProgress(1.0);
         if(!hasNextQuestion()) {
-            bar.setTitle(ChatColor.YELLOW+"Quiz");
+            bar.setTitle(LegacyText.toSection(Component.text("Quiz", NamedTextColor.YELLOW)));
             if(!announceWinner(false)) {
-                Player manager = Bukkit.getPlayer(getManager().getUniqueId());
+                Player manager = onlineManager();
                 if(manager!=null) {
                     sendManagerWinnerInfo(manager);
                 }
@@ -243,7 +613,7 @@ public class QuizGame extends AbstractGame {
         List<Player> winner = new ArrayList<>();
         boolean equalMaxScore = true;
         for(Player player: getOnlinePlayers()) {
-            int score = ((QuizGameScoreboard)getBoard()).getScore(player.getName());
+            int score = board().getScore(player.getName());
             if(score>maxScore) {
                 maxScore = score;
                 winner.clear();
@@ -256,27 +626,36 @@ public class QuizGame extends AbstractGame {
             }
         }
         if(winner.size()>0 && (allowEqual || winner.size()==1)) {
+            String winnerNames = winner.get(0).getName();
+            for(int i=1;i<winner.size()-1;i++) {
+                winnerNames = winnerNames + ", "+winner.get(i).getName();
+            }
+            if(winner.size()>1) {
+                winnerNames = winnerNames + " and "+winner.get(winner.size()-1).getName();
+            }
+            Title congrats = Title.title(Component.text("Congrats", NamedTextColor.GOLD),
+                    Component.text("You won the quiz game."), TITLE_TIMES);
+            Title gameOver = Title.title(Component.text("Game Over", NamedTextColor.BLUE),
+                    Component.text(winnerNames+" won the quiz."), TITLE_TIMES);
+            List<UUID> winners = new ArrayList<>();
             for(Player player: winner) {
                 getWinHighscore().setQuizWin(player.getUniqueId());
-                TitleUtil.showTitle(player, ChatColor.GOLD+"Congrats","You won the quiz game.");
-                String winnerNames = winner.get(0).getName();
-                for(int i=1;i<winner.size()-1;i++) {
-                    winnerNames = winnerNames + ", "+winner.get(i).getName();
+                player.showTitle(congrats);
+                winners.add(player.getUniqueId());
+            }
+            for(Player player : getOnlinePlayers()) {
+                if(!winners.contains(player.getUniqueId())) {
+                    player.showTitle(gameOver);
                 }
-                if(winner.size()>1) {
-                    winnerNames = winnerNames + " and "+winner.get(winner.size()-1).getName();
-                }
-                TitleUtil.showTitleAll(getOnlinePlayers(), winner, ChatColor.BLUE+"Game Over", winnerNames+" won the quiz.");
-                Player manager = Bukkit.getPlayer(getManager().getUniqueId());
-                if(manager!=null && !PluginData.isInGame(manager)) {
-                    TitleUtil.showTitle(manager, ChatColor.BLUE+"Game Over", winnerNames+" won the quiz.");
-                }
+            }
+            Player manager = onlineManager();
+            if(manager!=null && !PluginData.isInGame(manager)) {
+                manager.showTitle(gameOver);
             }
             return true;
         }
         return false;
     }
-    
 
     public boolean isPlayerInQuestion() {
         return !playersInQuestion.isEmpty();
@@ -285,7 +664,10 @@ public class QuizGame extends AbstractGame {
     @Override
     public void end(Player sender) {
         if(hasEnded()) return;
-        removeAllPlayersFromQuestion();
+        // As in 2.6.3, ending the game cancels everyone's question, and on the last question that announces the winner.
+        if(isPlayerInQuestion()) {
+            stopQuestion();
+        }
         for(Player player : getOnlinePlayers()){
             bar.removePlayer(player);
         }
@@ -298,46 +680,19 @@ public class QuizGame extends AbstractGame {
         Player onlinePlayer = Bukkit.getPlayer(player.getUniqueId()); 
         if(onlinePlayer!=null) {
             bar.removePlayer(onlinePlayer);
-            Conversation convo = playersInQuestion.get(onlinePlayer);
-            if(convo != null && convo.getState().equals(ConversationState.STARTED)) {
-                convo.abandon();
-            }
         }
+        cancelQuestionOf(player.getUniqueId(), false);
     }
     
-    private void removeAllPlayersFromQuestion() {
-        List<Conversation> foundConvos = new ArrayList<>();
-        for(Player player: playersInQuestion.keySet()) {
-            Conversation convo = playersInQuestion.get(player);
-            if(convo != null && convo.getState().equals(ConversationState.STARTED)) {
-                foundConvos.add(convo);
-            }
-        }
-        for(Conversation convo:foundConvos) {
-            convo.abandon();
-        }
-        playersInQuestion.clear();
-    }
-
-    public void removePlayerFromQuestion(Player player) {
-        Player found = null;
-        for(Player search: playersInQuestion.keySet()) {
-            if(search.getUniqueId()==player.getUniqueId()) {
-                found = search; break;
-            }
-        }
-        if(found!=null) {
-            playersInQuestion.remove(found);
-            ((QuizGameScoreboard)getBoard()).playerFinished();
-            /*Player onlineManager = Bukkit.getPlayer(this.getManager().getUniqueId());
-            if(onlineManager!=null) {
-                PluginData.getMessageUtil().sendInfoMessage(onlineManager,found.getName()+" left the question conversation.");
-            }*/
-        }
+    /** A quit cancels the player's question, as Paper's quit abandoned their conversation in 2.6.3. */
+    @Override
+    public void playerLeaveServer(PlayerQuitEvent event) {
+        super.playerLeaveServer(event);
+        cancelQuestionOf(event.getPlayer().getUniqueId(), true);
     }
     
     public void incrementScore(Player player) {
-        ((QuizGameScoreboard)getBoard()).score(player.getName());
+        board().score(player.getName());
     }
     
     public void clearQuestions() {
@@ -345,8 +700,20 @@ public class QuizGame extends AbstractGame {
             stopQuestion();
         }
         questions.clear();
-        ((QuizGameScoreboard)getBoard()).clearQuestions();
+        board().clearQuestions();
         resetQuestions();
+    }
+
+    private QuizGameScoreboard board() {
+        return (QuizGameScoreboard) getBoard();
+    }
+
+    private Messages messages() {
+        return plugin.messages();
+    }
+
+    private Player onlineManager() {
+        return getManager() == null ? null : Bukkit.getPlayer(getManager().getUniqueId());
     }
     
     public void saveQuestionsToJson(File file, String description) throws IOException {
@@ -801,8 +1168,7 @@ public class QuizGame extends AbstractGame {
     }
     
     private void sendManagerWinnerInfo(Player manager) {
-        PluginData.getMessageUtil().sendInfoMessage(manager, "There is no single winner. You can add more questions or announce multiple winners with /game winner");
-
+        messages().sendInfo(manager, "There is no single winner. You can add more questions or announce multiple winners with /game winner");
     }
 
     public List<AbstractQuestion> getQuestions() {
@@ -813,8 +1179,16 @@ public class QuizGame extends AbstractGame {
         return randomChoices;
     }
 
-    public Map<Player, Conversation> getPlayersInQuestion() {
-        return playersInQuestion;
+    /** The online players who still have the question that is out to answer. */
+    public List<Player> getPlayersInQuestion() {
+        List<Player> result = new ArrayList<>();
+        for(UUID id : playersInQuestion.keySet()) {
+            Player player = Bukkit.getPlayer(id);
+            if(player != null) {
+                result.add(player);
+            }
+        }
+        return result;
     }
 
     public void QuizGameWinner(Player player){
@@ -826,6 +1200,6 @@ public class QuizGame extends AbstractGame {
     }
 
     private void sendNoWinnerMessage(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "There is no winner.");
+        messages().sendError(player, "There is no winner.");
     }
 }

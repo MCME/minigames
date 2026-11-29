@@ -238,7 +238,7 @@ class ConfirmationsTest extends MiniGamesTest {
     void chatButtonRunsItsCallbackForThePlayerWhoClicks() {
         PlayerMock p = player("Staff1");
         AtomicInteger clicks = new AtomicInteger();
-        net.kyori.adventure.text.Component button = ChatButtons.button("Go", java.time.Duration.ofSeconds(30), who -> {
+        net.kyori.adventure.text.Component button = ChatButtons.button(plugin, "Go", java.time.Duration.ofSeconds(30), who -> {
             assertEquals(p, who);
             clicks.incrementAndGet();
         });
@@ -246,5 +246,44 @@ class ConfirmationsTest extends MiniGamesTest {
 
         assertTrue(com.mcmiddleearth.minigames.testutil.TestClickCallbackProvider.click(button.clickEvent(), p));
         assertEquals(1, clicks.get());
+    }
+
+    @Test
+    void chatButtonDoesNothingAfterDisable() {
+        PlayerMock p = player("Staff1");
+        AtomicInteger clicks = new AtomicInteger();
+        net.kyori.adventure.text.Component button = ChatButtons.button(plugin, "Go", java.time.Duration.ofSeconds(30),
+                who -> clicks.incrementAndGet());
+
+        server.getPluginManager().disablePlugin(plugin);
+        com.mcmiddleearth.minigames.testutil.TestClickCallbackProvider.click(button.clickEvent(), p);
+
+        assertEquals(0, clicks.get(), "Paper keeps chat callbacks after a disable, so the button checks (R30)");
+    }
+
+    @Test
+    void trackerShowFailureClearsTheEntryAndTellsThePlayer() {
+        PlayerMock p = player("Staff1");
+        plugin.setDialogPortForTests(new DialogPort() {
+            @Override
+            public void show(org.bukkit.entity.Player who, DialogView view,
+                             java.util.function.Consumer<DialogResponse> onResponse) {
+                throw new IllegalStateException("no dialogs here");
+            }
+
+            @Override
+            public void close(org.bukkit.entity.Player who) {
+            }
+        });
+        plainMessages(p);
+        AtomicInteger answered = new AtomicInteger();
+
+        boolean shown = plugin.dialogTracker().show(p, new Object(), new DialogView.Confirm("Confirm", "Sure?"),
+                response -> answered.incrementAndGet());
+
+        assertFalse(shown);
+        assertFalse(plugin.dialogTracker().hasOurForm(p.getUniqueId()), "the entry is cleared (R30)");
+        assertEquals(List.of("[MiniGames] " + DialogTracker.SHOW_FAILED), plainMessages(p));
+        assertEquals(0, answered.get());
     }
 }

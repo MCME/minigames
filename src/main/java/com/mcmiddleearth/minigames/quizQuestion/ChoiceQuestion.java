@@ -17,9 +17,12 @@
 package com.mcmiddleearth.minigames.quizQuestion;
 
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.text.Messages;
+import net.kyori.adventure.text.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleSupplier;
 
 /**
  *
@@ -44,9 +47,14 @@ public class ChoiceQuestion extends AbstractQuestion {
     }
 
     public String[] getInRandomOrder() {
+        return getInRandomOrder(Math::random);
+    }
+
+    /** 2.6.3's shuffle, drawing from {@code random} (values in [0, 1)) instead of Math.random. */
+    public String[] getInRandomOrder(DoubleSupplier random) {
         String[] result = new String[answerCount];
         for(int i = 0; i< answerCount; i++) {
-            int rand = (int) Math.round(Math.floor(answerCount*Math.random()));
+            int rand = (int) Math.round(Math.floor(answerCount*random.getAsDouble()));
             while(result[rand]!=null) {
                 rand++;
                 if(rand==answerCount) {
@@ -179,6 +187,20 @@ public class ChoiceQuestion extends AbstractQuestion {
             (correctAnswers[1]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[B] "+answers[1],
             (correctAnswers[2]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[C] "+answers[2],
             (correctAnswers[3]?PluginData.getMessageUtil().STRESSED:PluginData.getMessageUtil().HIGHLIGHT)+"[D] "+answers[3]};
+    }
+
+    @Override
+    public List<Component> detailLines() {
+        return choiceDetailLines("MULTI choice question");
+    }
+
+    protected List<Component> choiceDetailLines(String typeText) {
+        List<Component> lines = new ArrayList<>(typeAndQuestionLines(typeText));
+        for(int i = 0; i < answerCount; i++) {
+            lines.add(Component.text("["+getAnswerCharacter(i)+"] "+answers[i],
+                    correctAnswers[i] ? Messages.STRESSED : Messages.HIGHLIGHT));
+        }
+        return lines;
     }
 
     public String[] getAnswers() {

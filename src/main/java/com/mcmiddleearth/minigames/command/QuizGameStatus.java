@@ -40,7 +40,7 @@ public class QuizGameStatus extends AbstractGameCommand{
                 }
             } else {
                 messages().sendInfo(cs, "Players in question conversation:");
-                for(Player player: quizGame.getPlayersInQuestion().keySet()) {
+                for(Player player: quizGame.getPlayersInQuestion()) {
                     messages().sendIndentedInfo(cs, "- "+player.getName());
                 }
             }

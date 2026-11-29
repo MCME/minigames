@@ -35,7 +35,7 @@ import java.util.function.Consumer;
  * <tr><td>Confirm</td><td>confirmation type, Yes and No buttons; both 60 s; Yes = button "yes", No and Escape =
  * cancelled</td></tr>
  * <tr><td>Choice, single</td><td>multi-action, one button per label (response button = the label's index), exit
- * button "Cancel" = cancelled; Escape also = cancelled</td></tr>
+ * button "Cancel" = cancelled; Escape also = cancelled; the error, if any, is the first body line, in red</td></tr>
  * <tr><td>Choice, multi</td><td>multi-action with one toggle per label (keys option_0, option_1, ...) and one
  * button "Submit" (button "submit"), exit button "Cancel"</td></tr>
  * <tr><td>Text</td><td>confirmation type, one text box keyed "answer", Submit (button "submit") and Cancel; the error
@@ -91,7 +91,13 @@ public final class PaperDialogPort implements DialogPort {
     private Dialog choice(DialogView.Choice view, Consumer<DialogResponse> onResponse) {
         ClickCallback.Options options = options(lifetime(view.seconds()));
         ActionButton cancel = button("Cancel", BUTTON_WIDTH, plain(onResponse, DialogResponse.cancel(), options));
-        List<Component> body = view.body() == null || view.body().isEmpty() ? List.of() : List.of(message(view.body()));
+        List<Component> body = new ArrayList<>();
+        if (view.error() != null) {
+            body.add(Component.text(view.error(), NamedTextColor.RED));
+        }
+        if (view.body() != null && !view.body().isEmpty()) {
+            body.add(message(view.body()));
+        }
         if (!view.multi()) {
             List<ActionButton> buttons = new ArrayList<>();
             for (int i = 0; i < view.labels().size(); i++) {

@@ -10,9 +10,14 @@ public sealed interface DialogView {
      * {@link DialogResponse#button()}. A multi choice shows one toggle per label and a Submit button, and returns
      * the toggles in {@link DialogResponse#values()} under {@code option_<index>} ("true" or "false") with the button
      * {@code submit}. Escape and the Cancel button return {@link DialogResponse#cancel()}. {@code seconds} is how
-     * long the buttons work; 0 or less means five minutes.
+     * long the buttons work; 0 or less means five minutes. A non-null {@code error} is shown above the body in red.
      */
-    record Choice(String title, String body, List<String> labels, boolean multi, int seconds) implements DialogView {
+    record Choice(String title, String body, List<String> labels, boolean multi, int seconds, String error)
+            implements DialogView {
+
+        public Choice(String title, String body, List<String> labels, boolean multi, int seconds) {
+            this(title, body, labels, multi, seconds, null);
+        }
     }
 
     /**
