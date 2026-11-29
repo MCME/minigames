@@ -16,7 +16,7 @@ import com.mcmiddleearth.minigames.core.GameLifecycle;
 import com.mcmiddleearth.minigames.core.Switch;
 import com.mcmiddleearth.minigames.core.Switches;
 import com.mcmiddleearth.minigames.data.PluginData;
-import com.mcmiddleearth.minigames.highscores.gameWinHighscore;
+import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.minigames.scoreboard.GameScoreboard;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
@@ -89,7 +89,6 @@ public abstract class AbstractGame {
 
     private boolean managerOnlineLastTime = true; //for cleanup task
 
-    private gameWinHighscore winHighscore;
 
     /** Owns this game's listeners and tasks. Closed when the game ends. */
     private final GameLifecycle lifecycle = new GameLifecycle(MiniGamesPlugin.getPluginInstance());
@@ -117,8 +116,6 @@ public abstract class AbstractGame {
             if(type == GameType.HIDE_AND_SEEK || type == GameType.WEREWOLF){
                 team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
             }
-            gameWinHighscore winHighscore = new gameWinHighscore();
-            this.winHighscore = winHighscore;
             manager.setScoreboard(getBoard().getScoreboard());
             lifecycle.repeat(() -> {
                 if(!getManager().isOnline()) {
@@ -788,8 +785,8 @@ public abstract class AbstractGame {
         this.gm2Forced = gm2Forced;
     }
 
-    public gameWinHighscore getWinHighscore(){
-        return winHighscore;
+    public HighscoreStore getWinHighscore(){
+        return MiniGamesPlugin.getPluginInstance().highscores();
     }
 
     public GameScoreboard getBoard() {

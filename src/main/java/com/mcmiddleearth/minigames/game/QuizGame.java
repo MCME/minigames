@@ -7,7 +7,9 @@ package com.mcmiddleearth.minigames.game;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.conversation.quiz.AskQuestionConversationFactory;
+import com.mcmiddleearth.minigames.data.AtomicFiles;
 import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.data.QuizJson;
 import com.mcmiddleearth.minigames.quizQuestion.*;
 import com.mcmiddleearth.minigames.scoreboard.QuizGameScoreboard;
 import com.mcmiddleearth.pluginutil.NumericUtil;
@@ -379,9 +381,8 @@ public class QuizGame extends AbstractGame {
         JSONObject jFile = new JSONObject();
         jFile.put("questions", jQuestionArray);
         jFile.put("description", description);
-        try(OutputStreamWriter fw = new OutputStreamWriter(new FileOutputStream(file, true), StandardCharsets.UTF_8)) {
-            jFile.writeJSONString(fw);
-        }
+        // Written whole (fix 1.1). 2.6.3 opened the file in append mode, so every save stacked another document.
+        AtomicFiles.writeString(file.toPath(), jFile.toJSONString());
     }
     
     public void loadQuestionsFromJson(File file) throws FileNotFoundException, ParseException{
@@ -395,14 +396,7 @@ public class QuizGame extends AbstractGame {
     public static void loadQuestionsFromJson(File file, List<AbstractQuestion> questions) 
                                         throws FileNotFoundException, ParseException {
         try {
-            String input;
-            try (Scanner reader = new Scanner(file, StandardCharsets.UTF_8.name())) {
-                input = "";
-                while(reader.hasNext()){
-                    input = input+reader.nextLine();
-                }
-            }
-            JSONObject jInput = (JSONObject) new JSONParser().parse(input);
+            JSONObject jInput = QuizJson.readLast(file.toPath(), MiniGamesPlugin.getPluginInstance().getLogger());
             JSONArray jQuestions = (JSONArray) jInput.get("questions");
             for (Object questionObject : jQuestions) {
                     JSONObject jQuestion = (JSONObject) questionObject;
@@ -440,6 +434,9 @@ public class QuizGame extends AbstractGame {
         } catch (FileNotFoundException | ParseException ex) {
             //MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
             throw ex;
+        } catch (IOException ex) {
+            // Any other read problem answers as an invalid file, as an unreadable file did before.
+            throw new FileNotFoundException(ex.getMessage());
         }
     }
 
@@ -581,9 +578,22 @@ public class QuizGame extends AbstractGame {
         addQuestionsToDataFile(file);
     }
     
+    /** Append stays here: accepting new questions really only adds lines to the end of the table. */
     private void addQuestionsToDataFile(File file) throws FileNotFoundException, IOException {
+        boolean needsLineBreak = false;
+        if(file.length()>0) {
+            try (RandomAccessFile existing = new RandomAccessFile(file, "r")) {
+                existing.seek(existing.length()-1);
+                int last = existing.read();
+                needsLineBreak = last!='\n' && last!='\r';
+            }
+        }
         try (OutputStreamWriter fw = new OutputStreamWriter(new FileOutputStream(file, true), StandardCharsets.UTF_8); 
              PrintWriter writer = new PrintWriter(fw)) {
+            if(needsLineBreak) {
+                // A table without a final line break would glue the first new line onto its last question.
+                writer.println();
+            }
             for(AbstractQuestion question: questions) {
                 writer.println(questionToString(question));
             }
@@ -603,9 +613,10 @@ public class QuizGame extends AbstractGame {
             }
         };
         Collections.sort(saveQuestions, comp);
-        File tmpFile = new File(file.toString()+".tmp");
-        try (OutputStreamWriter fw = new OutputStreamWriter(new FileOutputStream(tmpFile, true), StandardCharsets.UTF_8);
-             PrintWriter writer = new PrintWriter(fw);
+        // This rewrites the whole table, so it goes through AtomicFiles (fix 1.1). 2.6.3 appended to a leftover
+        // questionTable.dat.tmp, then deleted the table and renamed the temp file over it.
+        StringWriter rewritten = new StringWriter();
+        try (PrintWriter writer = new PrintWriter(rewritten);
              Scanner reader = new Scanner(file, StandardCharsets.UTF_8.name())) {
             int line = 1;
             for(AbstractQuestion question: saveQuestions) {
@@ -631,8 +642,7 @@ public class QuizGame extends AbstractGame {
                 writer.println(str);
             }
         }
-        file.delete();
-        tmpFile.renameTo(file);
+        AtomicFiles.writeString(file.toPath(), rewritten.toString());
     }
     
     private String questionToString(AbstractQuestion question) {

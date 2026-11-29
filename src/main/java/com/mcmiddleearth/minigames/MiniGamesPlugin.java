@@ -9,6 +9,7 @@ import com.mcmiddleearth.minigames.command.GCCommandExecutor;
 import com.mcmiddleearth.minigames.core.GameRegistry;
 import com.mcmiddleearth.minigames.core.SnapshotStore;
 import com.mcmiddleearth.minigames.command.GameCommandExecutor;
+import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
@@ -31,6 +32,7 @@ public class MiniGamesPlugin extends JavaPlugin{
     private final GameRegistry games = new GameRegistry();
     private final SnapshotStore snapshots = new SnapshotStore();
     private final Messages messages = new Messages();
+    private HighscoreStore highscores;
 
     static String discordChannel;
     static String discordEmoji;
@@ -44,6 +46,7 @@ public class MiniGamesPlugin extends JavaPlugin{
         PluginData.getMessageUtil().setPluginName("MiniGames");
         PluginData.cleanup();
         PluginData.createDataFolders();
+        highscores = new HighscoreStore(PluginData.getHighscoreDir().toPath(), getLogger());
         PluginData.load();
         discordEnabled = getConfig().contains("discord");
         discordChannel = getConfig().getString("discord.channel", null);
@@ -90,6 +93,11 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** The player snapshots of fix 1.16. */
     public SnapshotStore snapshots() {
         return snapshots;
+    }
+
+    /** The one shared copy of the high scores and race times (fix 1.4). */
+    public HighscoreStore highscores() {
+        return highscores;
     }
 
     /** Every message to a player is built here. */

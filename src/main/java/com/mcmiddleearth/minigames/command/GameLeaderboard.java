@@ -2,7 +2,8 @@ package com.mcmiddleearth.minigames.command;
 
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
-import com.mcmiddleearth.minigames.highscores.gameWinHighscore;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.HighscoreStore;
 import com.mcmiddleearth.pluginutil.StringUtil;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -29,7 +30,7 @@ public class GameLeaderboard extends AbstractGameCommand{
         if(args.length > 1){
             count = StringUtil.parseInt(args[1]);
         }
-        gameWinHighscore gameHighscore = new gameWinHighscore();
+        HighscoreStore gameHighscore = MiniGamesPlugin.getPluginInstance().highscores();
         if(gameHighscore.gameExists(game)){
             Map<String, Object> leaderboard = gameHighscore.getLeaderboard(game,count);
             sendLeaderboard((Player)cs,leaderboard,game);

@@ -1,14 +1,12 @@
 package com.mcmiddleearth.minigames.highscores;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.HighscoreStore;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -20,13 +18,13 @@ import java.util.UUID;
 
 public class raceHighscoreAbstract {
 
-    private File file;
-    private FileConfiguration config;
+    private final HighscoreStore store;
+    private final FileConfiguration config;
     private String filename;
 
     public raceHighscoreAbstract(String filename, Player manager) {
-        this.file = new File(PluginData.getHighscoreDir(),"racetime.yml");
-        config = YamlConfiguration.loadConfiguration(file);
+        this.store = MiniGamesPlugin.getPluginInstance().highscores();
+        config = store.raceTimes();
         this.filename = filename;
         if(!config.contains(filename)) {
             config.createSection(filename);
@@ -35,27 +33,15 @@ public class raceHighscoreAbstract {
             config.getConfigurationSection(filename).getConfigurationSection("Best");
             config.getConfigurationSection(filename).getConfigurationSection("Best").set("UUID",String.valueOf(manager.getUniqueId()));
             config.getConfigurationSection(filename).getConfigurationSection("Best").set("Time",Integer.MAX_VALUE-1);
-            try {
-                config.save(file);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-            try {
-                config.save(file);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
+            store.saveRaceTimes();
+            store.saveRaceTimes();
         }
 
     }
 
     public void setPB(UUID uuid,int PB) {
         config.getConfigurationSection(filename).getConfigurationSection("PB").set(String.valueOf(uuid), PB);
-            try {
-                config.save(file);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
+            store.saveRaceTimes();
     }
 
     public int getPB(UUID uuid) {
@@ -64,11 +50,7 @@ public class raceHighscoreAbstract {
             return pb;
         }else{
             config.getConfigurationSection(filename).getConfigurationSection("PB").set(String.valueOf(uuid),Integer.MAX_VALUE);
-            try {
-                config.save(file);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
+            store.saveRaceTimes();
             return Integer.MAX_VALUE;
         }
     }
@@ -85,11 +67,7 @@ public class raceHighscoreAbstract {
     public void setHighscore(UUID uuid, int Time){
         config.getConfigurationSection(filename).getConfigurationSection("Best").set("UUID",String.valueOf(uuid));
         config.getConfigurationSection(filename).getConfigurationSection("Best").set("Time",(Object) Time);
-        try {
-            config.save(file);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        store.saveRaceTimes();
     }
 
     public void resetHighscore(UUID uuid){
@@ -99,11 +77,7 @@ public class raceHighscoreAbstract {
         for(String key : pb.keySet()){
             config.getConfigurationSection(filename).getConfigurationSection("PB").set(key,Integer.MAX_VALUE);
         }
-        try {
-            config.save(file);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        store.saveRaceTimes();
     }
 
     public Map<String,Object> getTop5(){
