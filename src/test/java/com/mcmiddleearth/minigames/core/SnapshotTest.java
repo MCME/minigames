@@ -6,13 +6,17 @@ import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
+import org.bukkit.entity.Item;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -281,6 +285,102 @@ class SnapshotTest extends MiniGamesTest {
         assertEquals(Material.APPLE, p.getInventory().getItem(0).getType());
         assertTrue(p.getInventory().contains(Material.DIAMOND), "an item the player picked up stays");
         assertFalse(p.getInventory().contains(Material.COMPASS));
+    }
+
+    // R36: a restore never destroys a player's item
+
+    private static ItemStack named(Material type, String name) {
+        ItemStack item = new ItemStack(type);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static int count(PlayerMock p, Material type) {
+        int n = 0;
+        for (ItemStack item : p.getInventory().getContents()) {
+            if (item != null && item.getType() == type) {
+                n += item.getAmount();
+            }
+        }
+        return n;
+    }
+
+    @Test
+    void restoreNeverDestroysAWornItem() {
+        PlayerMock p = player("P1");
+        p.getInventory().setHelmet(new ItemStack(Material.DIAMOND_HELMET));
+        p.getInventory().setItem(5, new ItemStack(Material.APPLE, 3));
+        plugin.snapshots().take(p, Set.of(5));
+        ItemStack cap = named(Material.GOLDEN_HELMET, "Cap");
+        p.getInventory().setHelmet(cap);
+        p.getInventory().setItem(5, new ItemStack(Material.BREAD, 2));
+
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+
+        assertEquals(Material.DIAMOND_HELMET, p.getInventory().getHelmet().getType());
+        assertEquals(new ItemStack(Material.APPLE, 3), p.getInventory().getItem(5));
+        assertEquals(1, count(p, Material.GOLDEN_HELMET), "the helmet worn at the end moved into the inventory");
+        assertTrue(p.getInventory().containsAtLeast(cap, 1));
+        assertEquals(2, count(p, Material.BREAD), "the bread in the game's slot moved too");
+        assertEquals(1, count(p, Material.DIAMOND_HELMET));
+    }
+
+    @Test
+    void identicalWornItemIsNotDuplicated() {
+        PlayerMock p = player("P1");
+        p.getInventory().setHelmet(named(Material.DIAMOND_HELMET, "Crown"));
+        p.getInventory().setLeggings(new ItemStack(Material.IRON_LEGGINGS));
+        p.getInventory().setItem(5, new ItemStack(Material.APPLE, 3));
+        plugin.snapshots().take(p, Set.of(5));
+
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+
+        assertEquals(1, count(p, Material.DIAMOND_HELMET));
+        assertEquals(1, count(p, Material.IRON_LEGGINGS));
+        assertEquals(3, count(p, Material.APPLE));
+        assertEquals(named(Material.DIAMOND_HELMET, "Crown"), p.getInventory().getHelmet());
+    }
+
+    @Test
+    void wornDownArmourIsNeitherDuplicatedNorRepaired() {
+        PlayerMock p = player("P1");
+        p.getInventory().setHelmet(new ItemStack(Material.DIAMOND_HELMET));
+        plugin.snapshots().take(p, Set.of());
+        ItemStack worn = p.getInventory().getHelmet();
+        Damageable damage = (Damageable) worn.getItemMeta();
+        damage.setDamage(40);
+        worn.setItemMeta(damage);
+        p.getInventory().setHelmet(worn);
+
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+
+        assertEquals(1, count(p, Material.DIAMOND_HELMET), "a helmet that took damage is the same helmet");
+        assertEquals(40, ((Damageable) p.getInventory().getHelmet().getItemMeta()).getDamage(),
+                "the wear stays: the snapshot's copy does not repair it");
+    }
+
+    @Test
+    void displacedItemDropsAtFeetWhenInventoryFull() {
+        PlayerMock p = player("P1");
+        for (int slot = 0; slot < 36; slot++) {
+            p.getInventory().setItem(slot, new ItemStack(Material.STONE, 64));
+        }
+        p.getInventory().setHelmet(new ItemStack(Material.DIAMOND_HELMET));
+        plugin.snapshots().take(p, Set.of());
+        ItemStack cap = named(Material.GOLDEN_HELMET, "Cap");
+        p.getInventory().setHelmet(cap);
+
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+
+        assertEquals(Material.DIAMOND_HELMET, p.getInventory().getHelmet().getType());
+        assertEquals(36 * 64, count(p, Material.STONE));
+        List<ItemStack> dropped = p.getWorld().getEntities().stream()
+                .filter(e -> e instanceof Item).map(e -> ((Item) e).getItemStack()).toList();
+        assertEquals(List.of(cap), dropped);
+        Item item = (Item) p.getWorld().getEntities().stream().filter(e -> e instanceof Item).findFirst().orElseThrow();
+        assertTrue(item.getLocation().distance(p.getLocation()) < 1, "dropped at the player's feet");
     }
 
     @Test

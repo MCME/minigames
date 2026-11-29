@@ -638,6 +638,30 @@ class RaceGameTest extends MiniGamesTest {
         assertFalse(p.hasPotionEffect(PotionEffectType.INVISIBILITY));
     }
 
+    /** R36: a racer who swaps helmets between joining and the start gets both back, and loses neither. */
+    @Test
+    void changedHelmetIsMovedToInventoryNotLost() {
+        RecordingPlayer manager = racer("Mgr");
+        raceSetByHand(manager, "r1", TRACK_X);
+        run(manager, "game ready");
+        RecordingPlayer p = racer("P1");
+        RecordingPlayer p2 = racer("P2");
+        p.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        run(p, "game join r1");
+        run(p2, "game join r1");
+        // in the lobby the racer puts the Lid away (in a chest, say) and wears the Cap
+        p.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));
+        startAndGo(manager);
+        assertNull(nameOf(p.getInventory().getHelmet()), "the start takes the Cap");
+
+        run(p, "game leave");
+
+        assertEquals("Lid", nameOf(p.getInventory().getHelmet()), "the helmet worn at join is back on the head");
+        assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1),
+                "the Cap taken at the start is in the inventory");
+        assertEquals(1, count(p.getInventory(), Material.GOLDEN_HELMET));
+    }
+
     @Test
     void tpcpTeleportsOnceToTheLastCheckpoint() {
         RecordingPlayer manager = racer("Mgr");

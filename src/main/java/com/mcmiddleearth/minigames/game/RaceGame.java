@@ -228,21 +228,37 @@ public class RaceGame extends AbstractGame {
     }
 
     /**
-     * Leaves the race. The snapshot gives the player back their armour (the elytra and a helmet taken at the start
-     * included), their effects and their compass target, and takes back the items the race handed out. A racer who
-     * leaves during the countdown also stops seeing the cage.
+     * Leaves the race. A helmet taken at the start goes back on first, as in 2.6.3 (R36). Then the snapshot gives
+     * the player back their armour, effects and compass target, and takes back the items the race handed out: a
+     * helmet the player changed after joining moves into the inventory there, so it is never lost, and the same
+     * helmet is not doubled. A racer who leaves during the countdown also stops seeing the cage.
      */
     @Override
     public void removePlayer(OfflinePlayer player) {
         boolean racer = isInGame(player);
-        super.removePlayer(player);
         UUID id = player.getUniqueId();
-        takenHelmets.remove(id);
+        Player online = Bukkit.getPlayer(id);
+        ItemStack helmet = takenHelmets.remove(id);
+        if(racer && helmet != null && online != null) {
+            giveHelmetBack(online, helmet);
+        }
+        super.removePlayer(player);
         savesLeft.remove(id);
         savePoints.remove(id);
-        Player online = Bukkit.getPlayer(id);
         if(racer && steady && online != null) {
             showCage(online, false);
+        }
+    }
+
+    /** On the head when it is free, else into the inventory, else at the player's feet. */
+    private static void giveHelmetBack(Player player, ItemStack helmet) {
+        ItemStack worn = player.getInventory().getHelmet();
+        if(worn == null || worn.getType().isAir()) {
+            player.getInventory().setHelmet(helmet);
+            return;
+        }
+        for(ItemStack left : player.getInventory().addItem(helmet).values()) {
+            player.getWorld().dropItem(player.getLocation(), left);
         }
     }
 

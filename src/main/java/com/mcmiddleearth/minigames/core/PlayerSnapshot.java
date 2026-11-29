@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.potion.PotionEffect;
 
 import java.util.ArrayList;
@@ -44,7 +45,11 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
                 p.isGlowing(), p.isInvisible(), p.isSilent(), compass == null ? null : compass.clone());
     }
 
-    /** Puts the player back as recorded. Effects the snapshot did not record are cleared first. */
+    /**
+     * Puts the player back as recorded. Effects the snapshot did not record are cleared first. No item is ever
+     * destroyed (R36): marked items are taken back, and any other item in a slot the snapshot puts back either is
+     * the recorded item (it stays, with its wear) or moves into the inventory, or to the player's feet when full.
+     */
     public void restore(Player p) {
         for (PotionEffect active : new ArrayList<>(p.getActivePotionEffects())) {
             p.removePotionEffect(active.getType());
@@ -54,9 +59,20 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
         }
         PlayerInventory inventory = p.getInventory();
         removeHandedOutItems(p, inventory);
-        inventory.setArmorContents(copyAll(armour));
+        // R36: a restore never destroys an item. What the player has in a slot the snapshot puts back is kept: the
+        // same item stays where it is (worn down or not), and any other item moves into the inventory.
+        List<ItemStack> displaced = new ArrayList<>();
+        ItemStack[] wornNow = inventory.getArmorContents();
+        ItemStack[] wear = new ItemStack[armour.length];
+        for (int i = 0; i < armour.length; i++) {
+            wear[i] = putBack(wornNow[i], armour[i], displaced);
+        }
+        inventory.setArmorContents(wear);
         for (Map.Entry<Integer, ItemStack> slot : slots.entrySet()) {
-            inventory.setItem(slot.getKey(), copy(slot.getValue()));
+            inventory.setItem(slot.getKey(), putBack(inventory.getItem(slot.getKey()), slot.getValue(), displaced));
+        }
+        for (ItemStack item : displaced) {
+            giveBack(p, inventory, item);
         }
         p.setGlowing(glowing);
         p.setInvisible(invisible);
@@ -79,6 +95,74 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
         if (HandedOutItems.isMarked(p.getItemOnCursor())) {
             p.setItemOnCursor(null);
         }
+    }
+
+    /**
+     * The item for a slot the snapshot puts back. When the player has the recorded item there, it stays as it is,
+     * so its wear is kept and nothing is duplicated. Otherwise the recorded item goes in, and what the player had
+     * there (marked items are already gone) is added to {@code displaced}.
+     */
+    private static ItemStack putBack(ItemStack now, ItemStack recorded, List<ItemStack> displaced) {
+        if (sameItem(now, recorded)) {
+            return isEmpty(now) ? null : now;
+        }
+        if (!isEmpty(now)) {
+            displaced.add(now.clone());
+        }
+        return copy(recorded);
+    }
+
+    /** Equal apart from wear: same amount, and similar once both have no damage. */
+    private static boolean sameItem(ItemStack a, ItemStack b) {
+        if (isEmpty(a) || isEmpty(b)) {
+            return isEmpty(a) && isEmpty(b);
+        }
+        return a.getAmount() == b.getAmount() && withoutDamage(a).isSimilar(withoutDamage(b));
+    }
+
+    private static ItemStack withoutDamage(ItemStack item) {
+        ItemStack clean = item.clone();
+        if (clean.hasItemMeta() && clean.getItemMeta() instanceof Damageable damageable && damageable.hasDamage()) {
+            damageable.setDamage(0);
+            clean.setItemMeta(damageable);
+        }
+        return clean;
+    }
+
+    /**
+     * Puts a displaced item into the player's storage, stacking first, but never into a slot the snapshot owns.
+     * What doesn't fit is dropped at the player's feet.
+     */
+    private void giveBack(Player p, PlayerInventory inventory, ItemStack item) {
+        int size = inventory.getStorageContents().length;
+        int left = item.getAmount();
+        for (int i = 0; i < size && left > 0; i++) {
+            ItemStack there = inventory.getItem(i);
+            if (!slots.containsKey(i) && !isEmpty(there) && there.isSimilar(item)
+                    && there.getAmount() < there.getMaxStackSize()) {
+                int moved = Math.min(left, there.getMaxStackSize() - there.getAmount());
+                there.setAmount(there.getAmount() + moved);
+                inventory.setItem(i, there);
+                left -= moved;
+            }
+        }
+        for (int i = 0; i < size && left > 0; i++) {
+            if (!slots.containsKey(i) && isEmpty(inventory.getItem(i))) {
+                ItemStack part = item.clone();
+                part.setAmount(Math.min(left, item.getMaxStackSize()));
+                inventory.setItem(i, part);
+                left -= part.getAmount();
+            }
+        }
+        if (left > 0) {
+            ItemStack rest = item.clone();
+            rest.setAmount(left);
+            p.getWorld().dropItem(p.getLocation(), rest);
+        }
+    }
+
+    private static boolean isEmpty(ItemStack item) {
+        return item == null || item.getType().isAir() || item.getAmount() <= 0;
     }
 
     private static ItemStack copy(ItemStack item) {
