@@ -3,12 +3,13 @@ package com.mcmiddleearth.minigames.game;
 import com.mcmiddleearth.minigames.core.Switch;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import org.bukkit.Material;
-import org.bukkit.entity.Snowball;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.block.BlockFace;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
@@ -18,6 +19,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SwitchBehaviourTest extends MiniGamesTest {
@@ -138,35 +140,56 @@ class SwitchBehaviourTest extends MiniGamesTest {
         return game.getBoard().getScoreboard().getTeam("noCollision");
     }
 
+    private PlayerInteractEvent rightClickWithSnowball(PlayerMock p) {
+        ItemStack snow = new ItemStack(Material.SNOWBALL, 4);
+        p.getInventory().setItemInMainHand(snow);
+        PlayerInteractEvent event = new PlayerInteractEvent(p, Action.RIGHT_CLICK_AIR, snow, null, BlockFace.SELF);
+        server.getPluginManager().callEvent(event);
+        return event;
+    }
+
     @Test
-    void werewolfThrowableOffCancelsSnowballLaunch() {
+    void werewolfThrowableOffBlocksSnowball() {
         PlayerMock manager = player("M1");
         WerewolfGame game = (WerewolfGame) create(manager, "werewolf", "w1");
         game.switches().set(Switch.THROWABLE, false);
         assertFalse(game.getThrowable());
+        plainMessages(manager);
 
-        Snowball snowball = (Snowball) manager.getWorld().spawnEntity(manager.getLocation(),
-                org.bukkit.entity.EntityType.SNOWBALL);
-        snowball.setShooter(manager);
-        ProjectileLaunchEvent event = new ProjectileLaunchEvent(snowball);
-        server.getPluginManager().callEvent(event);
+        PlayerInteractEvent event = rightClickWithSnowball(manager);
 
-        assertTrue(event.isCancelled());
+        // a click on air has no block, so isCancelled() is always true; the item use is what the handler denies
+        assertEquals(org.bukkit.event.Event.Result.DENY, event.useItemInHand());
+        assertFalse(manager.getInventory().contains(Material.SNOWBALL));
+        assertEquals("[MiniGames] You can´t do this right now.", plainMessages(manager).getLast());
     }
 
     @Test
-    void werewolfThrowableOnAllowsSnowballLaunch() {
+    void werewolfThrowableOnAllowsSnowball() {
         PlayerMock manager = player("M1");
         WerewolfGame game = (WerewolfGame) create(manager, "werewolf", "w1");
         assertTrue(game.getThrowable());
 
-        Snowball snowball = (Snowball) manager.getWorld().spawnEntity(manager.getLocation(),
-                org.bukkit.entity.EntityType.SNOWBALL);
-        snowball.setShooter(manager);
-        ProjectileLaunchEvent event = new ProjectileLaunchEvent(snowball);
-        server.getPluginManager().callEvent(event);
+        PlayerInteractEvent event = rightClickWithSnowball(manager);
 
-        assertFalse(event.isCancelled());
+        assertNotEquals(org.bukkit.event.Event.Result.DENY, event.useItemInHand());
+        assertTrue(manager.getInventory().contains(Material.SNOWBALL));
+    }
+
+    @Test
+    void guiShowsTheSwitchesInTheOrderOf263() {
+        PlayerMock manager = player("M1");
+        AbstractGame game = create(manager, "hide", "g1");
+        game.openGUI_Switchables(manager);
+        Inventory top = manager.getOpenInventory().getTopInventory();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack item = top.getItem(slot);
+            if (item != null) {
+                names.add(item.getItemMeta().getDisplayName());
+            }
+        }
+        assertEquals(java.util.List.of("flight", "collision", "privat", "teleport", "spectate", "glow", "warp"), names);
     }
 
     @Test

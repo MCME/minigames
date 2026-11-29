@@ -24,7 +24,6 @@ import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.*;
@@ -80,6 +79,10 @@ public abstract class AbstractGame {
     private final Team team;
 
     private final Switches switches;
+    /** The order 2.6.3's HashMap iterated its keys in, which was the slot order of the GUI. */
+    private static final List<Switch> GUI_ORDER = List.of(Switch.FLIGHT,Switch.COLLISION,Switch.SIGNS,Switch.PRIVATE,
+            Switch.TELEPORT,Switch.THROWABLE,Switch.SAVE,Switch.INVISIBLE,Switch.SPECTATE,Switch.GLOW,Switch.WARP,
+            Switch.POINTS);
     private final List<Switch> allToggle = Arrays.asList(Switch.FLIGHT,Switch.TELEPORT,Switch.PRIVATE,Switch.WARP,
                                                          Switch.SPECTATE,Switch.GLOW,Switch.COLLISION);
 
@@ -402,7 +405,7 @@ public abstract class AbstractGame {
         Inventory inv = Bukkit.createInventory(holder,size,SWITCH_INV_NAME);
         holder.inventory = inv;
         int i = 0;
-        for(Switch sw : Switch.values()){
+        for(Switch sw : GUI_ORDER){
             if((sw == Switch.THROWABLE && GameType.WEREWOLF == type)
                     || (sw == Switch.POINTS && GameType.GEO_GUESSR == type)
                     || (sw == Switch.SIGNS && GameType.GEO_GUESSR == type)
@@ -472,8 +475,6 @@ public abstract class AbstractGame {
     }
 
     public void itemInteract(PlayerInteractEvent event) {}
-
-    public void projectileLaunch(ProjectileLaunchEvent event) {}
 
     public void playerDamaged(EntityDamageByEntityEvent event) {
         event.setCancelled(true);

@@ -496,18 +496,6 @@ public class WerewolfGame extends AbstractGame implements Listener {
         }
     }
 
-    /** Fix 1.7: with the throwable switch off, thrown eggs, snowballs and rockets are cancelled. */
-    @Override
-    public void projectileLaunch(org.bukkit.event.entity.ProjectileLaunchEvent event){
-        if(!getThrowable()
-                && event.getEntity().getShooter() instanceof Player
-                && (event.getEntity() instanceof org.bukkit.entity.Egg
-                    || event.getEntity() instanceof org.bukkit.entity.Snowball
-                    || event.getEntity() instanceof org.bukkit.entity.Firework)){
-            event.setCancelled(true);
-        }
-    }
-
     public boolean sendRoleBook(Player player,String roleName){
         Map<String,Object> role = roles.getRoles();
        if(role.containsKey(roleName)){
