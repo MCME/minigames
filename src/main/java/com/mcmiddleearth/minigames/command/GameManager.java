@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import org.bukkit.Bukkit;
@@ -48,16 +47,16 @@ public class GameManager extends AbstractGameCommand{
     }
 
     private void sendPlayerNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
     }
 
     private void sendNoPermissionMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player has no permission to manage a game (default: Guides only)");
+        messages().sendError(cs, "Player has no permission to manage a game (default: Guides only)");
     }
 
     private void sendNewManagerMessage(CommandSender cs, Player newManager, String name, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You tranfered the management of the game "+name+" to "+newManager.getName()+".");
-        PluginData.getMessageUtil().sendInfoMessage(newManager, "You are now manager of the minigame "+name+".");
+        messages().sendInfo(cs,"You tranfered the management of the game "+name+" to "+newManager.getName()+".");
+        messages().sendInfo(newManager, "You are now manager of the minigame "+name+".");
         GameChatUtil.sendAllInfoMessage(newManager, game, newManager.getName() +" is now managing this game.");
     }
     

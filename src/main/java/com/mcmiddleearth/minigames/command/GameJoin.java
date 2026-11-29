@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
@@ -57,25 +58,26 @@ public class GameJoin extends AbstractGameCommand{
     }
     
     public void sendPlayerJoinMessage(CommandSender cs, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You joined the minigame "+ game.getName()
-                                   +". For conversations please use the game chat with "+PluginData.getMessageUtil().STRESSED+"/gc <message>");
+        messages().sendInfo(cs, Component.text().append(Component.text("You joined the minigame "+ game.getName()
+                +". For conversations please use the game chat with "))
+                .append(messages().stressed("/gc <message>")).build());
         GameChatUtil.sendAllInfoMessage(cs, game, cs.getName()+" joined the game.");
     }
 
     public void sendNoSuchGameErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No minigame with that name.");
+        messages().sendError(cs, "No minigame with that name.");
     }
 
     private void sendPlayerBannedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You are banned from this minigame.");
+        messages().sendError(cs, "You are banned from this minigame.");
     }
 
     private void sendJoinNotAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You can't join this game at the moment, try later.");
+        messages().sendError(cs, "You can't join this game at the moment, try later.");
     }
 
     private void sendNotInvitedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "The game is private. You can ask the manager to invite you.");
+        messages().sendError(cs, "The game is private. You can ask the manager to invite you.");
     }
 
  }

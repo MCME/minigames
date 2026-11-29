@@ -53,15 +53,15 @@ public class RaceGameLoad extends AbstractGameCommand{
     }
 
     private void sendRaceLoadedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Race loaded from file.");
+        messages().sendInfo(cs, "Race loaded from file.");
     }
 
     private void sendFileNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "File not found.");
+        messages().sendError(cs, "File not found.");
     }
 
     private void sendInvalidFileMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "The file contains invalid data.");
+        messages().sendError(cs, "The file contains invalid data.");
     }
 
 }

@@ -5,12 +5,11 @@
  */
 package com.mcmiddleearth.minigames.listener;
 
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 //import com.mcmiddleearth.minigames.game.CatchGame;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -63,11 +62,11 @@ public class PlayerListener implements Listener{
             game.get().playerJoinServer(event);
         }
         else if(PluginData.gameRunning()) {
-            new FancyMessage(MessageType.INFO,PluginData.getMessageUtil())
-                .addClickable("There is a game going on. For more information "
-                                +PluginData.getMessageUtil().STRESSED+"click here"+PluginData.getMessageUtil().INFO+" or type /game check.",
-                        "/game check")
-                .send(event.getPlayer());
+            MiniGamesPlugin.getPluginInstance().messages().sendInfo(event.getPlayer(),
+                    MiniGamesPlugin.getPluginInstance().messages().clickable(Component.text()
+                        .append(Component.text("There is a game going on. For more information "))
+                        .append(MiniGamesPlugin.getPluginInstance().messages().stressed("click here"))
+                        .append(Component.text(" or type /game check.")).build(), "/game check"));
         }
     }
     

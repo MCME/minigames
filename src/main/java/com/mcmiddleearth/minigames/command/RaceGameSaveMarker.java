@@ -40,7 +40,7 @@ public class RaceGameSaveMarker extends AbstractCommand implements Confirmationa
             PluginData.getConfirmationFactory().start((Player) cs, 
                         "A marker file with that name already exists. Overwrite it?", this);
         } catch (IOException ex) {
-            PluginData.getMessageUtil().sendErrorMessage(cs, "Can't save marker. Check if file already exists.");
+            messages().sendError(cs, "Can't save marker. Check if file already exists.");
         }
     }
 
@@ -60,11 +60,11 @@ public class RaceGameSaveMarker extends AbstractCommand implements Confirmationa
     }
     
     private void sendAbordMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Saving marker cancelled.");
+        messages().sendInfo(player, "Saving marker cancelled.");
     }
     
     private void sendMarkerSavedMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Marker saved");
+        messages().sendInfo(cs, "Marker saved");
     }
 
 }

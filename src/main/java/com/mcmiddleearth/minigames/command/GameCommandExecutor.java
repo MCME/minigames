@@ -5,8 +5,8 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.Permissions;
-import com.mcmiddleearth.minigames.data.PluginData;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -115,11 +115,11 @@ public class GameCommandExecutor implements CommandExecutor {
     }
     
     private void sendNoSubcommandErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You're missing subcommand name for this command.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(cs, "You're missing subcommand name for this command.");
     }
     
     private void sendSubcommandNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Subcommand not found.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(cs, "Subcommand not found.");
     }
     
     private void addCommandHandler(String name, AbstractCommand handler) {

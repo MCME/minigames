@@ -5,7 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.game.*;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -108,64 +108,64 @@ public class GameAllow extends AbstractGameCommand{
     }
     
     private void sendWarpAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed all players to warp to this game.");
+        messages().sendInfo(cs, "You allowed all players to warp to this game.");
     }
 
     private void sendJoinAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed all players to join this game.");
+        messages().sendInfo(cs, "You allowed all players to join this game.");
     }
     
     private void sendSpectateAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed all players to spectate to this game.");
+        messages().sendInfo(cs, "You allowed all players to spectate to this game.");
     }
 
     private void sendFlightAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed players of this game to fly.");
+        messages().sendInfo(cs, "You allowed players of this game to fly.");
     }
 
     private void sendTeleportAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed players of this game to teleport (using commands like /tpa and /warp).");
+        messages().sendInfo(cs, "You allowed players of this game to teleport (using commands like /tpa and /warp).");
     }
 
     private void sendCollisionMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed player collision in this game.");
+        messages().sendInfo(cs, "You allowed player collision in this game.");
     }
 
     private void sendInvalidArgumentMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid Argument.");
+        messages().sendError(cs, "Invalid Argument.");
     }
 
     private void sendSaveMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed player save in this game.");
+        messages().sendInfo(cs, "You allowed player save in this game.");
     }
 
     private void sendInvisibleMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You allowed player to be invisible in this race.");
+        messages().sendInfo(cs, "You allowed player to be invisible in this race.");
     }
 
     private void sentNotPossibleMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "It is not possible to allow teleport in a "
-                                         +PluginData.getMessageUtil().ERROR_STRESSED+"Hide and Seek"
-                                         +PluginData.getMessageUtil().ERROR+" game.");
+        messages().sendError(cs, Component.text().append(Component.text("It is not possible to allow teleport in a "))
+                                         .append(messages().errorStressed("Hide and Seek"))
+                                         .append(Component.text(" game.")).build());
     }
 
     private void sendSigns(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You switched signs in GeoGuessr on.");
+        messages().sendInfo(cs,"You switched signs in GeoGuessr on.");
     }
 
     private void sendPoints(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You switched points in GeoGuessr to more for the first.");
+        messages().sendInfo(cs,"You switched points in GeoGuessr to more for the first.");
     }
 
     private void sendThrowable(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You enabled throwables.");
+        messages().sendInfo(cs,"You enabled throwables.");
     }
 
     private void sendGlow(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You enabled the glow effect.");
+        messages().sendInfo(cs,"You enabled the glow effect.");
     }
 
     private void sendNotPossibleMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "This is not possible.");
+        messages().sendInfo(cs, "This is not possible.");
     }
 }

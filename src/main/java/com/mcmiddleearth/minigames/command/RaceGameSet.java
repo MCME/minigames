@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
@@ -85,35 +84,35 @@ public class RaceGameSet extends AbstractGameCommand{
     }
 
     private void sendStartSetMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Start location saved.");
+        messages().sendInfo(cs, "Start location saved.");
     }
 
     private void sendFinishSetMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Finish location saved.");
+        messages().sendInfo(cs, "Finish location saved.");
     }
 
     private void sendCheckpointAddedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Checkpoint saved.");
+        messages().sendInfo(cs, "Checkpoint saved.");
     }
 
     private void sendIdNotValidMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You did not specify a valid Checkpoint ID.");
+        messages().sendError(cs, "You did not specify a valid Checkpoint ID.");
     }
 
     private void sendNotANumberMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Not a number.");
+        messages().sendError(cs, "Not a number.");
     }
 
     private void sendInvalidArgumentMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid Argument. Usage: /game set start|finish|checkpoint.");
+        messages().sendError(cs, "Invalid Argument. Usage: /game set start|finish|checkpoint.");
     }
 
     private void sendInvalidLocationMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Your location is too close to another Checkpoint.");
+        messages().sendError(cs, "Your location is too close to another Checkpoint.");
     }
 
     private void sendCheckpointMovedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Checkpoint moved to your location.");
+        messages().sendInfo(cs, "Checkpoint moved to your location.");
     }
     
 }

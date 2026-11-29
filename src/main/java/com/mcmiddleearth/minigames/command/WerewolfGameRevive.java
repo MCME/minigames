@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.WerewolfGame;
@@ -37,6 +36,6 @@ public class WerewolfGameRevive extends AbstractGameCommand{
     }
 
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
     }
 }

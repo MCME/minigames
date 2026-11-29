@@ -5,8 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.*;
 import com.mcmiddleearth.pluginutil.NumericUtil;
 import org.bukkit.command.CommandSender;
@@ -69,18 +67,18 @@ public class GameStart extends AbstractGameCommand{
     }
 
     private void sendRaceNotEnoughPlayerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You need at least two players for a race.");
+        messages().sendError(cs, "You need at least two players for a race.");
     }
 
     private void sendAlreadySteadyMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You already started the race.");
+        messages().sendError(cs, "You already started the race.");
     }
 
     private void sendNoRaceStartFinishMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A race needs a start and finish.");
+        messages().sendError(cs, "A race needs a start and finish.");
     }
 
     private void sendInvalidGameTypeErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You specified an invalid game type.");
+        messages().sendError(cs, "You specified an invalid game type.");
     }
 }

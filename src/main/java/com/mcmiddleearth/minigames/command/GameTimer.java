@@ -29,6 +29,6 @@ public class GameTimer extends AbstractGameCommand{
     }
 
     private void sendTimerSetMessage(CommandSender cs, Integer time) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "The timer was set to "+time+" seconds.");
+        messages().sendInfo(cs, "The timer was set to "+time+" seconds.");
     }
 }

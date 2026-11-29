@@ -68,23 +68,23 @@ public class GameWarp extends AbstractCommand{
     }
 
     private void sendNoSuchGameErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs,"No game with that name.");
+        messages().sendError(cs,"No game with that name.");
     }
 
     private void sendIdNotValidMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs,"You entered an invalid checkpoint ID.");
+        messages().sendError(cs,"You entered an invalid checkpoint ID.");
     }
 
     private void sendNotANumberMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs,"You have to enter a checkpoint ID (a number)");
+        messages().sendError(cs,"You have to enter a checkpoint ID (a number)");
     }
 
     private void sendInvalidArguments(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs,"You entered invalid arguments for this game.");
+        messages().sendError(cs,"You entered invalid arguments for this game.");
     }
 
     private void sendNotAllowed(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs,"It's not allowed to warp to this game.");
+        messages().sendError(cs,"It's not allowed to warp to this game.");
     }
     
 }

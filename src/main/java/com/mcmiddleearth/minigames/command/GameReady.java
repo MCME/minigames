@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
@@ -55,12 +56,13 @@ public class GameReady extends AbstractGameCommand{
     }
 
     public void sendPlayerJoinMessage(CommandSender cs, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You joined the minigame "+ game.getName()
-                +". For conversations please use the game chat with "+PluginData.getMessageUtil().STRESSED+"/gc <message>");
+        messages().sendInfo(cs, Component.text().append(Component.text("You joined the minigame "+ game.getName()
+                +". For conversations please use the game chat with "))
+                .append(messages().stressed("/gc <message>")).build());
         GameChatUtil.sendAllInfoMessage(cs, game, cs.getName()+" joined the game.");
     }
 
     private void sendRaceNoStartFinishMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You need to set a start and finish before announcing a race game. Also please remember that you can't add checkpoints after announcing a race.");
+        messages().sendError(cs, "You need to set a start and finish before announcing a race game. Also please remember that you can't add checkpoints after announcing a race.");
     }
 }

@@ -5,6 +5,8 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.text.LegacyText;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
@@ -40,10 +42,11 @@ public class GameDelete extends AbstractCommand implements Confirmationable{
         }
 
         if(file.exists()) {
-            PluginData.getConfirmationFactory().start((Player) cs, 
-                    "Are you sure to delete "
-                            +PluginData.getMessageUtil().HIGHLIGHT_STRESSED+file.getName()
-                            +PluginData.getMessageUtil().HIGHLIGHT+"? There is no undo.", this);
+            // The confirmation conversation (Task 12) still takes a section string, so bridge here.
+            PluginData.getConfirmationFactory().start((Player) cs,
+                    LegacyText.toSection(Component.text().append(Component.text("Are you sure to delete "))
+                            .append(messages().highlightStressed(file.getName()))
+                            .append(messages().highlight("? There is no undo.")).build()), this);
         } else {
             sendFileNotFoundMessage(cs);
         }
@@ -52,24 +55,24 @@ public class GameDelete extends AbstractCommand implements Confirmationable{
     @Override
     public void confirmed(Player player) {
         if(file.delete()) {
-            PluginData.getMessageUtil().sendInfoMessage(player, "File deleted.");
+            messages().sendInfo(player, "File deleted.");
         }
         else {
-            PluginData.getMessageUtil().sendErrorMessage(player, "There was an error deleting the file.");
+            messages().sendError(player, "There was an error deleting the file.");
         }
     }
 
     @Override
     public void cancelled(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "You cancelled deletion.");
+        messages().sendInfo(player, "You cancelled deletion.");
     }
 
     private void sendInvalidDataTypeMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid data type. Try /game delete quiz|race|marker");
+        messages().sendError(cs, "Invalid data type. Try /game delete quiz|race|marker");
     }
     
     private void sendFileNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "File not found.");
+        messages().sendError(cs, "File not found.");
     }
     
 }

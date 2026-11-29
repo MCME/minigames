@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
 import com.mcmiddleearth.minigames.game.RaceGame;
@@ -95,56 +94,56 @@ public class GameDeny extends AbstractGameCommand{
     }
     
     private void sendWarpAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You denied all players to warp to this game.");
+        messages().sendInfo(cs, "You denied all players to warp to this game.");
     }
 
     private void sendJoinAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Only invited players may join the game now.");
+        messages().sendInfo(cs, "Only invited players may join the game now.");
     }
 
     private void sendSpectateAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You denied all players to spectate to this game.");
+        messages().sendInfo(cs, "You denied all players to spectate to this game.");
     }
     private void sendFlightAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You denied players of this game to fly.");
+        messages().sendInfo(cs, "You denied players of this game to fly.");
     }
 
     private void sendTeleportAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You denied players of this game to teleport (using commands like /tpa and /warp).");
+        messages().sendInfo(cs, "You denied players of this game to teleport (using commands like /tpa and /warp).");
     }
     private void sendCollisionMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You denied player collision in this game.");
+        messages().sendInfo(cs, "You denied player collision in this game.");
     }
 
     private void sendSaveMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You denied player save in this game.");
+        messages().sendInfo(cs, "You denied player save in this game.");
     }
 
     private void sendInvisibleMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You denied player to be invisible in this race.");
+        messages().sendInfo(cs, "You denied player to be invisible in this race.");
     }
 
     private void sendInvalidArgumentMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid Argument.");
+        messages().sendError(cs, "Invalid Argument.");
     }
 
     private void sendSigns(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You switched signs in GeoGuessr off.");
+        messages().sendInfo(cs,"You switched signs in GeoGuessr off.");
     }
 
     private void sendPoints(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You switched points in GeoGuessr to equal.");
+        messages().sendInfo(cs,"You switched points in GeoGuessr to equal.");
     }
 
     private void sendThrowable(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You disabled throwables.");
+        messages().sendInfo(cs,"You disabled throwables.");
     }
 
     private void sendGlow(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You disabled the glow effect.");
+        messages().sendInfo(cs,"You disabled the glow effect.");
     }
 
     private void sendNotPossibleMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "This is not possible.");
+        messages().sendInfo(cs, "This is not possible.");
     }
 }

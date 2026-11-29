@@ -27,7 +27,7 @@ public class QuizGameQuestionsSubmit extends AbstractGameCommand{
     
     @Override
     protected void execute(CommandSender cs, String... args) {
-        //PluginData.getMessageUtil().sendInfoMessage(cs, "Please use /newgame. This is deactived.");
+        //messages().sendInfo(cs, "Please use /newgame. This is deactived.");
 
         QuestionType type = null;
         if(args.length>0) {
@@ -45,26 +45,26 @@ public class QuizGameQuestionsSubmit extends AbstractGameCommand{
     }
  
     private void sendInvalidQuestionType(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
+        messages().sendError(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
     }
 
     private void sendInvalidIdMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to specify a valid question id");
+        messages().sendError(cs, "You have to specify a valid question id");
     }
 
     private void sendQuestionRemovedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Question removed.");
+        messages().sendInfo(cs, "Question removed.");
     }
 
     private void sendListQuestionsMessage(CommandSender cs, QuizGame quizGame) {
         if(quizGame.getQuestions().isEmpty()) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "No Questions in this game.");
+            messages().sendInfo(cs, "No Questions in this game.");
             return;
         }
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Questions in this game:");
+        messages().sendInfo(cs, "Questions in this game:");
         int id = 1;
         for(AbstractQuestion question : quizGame.getQuestions()) {
-            PluginData.getMessageUtil().sendIndentedInfoMessage(cs, id+": "+question.getQuestion());
+            messages().sendIndentedInfo(cs, id+": "+question.getQuestion());
             id++;
         }
     }

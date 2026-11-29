@@ -194,7 +194,7 @@ public class PluginData {
     public static void stopSpectating(Player player) {
         games().gameSpectatedBy(player.getUniqueId()).ifPresent(game -> {
             GameChatUtil.sendAllInfoMessage(player, game, player.getName()+" stopped spectating.");
-            PluginData.getMessageUtil().sendInfoMessage(player, "You stopped spectating.");
+            MiniGamesPlugin.getPluginInstance().messages().sendInfo(player, "You stopped spectating.");
             game.removeSpectator(player);
         });
     }
@@ -247,6 +247,10 @@ public class PluginData {
 
     public static FileConfiguration getWerewolfBooks() {return werewolfBooksConfig;}
 
+    /**
+     * The PluginUtils message helper. Only the game subclasses, the conversations, the scoreboards and the BungeeCord
+     * strings in AbstractGame still use it; they convert in their own tasks, and then this goes.
+     */
     public static MessageUtil getMessageUtil() {
         return messageUtil;
     }

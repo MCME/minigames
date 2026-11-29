@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.ManhuntGame;
@@ -39,10 +38,10 @@ public class ManhuntGameHunter extends AbstractGameCommand{
     }
 
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
     }
 
     private void sendHUnterSetMessage(CommandSender cs, OfflinePlayer seeker) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, seeker.getName() +" will be one of the next hunter.");
+        messages().sendInfo(cs, seeker.getName() +" will be one of the next hunter.");
     }
 }

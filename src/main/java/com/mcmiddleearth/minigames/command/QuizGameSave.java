@@ -74,15 +74,15 @@ public class QuizGameSave extends AbstractGameCommand implements Confirmationabl
     }
 
     private void sendIOErrorMessage(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "There was an error. Nothing was saved.");
+        messages().sendError(player, "There was an error. Nothing was saved.");
     }
 
     private void sendQuestionsSavedMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Questions of the game were saved to disk.");
+        messages().sendInfo(player, "Questions of the game were saved to disk.");
     }
 
     private void sendAbordMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Saving questions cancelled.");
+        messages().sendInfo(player, "Saving questions cancelled.");
     }
 
 }

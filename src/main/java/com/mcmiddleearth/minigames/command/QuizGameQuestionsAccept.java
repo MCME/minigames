@@ -59,15 +59,15 @@ public class QuizGameQuestionsAccept extends AbstractGameCommand implements Conf
     }
 
     private void sendIOErrorMessage(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "There was an error. Nothing was saved.");
+        messages().sendError(player, "There was an error. Nothing was saved.");
     }
 
     private void sendQuestionsSavedMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Questions of the quiz were accepted.");
+        messages().sendInfo(player, "Questions of the quiz were accepted.");
     }
 
     private void sendAbordMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Accepting questions cancelled.");
+        messages().sendInfo(player, "Accepting questions cancelled.");
     }
 
 }

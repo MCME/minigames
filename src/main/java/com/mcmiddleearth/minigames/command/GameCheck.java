@@ -5,11 +5,10 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -28,24 +27,25 @@ public class GameCheck extends AbstractCommand{
     @Override
     protected void execute(CommandSender cs, String... args) {
         if(!PluginData.gameRunning()) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "There are no minigames running. Check again later.");
+            messages().sendInfo(cs, "There are no minigames running. Check again later.");
         } else {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "Running minigames (click to join):");
+            messages().sendInfo(cs, "Running minigames (click to join):");
             for(AbstractGame game : PluginData.getGames()) {
                 if(game.isAnnounced()) {
-                    FancyMessage message = new FancyMessage(MessageType.INFO_NO_PREFIX,PluginData.getMessageUtil())
-                        .addClickable(ChatColor.DARK_AQUA+game.getName() +": "
-                                      + PluginData.getMessageUtil().STRESSED+game.getType() 
-                                      + PluginData.getMessageUtil().INFO+" with " 
-                                      + PluginData.getMessageUtil().STRESSED+game.getManager().getName(), 
-                                "/game join "+game.getName());
+                    Component entry = messages().clickable(Component.text()
+                            .append(Component.text(game.getName() + ": ", NamedTextColor.DARK_AQUA))
+                            .append(messages().stressed(String.valueOf(game.getType())))
+                            .append(Component.text(" with "))
+                            .append(messages().stressed(game.getManager().getName())).build(),
+                            "/game join "+game.getName());
+                    Component count;
                     if(game.isPrivat()) {
-                        message.addSimple(" (Private)");
+                        count = Component.text(" (Private)");
                     } else {
-                        message.addSimple(" ("+ game.getPlayers().size() 
+                        count = Component.text(" ("+ game.getPlayers().size()
                                               + (game.getPlayers().size()==1?" player)":" players)"));
                     }
-                    message.send((Player)cs);
+                    messages().sendPlainInfo(cs, Component.text().append(entry).append(count).build());
                 }
             }
         }

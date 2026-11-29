@@ -5,11 +5,9 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -40,15 +38,13 @@ public class GameLeave extends AbstractGameCommand{
     }
     
     public void sendPlayerLeaveMessage(CommandSender cs, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You left the minigame "+game.getName()+".");
+        messages().sendInfo(cs, "You left the minigame "+game.getName()+".");
         GameChatUtil.sendAllInfoMessage(cs, game, cs.getName() +" left this game.");
     }
 
     private void sendManagerCantLeaveErrorMessage(CommandSender cs) {
-        new FancyMessage(MessageType.ERROR,PluginData.getMessageUtil())
-                .addSimple("You are not part of a game. You can end a game you manage with: ")
-                .addClickable(PluginData.getMessageUtil().ERROR_STRESSED+"/game end","/game end")
-                .send((Player) cs);
+        messages().sendError(cs, Component.text().append(Component.text("You are not part of a game. You can end a game you manage with: "))
+                .append(messages().suggestable(messages().errorStressed("/game end"), "/game end")).build());
     }
 
  }

@@ -5,6 +5,10 @@
  */
 package com.mcmiddleearth.minigames.game;
 
+import com.mcmiddleearth.minigames.text.Messages;
+import com.mcmiddleearth.minigames.text.LegacyText;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
@@ -16,8 +20,6 @@ import com.mcmiddleearth.minigames.highscores.gameWinHighscore;
 import com.mcmiddleearth.minigames.scoreboard.GameScoreboard;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import com.mcmiddleearth.minigames.utils.DiscordUtil;
 import org.bukkit.*;
 import org.bukkit.boss.BarColor;
@@ -106,7 +108,7 @@ public abstract class AbstractGame {
         this.team = board.getScoreboard().registerNewTeam("noCollision");
         team.setOption(Team.Option.COLLISION_RULE, switches.get(Switch.COLLISION)
                                                    ? Team.OptionStatus.ALWAYS : Team.OptionStatus.NEVER);
-        this.bar = Bukkit.createBossBar(ChatColor.WHITE+"Game", BarColor.WHITE, BarStyle.SOLID);
+        this.bar = Bukkit.createBossBar("Game", BarColor.WHITE, BarStyle.SOLID);
         team.setCanSeeFriendlyInvisibles(true);
         if(manager!=null) {
             if(type != GameType.GEO_GUESSR) {
@@ -199,7 +201,7 @@ public abstract class AbstractGame {
                     player.sendPluginMessage(MiniGamesPlugin.getPluginInstance(), "BungeeCord", out.toByteArray());
                     Logger.getGlobal().info("Bungee Broadcast sent! " + message);
                 } else {
-                    PluginData.getMessageUtil().sendBroadcastMessage(text);
+                    MiniGamesPlugin.getPluginInstance().messages().broadcast(Component.text(text));
                 }
             }
             remaining[0]--;
@@ -357,7 +359,7 @@ public abstract class AbstractGame {
         Location to = event.getTo();
         if(!to.getWorld().equals(getWarp().getWorld())) {
             event.getPlayer().teleport(getWarp(), TeleportCause_FORCE);
-            PluginData.getMessageUtil().sendErrorMessage(event.getPlayer(),"You can't go to another world while in this game.");
+            MiniGamesPlugin.getPluginInstance().messages().sendError(event.getPlayer(),"You can't go to another world while in this game.");
             return;
         }
         Location from = event.getFrom();
@@ -607,12 +609,12 @@ public abstract class AbstractGame {
 
     public String getGameChatTag(Player player) {
         if(player.getUniqueId().equals(UUID.fromString("b8d1ce5c-2b38-428c-9bb8-c8ee6ad58c4b")))
-            return ChatColor.DARK_RED + "<Game Master ";
+            return LegacyText.toSection(Component.text("<Game Master ", NamedTextColor.DARK_RED));
         if(PluginData.isManager(player)) {
-            return ChatColor.DARK_AQUA + "<Manager ";
+            return LegacyText.toSection(Component.text("<Manager ", NamedTextColor.DARK_AQUA));
         }
         else {
-            return ChatColor.BLUE + "<Participant "; 
+            return LegacyText.toSection(Component.text("<Participant ", NamedTextColor.BLUE));
         }
     }
     
@@ -635,14 +637,14 @@ public abstract class AbstractGame {
             player.sendPluginMessage(MiniGamesPlugin.getPluginInstance(), "BungeeCord", out.toByteArray());
             Logger.getGlobal().info("Bungee Broadcast sent! "+message);
         } else {
-            PluginData.getMessageUtil().sendBroadcastMessage(new FancyMessage(MessageType.INFO, PluginData.getMessageUtil()).
-                    addClickable(PluginData.getMessageUtil().STRESSED + manager.getName()
-                            + PluginData.getMessageUtil().INFO + " started a new "
-                            + PluginData.getMessageUtil().STRESSED + getType().toString()
-                            + PluginData.getMessageUtil().INFO + " game. "
-                            + "To play that game, "
-                            + PluginData.getMessageUtil().STRESSED + "click here "
-                            + PluginData.getMessageUtil().INFO + "or type in chat: /game join " + getName(), "/game join " + getName()));
+            Messages messages = MiniGamesPlugin.getPluginInstance().messages();
+            messages.broadcast(messages.clickable(Component.text()
+                    .append(messages.stressed(manager.getName()))
+                    .append(Component.text(" started a new "))
+                    .append(messages.stressed(getType().toString()))
+                    .append(Component.text(" game. To play that game, "))
+                    .append(messages.stressed("click here "))
+                    .append(Component.text("or type in chat: /game join " + getName())).build(), "/game join " + getName()));
         }
         DiscordUtil.sendGameStart(this);
     }
@@ -652,28 +654,30 @@ public abstract class AbstractGame {
     }
 
     private void sendSwitchesChangedMessage(Player sender){
-        PluginData.getMessageUtil().sendInfoMessage(sender,"The game config was changed.");
+        MiniGamesPlugin.getPluginInstance().messages().sendInfo(sender,"The game config was changed.");
     }
 
     private void sendLeaveNotAllowed(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You are not allowed to leave game area.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(player, "You are not allowed to leave game area.");
     }
 
     private void sendTeleportNotAllowed(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You are not allowed to teleport in this game.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(player, "You are not allowed to teleport in this game.");
     }
 
     private void sendFlightNotAllowed(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You are not allowed to fly in this game.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(player, "You are not allowed to fly in this game.");
     }
 
     private void sendGm3NotAllowed(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You are not allowed to switch to spectator mode in this game.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(player, "You are not allowed to switch to spectator mode in this game.");
     }
 
     private void sendNoMoreSpectatingMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Spectating in game '"+PluginData.getMessageUtil().STRESSED+getName()
-                                           +PluginData.getMessageUtil().INFO+"' is no longer allowed.");
+        Messages messages = MiniGamesPlugin.getPluginInstance().messages();
+        messages.sendInfo(player, Component.text().append(Component.text("Spectating in game '"))
+                                           .append(messages.stressed(getName()))
+                                           .append(Component.text("' is no longer allowed.")).build());
     }
 
     public String getName() {

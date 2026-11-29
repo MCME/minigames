@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrBlacklist;
 import org.bukkit.command.CommandSender;
 
@@ -49,22 +48,22 @@ public class GeoGameBlacklist extends AbstractGameCommand{
     }
 
     private void sendWarpList(CommandSender cs,Map<String,Object> blacklist){
-        PluginData.getMessageUtil().sendInfoMessage(cs,String.valueOf(blacklist));
+        messages().sendInfo(cs,String.valueOf(blacklist));
     }
 
     private void sendAddedMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"Warp has been added successfully.");
+        messages().sendInfo(cs,"Warp has been added successfully.");
     }
 
     private void sendDeletedMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"Warp was deleted successfully.");
+        messages().sendInfo(cs,"Warp was deleted successfully.");
     }
 
     private void sendDeletedErrorMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendErrorMessage(cs,"There went something wrong. You need to use the number.");
+        messages().sendError(cs,"There went something wrong. You need to use the number.");
     }
 
     private void sendWrongCommandMessage(CommandSender cs){
-        PluginData.getMessageUtil().sendErrorMessage(cs,"This is not an accepted command.");
+        messages().sendError(cs,"This is not an accepted command.");
     }
 }

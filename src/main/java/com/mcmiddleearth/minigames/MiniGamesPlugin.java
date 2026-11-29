@@ -12,6 +12,7 @@ import com.mcmiddleearth.minigames.command.GameCommandExecutor;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.listener.PlayerListener;
 import com.mcmiddleearth.minigames.tabCompleter.TabComplete;
+import com.mcmiddleearth.minigames.text.Messages;
 import com.mcmiddleearth.pluginutil.EntityUtil;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -29,6 +30,7 @@ public class MiniGamesPlugin extends JavaPlugin{
 
     private final GameRegistry games = new GameRegistry();
     private final SnapshotStore snapshots = new SnapshotStore();
+    private final Messages messages = new Messages();
 
     static String discordChannel;
     static String discordEmoji;
@@ -86,6 +88,11 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** The player snapshots of fix 1.16. */
     public SnapshotStore snapshots() {
         return snapshots;
+    }
+
+    /** Every message to a player is built here. */
+    public Messages messages() {
+        return messages;
     }
 
     public static MiniGamesPlugin getPluginInstance() {

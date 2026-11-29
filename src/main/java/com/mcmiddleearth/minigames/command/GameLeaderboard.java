@@ -1,9 +1,9 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.highscores.gameWinHighscore;
 import com.mcmiddleearth.pluginutil.StringUtil;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -40,11 +40,11 @@ public class GameLeaderboard extends AbstractGameCommand{
     }
     private void sendLeaderboard(Player player, Map<String, Object> wins, String game){
         if(game.equalsIgnoreCase("seek")){
-            PluginData.getMessageUtil().sendInfoMessage(player, "The leaderboard for seeking:");
+            messages().sendInfo(player, "The leaderboard for seeking:");
         }else if(game.equalsIgnoreCase("hide")){
-            PluginData.getMessageUtil().sendInfoMessage(player, "The leaderboard for hiding:");
+            messages().sendInfo(player, "The leaderboard for hiding:");
         }else {
-            PluginData.getMessageUtil().sendInfoMessage(player, "The leaderboard for the game " + game + ":");
+            messages().sendInfo(player, "The leaderboard for the game " + game + ":");
         }
         Map.Entry<String,Object> top;
         int place = 1;
@@ -62,10 +62,10 @@ public class GameLeaderboard extends AbstractGameCommand{
     }
 
     private void sendSorted(Player player, String person, int place){
-        player.sendMessage(ChatColor.AQUA +String.valueOf(place)+". "+person);
+        player.sendMessage(Component.text(String.valueOf(place)+". "+person, NamedTextColor.AQUA));
     }
 
     private void sendGameNotFound(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Game not found.");
+        messages().sendError(cs, "Game not found.");
     }
 }

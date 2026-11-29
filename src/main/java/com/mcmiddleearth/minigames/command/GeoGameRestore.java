@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrSigns;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -27,6 +26,6 @@ public class GeoGameRestore extends AbstractGameCommand{
     }
 
     private void sendRestored(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"The signs were restored.");
+        messages().sendInfo(cs,"The signs were restored.");
     }
 }

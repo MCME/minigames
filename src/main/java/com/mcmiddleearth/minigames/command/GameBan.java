@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import java.util.logging.Logger;
@@ -69,20 +68,20 @@ Logger.getGlobal().info("online");
     }
 
     private void sendBannedPlayerMessage(Player bannedPlayer, CommandSender player, String string) {
-        PluginData.getMessageUtil().sendInfoMessage(bannedPlayer, "You were banned by "+player.getName()+" from the minigame" + string+".");
+        messages().sendInfo(bannedPlayer, "You were banned by "+player.getName()+" from the minigame" + string+".");
     }
 
     private void sendPlayerBannedMessage(CommandSender cs, OfflinePlayer player, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You banned "+player.getName()+" from your game.");
+        messages().sendInfo(cs, "You banned "+player.getName()+" from your game.");
         GameChatUtil.sendAllInfoMessage(cs, game, player.getName() +" was banned from this game.");
     }
 
     private void sendNoPlayerFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No player with that name.");
+        messages().sendError(cs, "No player with that name.");
     }
 
     private void sendAlreadyBannedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player is already banned.");
+        messages().sendError(cs, "Player is already banned.");
     }
     
  }

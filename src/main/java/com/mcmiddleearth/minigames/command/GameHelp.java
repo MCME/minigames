@@ -5,11 +5,11 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.text.Messages;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.pluginutil.NumericUtil;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -51,19 +50,16 @@ public class GameHelp extends AbstractCommand{
             if(args.length>pageIndex && NumericUtil.isInt(args[pageIndex])) {
                 page = NumericUtil.getInt(args[pageIndex]);
             }
-            FancyMessage header = new FancyMessage(MessageType.INFO,PluginData.getMessageUtil())
-                                            .addSimple("Help for "
-                                                        +PluginData.getMessageUtil().STRESSED+wantedCmdGroup.name()
-                                                        +PluginData.getMessageUtil().INFO+" commands.");
+            Component header = messages().infoLine(Component.text().append(Component.text("Help for "))
+                                                        .append(messages().stressed(wantedCmdGroup.name()))
+                                                        .append(Component.text(" commands.")).build());
             Set<String> keys = commands.keySet();
-            List<FancyMessage> list = new ArrayList<>();
+            List<Component> list = new ArrayList<>();
             for(String key : keys) {
                 if(wantedCmdGroup.isCommandInGroup(commands.get(key))) {
                     String shortDescription = commands.get(key).getShortDescription();
                     String usageDescription = commands.get(key).getUsageDescription();
-                    if(shortDescription!=null){
-                    }
-                    else {
+                    if(shortDescription==null) {
                         shortDescription = ": Sorry, there is no help about this command.";
                     }
                     if(usageDescription==null){
@@ -73,27 +69,27 @@ public class GameHelp extends AbstractCommand{
                     if(separator < 0) {
                         separator = shortDescription.length();
                     }
-                    FancyMessage message = new FancyMessage(MessageType.WHITE,PluginData.getMessageUtil())
-                            .addFancy(ChatColor.DARK_AQUA+"/game "+key+ChatColor.WHITE
-                                        +shortDescription.substring(0,separator), 
-                                          "/game "+key, hoverFormat("/game "+key+usageDescription));
+                    Component command = messages().withHover(messages().suggestable(Component.text()
+                                .append(Component.text("/game "+key, NamedTextColor.DARK_AQUA))
+                                .append(Component.text(shortDescription.substring(0,separator), NamedTextColor.WHITE)).build(),
+                                "/game "+key), hoverFormat("/game "+key+usageDescription));
+                    TextComponent.Builder message = Component.text().color(NamedTextColor.WHITE).append(command);
                     if(separator<shortDescription.length()) {
-                        message.addSimple(shortDescription.substring(separator));
+                        message.append(Component.text(shortDescription.substring(separator)));
                     }
-                    list.add(message);
+                    list.add(message.build());
                 }
             }
             if(wantedCmdGroup.equals(CmdGroup.ALL) || wantedCmdGroup.equals(CmdGroup.GENERAL)) {
-                list.add(new FancyMessage(MessageType.WHITE,PluginData.getMessageUtil())
-                        .addFancy(ChatColor.DARK_AQUA+"/gc", 
-                                  "/gc ",
-                                  ChatColor.GOLD+"/gc <message> | !on | !off: \n"
-                                    +ChatColor.YELLOW+"Send a <message> in game chat,\n"
-                                    +ChatColor.YELLOW+"switch !on receiving game chat messages (default) or\n"
-                                    +ChatColor.YELLOW+"switch !off receiving game chat messages.")
-                        .addSimple(ChatColor.WHITE+": Use game chat messages."));
+                Component hover = Component.text().append(Component.text("/gc <message> | !on | !off: \n", Messages.HIGHLIGHT))
+                                    .append(Component.text("Send a <message> in game chat,\n"
+                                    +"switch !on receiving game chat messages (default) or\n"
+                                    +"switch !off receiving game chat messages.", Messages.HIGHLIGHT_STRESSED)).build();
+                list.add(Component.text().color(NamedTextColor.WHITE)
+                        .append(messages().withHover(messages().suggestable(Component.text("/gc", NamedTextColor.DARK_AQUA), "/gc "), hover))
+                        .append(Component.text(": Use game chat messages.", NamedTextColor.WHITE)).build());
             }
-            PluginData.getMessageUtil().sendFancyListMessage((Player) cs, header, list, "/game help "+wantedCmdGroup.getName(), page);
+            messages().sendList(cs, header, list, "/game help "+wantedCmdGroup.getName(), page);
         }
         else {
             AbstractCommand command = commands.get(args[0]);
@@ -108,12 +104,13 @@ public class GameHelp extends AbstractCommand{
                 if(description!=null){
                     sendHelpStartMessage(cs);
                     int separator = description.indexOf(":");
-                    new FancyMessage(MessageType.WHITE,PluginData.getMessageUtil())
-                                .addClickable(ChatColor.DARK_AQUA+"/game "+args[0]
-                                                        +(separator>0?description.substring(0, separator):"")
-                                                        +ChatColor.WHITE+description.substring(separator), 
-                                                     "/game "+args[0])
-                                .send((Player)cs);
+                    if(separator < 0) {
+                        separator = description.length();
+                    }
+                    cs.sendMessage(Component.text().color(NamedTextColor.WHITE).append(messages().suggestable(Component.text()
+                                .append(Component.text("/game "+args[0]+(separator>0?description.substring(0, separator):""), NamedTextColor.DARK_AQUA))
+                                .append(Component.text(description.substring(separator), NamedTextColor.WHITE)).build(),
+                                "/game "+args[0])).build());
                 }
                 else {
                     sendNoDescriptionMessage(cs, args[0]);
@@ -123,7 +120,7 @@ public class GameHelp extends AbstractCommand{
         sendManualMessage(cs);
     }
 
-    private String hoverFormat(String hoverMessage) {
+    private Component hoverFormat(String hoverMessage) {
         class MyScanner {
             private final Scanner scanner;
             public String currentToken=null;
@@ -150,49 +147,53 @@ public class GameHelp extends AbstractCommand{
             }
         }
         int LENGTH_OF_LINE = 40;
-        String result = ChatColor.GOLD+"";
         int separator = hoverMessage.indexOf(":");
-        result = result.concat(hoverMessage.substring(0,separator+1)+"\n");
+        TextComponent.Builder result = Component.text();
+        result.append(Component.text(hoverMessage.substring(0,separator+1)+"\n", Messages.HIGHLIGHT));
         MyScanner scanner = new MyScanner(hoverMessage.substring(separator+1));
         while (scanner.hasCurrent()) {
-            String line = ChatColor.YELLOW+scanner.currentToken+" ";
+            String line = scanner.currentToken+" ";
             scanner.next();
-            while(scanner.hasCurrent() && line.length()+scanner.currentToken.length()<LENGTH_OF_LINE) {
+            // The length check counted the two characters of the old colour code in front of the line.
+            while(scanner.hasCurrent() && line.length()+2+scanner.currentToken.length()<LENGTH_OF_LINE) {
                 line = line.concat(scanner.currentToken+" ");
                 scanner.next();
             }
             if(scanner.hasCurrent()) {
                 line = line.concat("\n");
             }
-            result = result.concat(line);
+            result.append(Component.text(line, Messages.HIGHLIGHT_STRESSED));
         }
-        return result;
+        return result.build();
     }
     
     private void sendHelpStartMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Help for minigames command:");
+        messages().sendInfo(cs, "Help for minigames command:");
     }
 
     private void sendNoSuchCommandMessage(CommandSender cs, String arg) {
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "/game "+arg+ChatColor.RED+": There is no such command.");    
+        messages().sendIndentedInfo(cs, Component.text().append(Component.text("/game "+arg))
+                                         .append(Component.text(": There is no such command.", NamedTextColor.RED)).build());    
     }
 
     private void sendDescriptionMessage(CommandSender cs, String arg, String description) {
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "/game "+arg+ChatColor.WHITE+description);
+        messages().sendIndentedInfo(cs, Component.text().append(Component.text("/game "+arg))
+                                         .append(Component.text(description, NamedTextColor.WHITE)).build());
     }
 
     private void sendNoDescriptionMessage(CommandSender cs, String arg) {
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "/game "+arg+ChatColor.RED+": There is no help for this command.");
+        messages().sendIndentedInfo(cs, Component.text().append(Component.text("/game "+arg))
+                                         .append(Component.text(": There is no help for this command.", NamedTextColor.RED)).build());
     }
 
    private void sendManualMessage(CommandSender cs) {
-        cs.sendMessage(ChatColor.YELLOW+"http://www.mcmiddleearth.com/resources/minigames-manual.94");
+        cs.sendMessage(Component.text("http://www.mcmiddleearth.com/resources/minigames-manual.94", NamedTextColor.YELLOW));
     }
 
     private void sendChatDescriptionMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "/gc <message>: Send a game chat message.");
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "/gc !on: Switch on receiving game chat messages.");
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "/gc !off: Switch off receiving game chat messages.");
+        messages().sendIndentedInfo(cs, "/gc <message>: Send a game chat message.");
+        messages().sendIndentedInfo(cs, "/gc !on: Switch on receiving game chat messages.");
+        messages().sendIndentedInfo(cs, "/gc !off: Switch off receiving game chat messages.");
     }
     
  }

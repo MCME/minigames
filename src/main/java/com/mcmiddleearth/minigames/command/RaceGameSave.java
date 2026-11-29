@@ -72,15 +72,15 @@ public class RaceGameSave extends AbstractGameCommand implements Confirmationabl
     }
 
     private void sendIOErrorMessage(Player player, String msg) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "There was an error: "+msg+" Nothing was saved.");
+        messages().sendError(player, "There was an error: "+msg+" Nothing was saved.");
     }
 
     private void sendRaceSavedMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Race was saved to disk.");
+        messages().sendInfo(player, "Race was saved to disk.");
     }
 
     private void sendAbordMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Saving race cancelled.");
+        messages().sendInfo(player, "Saving race cancelled.");
     }
 
 }

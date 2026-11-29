@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
@@ -63,21 +62,21 @@ public class GameKick extends AbstractGameCommand{
     }
 
     private void sendNoPlayerFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No player with that name in the game.");
+        messages().sendError(cs, "No player with that name in the game.");
     }
 
     private void sendPlayerRemovedMessage(CommandSender cs, OfflinePlayer player, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You kicked "+player.getName()+" from game.");
+        messages().sendInfo(cs, "You kicked "+player.getName()+" from game.");
         GameChatUtil.sendAllInfoMessage(cs, game, player.getName() +" was removed from this game.");
     }
 
     private void sendKickedPlayerMessage(Player player, CommandSender kicker, String arg) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "You were kicked from the game by " 
+        messages().sendInfo(player, "You were kicked from the game by " 
                                            + kicker.getName()+arg+".");
     }
 
     private void sendSpectatorRemovedMessage(CommandSender cs, OfflinePlayer player, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You kicked spectator "+player.getName()+" from game.");
+        messages().sendInfo(cs, "You kicked spectator "+player.getName()+" from game.");
         GameChatUtil.sendAllInfoMessage(cs, game, "Spectator " + player.getName() +" was removed from this game.");
     }
     

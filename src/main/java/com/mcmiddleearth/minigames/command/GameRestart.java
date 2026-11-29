@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
 import com.mcmiddleearth.minigames.game.QuizGame;
@@ -41,7 +40,7 @@ public class GameRestart extends AbstractGameCommand{
     }
 
     private void sendResetGameMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You restarted the game.");
+        messages().sendInfo(cs, "You restarted the game.");
     }
     
 }

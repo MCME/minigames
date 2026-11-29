@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.highscores.gameWinHighscore;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -29,6 +28,6 @@ public class GameStats extends AbstractGameCommand{
     }
 
     private void sendWins(Player player, String wins){
-        PluginData.getMessageUtil().sendInfoMessage(player, "This are the wins you have: "+wins);
+        messages().sendInfo(player, "This are the wins you have: "+wins);
     }
 }

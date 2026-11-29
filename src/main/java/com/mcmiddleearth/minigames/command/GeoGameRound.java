@@ -1,7 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
@@ -56,12 +54,12 @@ public class GeoGameRound extends AbstractGameCommand{
         }
     }
     private void sendRadiusToSmall(CommandSender cs){
-        PluginData.getMessageUtil().sendErrorMessage(cs, "The radius can´t be smaller than 5.");
+        messages().sendError(cs, "The radius can´t be smaller than 5.");
     }
     private void sendNotEnoughPlayerErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Not enough players in game. Minimum is two.");
+        messages().sendError(cs, "Not enough players in game. Minimum is two.");
     }
     private void sendPlayerinRound(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Wait until all players finished this round.");
+        messages().sendError(cs, "Wait until all players finished this round.");
     }
 }

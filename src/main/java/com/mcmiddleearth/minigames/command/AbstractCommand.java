@@ -5,7 +5,8 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.text.Messages;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -57,16 +58,20 @@ public abstract class AbstractCommand {
     
     protected abstract void execute(CommandSender cs, String... args);
     
+    protected Messages messages() {
+        return MiniGamesPlugin.getPluginInstance().messages();
+    }
+    
     private void sendPlayerOnlyErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to be logged in to run this command.");
+        messages().sendError(cs, "You have to be logged in to run this command.");
     }
     
     protected void sendNoPermsErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You don't have permission to run this command.");
+        messages().sendError(cs, "You don't have permission to run this command.");
     }
     
     private void sendMissingArgumentErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You're missing arguments for this command.");
+        messages().sendError(cs, "You're missing arguments for this command.");
     }
     
     protected boolean hasPermissions(Player p) {

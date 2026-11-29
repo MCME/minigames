@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.game.*;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
@@ -58,7 +59,7 @@ public class GameCreate extends AbstractGameCommand{
                     sendRaceGameCreateMessage(cs);
                     break;
                 case LORE_QUIZ:
-                    //PluginData.getMessageUtil().sendInfoMessage(cs, "Please use /newgame. This quiz is deactived.");
+                    //messages().sendInfo(cs, "Please use /newgame. This quiz is deactived.");
                     //return;
 
                     PluginData.stopSpectating((Player)cs);
@@ -97,32 +98,33 @@ public class GameCreate extends AbstractGameCommand{
     }
 
     public void sendPlayerJoinMessage(CommandSender cs, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You joined the minigame "+ game.getName()
-                +". For conversations please use the game chat with "+PluginData.getMessageUtil().STRESSED+"/gc <message>");
+        messages().sendInfo(cs, Component.text().append(Component.text("You joined the minigame "+ game.getName()
+                +". For conversations please use the game chat with "))
+                .append(messages().stressed("/gc <message>")).build());
         GameChatUtil.sendAllInfoMessage(cs, game, cs.getName()+" joined the game.");
     }
 
     public void sendQuizGameCreateMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You created a new Lore Quiz game.");
+        messages().sendInfo(cs, "You created a new Lore Quiz game.");
     }
 
     private void sendInvalidGameTypeErrorMessage(CommandSender cs) {
-         PluginData.getMessageUtil().sendErrorMessage(cs, "You specified an invalid game type.");
+         messages().sendError(cs, "You specified an invalid game type.");
     }
     
     private void sendGameExistsMessage(CommandSender cs) {
-         PluginData.getMessageUtil().sendErrorMessage(cs, "A game with that name already exists.");
+         messages().sendError(cs, "A game with that name already exists.");
     }
 
     private void sendRaceGameCreateMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You created a new Race game.");
+        messages().sendInfo(cs, "You created a new Race game.");
     }
 
     private void sendGeoGuessrGameCreateMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You created a new GeoGuessr game.");
+        messages().sendInfo(cs, "You created a new GeoGuessr game.");
     }
 
     private void sendCurrentlyDeactivaed(CommandSender cs, String name){
-        PluginData.getMessageUtil().sendErrorMessage(cs,name+" is currently deactivated.");
+        messages().sendError(cs,name+" is currently deactivated.");
     }
  }

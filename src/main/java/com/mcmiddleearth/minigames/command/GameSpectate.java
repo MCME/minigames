@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
@@ -53,25 +54,25 @@ public class GameSpectate extends AbstractGameCommand{
     }
     
     public void sendPlayerSpectatesMessage(CommandSender cs, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You now spectate at the "
-                                   +PluginData.getMessageUtil().STRESSED+game.getType().toString()
-                                   +PluginData.getMessageUtil().INFO+" game '"+ game.getName()
-                                   +"'. Please use the game chat whith "
-                                   +PluginData.getMessageUtil().STRESSED+"/gc <message>");
-        GameChatUtil.sendAllInfoMessage(cs, game, PluginData.getMessageUtil().STRESSED+cs.getName()
-                                                          +PluginData.getMessageUtil().INFO+" now spectates at the game.");
+        messages().sendInfo(cs, Component.text().append(Component.text("You now spectate at the "))
+                                   .append(messages().stressed(game.getType().toString()))
+                                   .append(Component.text(" game '"+ game.getName()
+                                   +"'. Please use the game chat whith "))
+                                   .append(messages().stressed("/gc <message>")).build());
+        GameChatUtil.sendAllInfoMessage(cs, game, Component.text().append(messages().stressed(cs.getName()))
+                                                          .append(Component.text(" now spectates at the game.")).build());
     }
 
     public void sendNoSuchGameErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No minigame with that name.");
+        messages().sendError(cs, "No minigame with that name.");
     }
 
     private void sendPlayerBannedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You are banned from this minigame.");
+        messages().sendError(cs, "You are banned from this minigame.");
     }
 
     private void sendSpectateNotAllowedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "It is not allowed to spectate at this game.");
+        messages().sendError(cs, "It is not allowed to spectate at this game.");
     }
 
  }

@@ -5,11 +5,11 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -33,14 +33,15 @@ public class QuizGameStatus extends AbstractGameCommand{
                         && isCorrectGameType((Player) cs, game, GameType.LORE_QUIZ)) {
             QuizGame quizGame = (QuizGame) game;
             if(!quizGame.isPlayerInQuestion()) {
-                PluginData.getMessageUtil().sendInfoMessage(cs, ChatColor.RED+"NO QUESTION running."+ChatColor.AQUA+" Online players:");
+                messages().sendInfo(cs, Component.text().append(Component.text("NO QUESTION running.", NamedTextColor.RED))
+                                                        .append(Component.text(" Online players:", NamedTextColor.AQUA)).build());
                 for(Player player: quizGame.getOnlinePlayers()) {
-                    PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "- "+player.getName());
+                    messages().sendIndentedInfo(cs, "- "+player.getName());
                 }
             } else {
-                PluginData.getMessageUtil().sendInfoMessage(cs, "Players in question conversation:");
+                messages().sendInfo(cs, "Players in question conversation:");
                 for(Player player: quizGame.getPlayersInQuestion().keySet()) {
-                    PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "- "+player.getName());
+                    messages().sendIndentedInfo(cs, "- "+player.getName());
                 }
             }
     }
@@ -48,14 +49,14 @@ public class QuizGameStatus extends AbstractGameCommand{
  }
 
     /*private void sendNotAnnouncedErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to announce the game first with /game question done.");
+        messages().sendError(cs, "You have to announce the game first with /game question done.");
     }*/
 
     private void sendNoPlayersErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "There are no players in game to send the question to.");
+        messages().sendError(cs, "There are no players in game to send the question to.");
     }
 
     private void sendNoPlayerInQuestion(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "There are no players in question conversation.");
+        messages().sendInfo(cs, "There are no players in question conversation.");
     }
 }

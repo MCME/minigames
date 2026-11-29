@@ -5,12 +5,13 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import java.io.File;
 import java.util.Calendar;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -70,23 +71,23 @@ public class QuizGameQuestionsReview extends AbstractGameCommand{
     }
     
     public void sendQuizGameCreateMessage(CommandSender cs, String filename) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "A quiz game with all submitted questions was created to review.");
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "Submitted questions saved in file: "+ filename);
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "Don't forget to delete when no loger needed:");
-        PluginData.getMessageUtil().sendIndentedInfoMessage(cs, ChatColor.DARK_AQUA+"/game delete quiz "+filename);
+        messages().sendInfo(cs, "A quiz game with all submitted questions was created to review.");
+        messages().sendIndentedInfo(cs, "Submitted questions saved in file: "+ filename);
+        messages().sendIndentedInfo(cs, "Don't forget to delete when no loger needed:");
+        messages().sendIndentedInfo(cs, Component.text("/game delete quiz "+filename, NamedTextColor.DARK_AQUA));
     }
 
     private void sendNoQuestionsSubmittedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "There are no submitted questions to review.");
+        messages().sendInfo(cs, "There are no submitted questions to review.");
     }
 
     private void sendReviewCheckMessage(CommandSender cs, int count) {
         if(count==0) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "There are no submitted questions to review.");
+            messages().sendInfo(cs, "There are no submitted questions to review.");
         } else if (count==1) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "There is ONE submitted questions to review.");
+            messages().sendInfo(cs, "There is ONE submitted questions to review.");
         } else {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "There are "+count+" submitted questions to review.");
+            messages().sendInfo(cs, "There are "+count+" submitted questions to review.");
         }
     }
 

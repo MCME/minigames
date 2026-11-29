@@ -5,8 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.HideAndSeekGame;
@@ -53,7 +51,7 @@ public class HaSGameHide extends AbstractGameCommand{
     }
 
     private void sendNotEnoughPlayerErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Not enough players in game. Minimum is two.");
+        messages().sendError(cs, "Not enough players in game. Minimum is two.");
     }
     
  }

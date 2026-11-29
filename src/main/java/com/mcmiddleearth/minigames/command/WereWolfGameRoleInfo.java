@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.WerewolfGame;
@@ -46,10 +45,10 @@ public class WereWolfGameRoleInfo extends AbstractGameCommand{
     }
 
     private void sendRoleNotFound(CommandSender cs, String role){
-        PluginData.getMessageUtil().sendErrorMessage(cs,role+" does not exist.");
+        messages().sendError(cs,role+" does not exist.");
     }
 
     private void sendRoleSent(CommandSender cs, String role){
-        PluginData.getMessageUtil().sendInfoMessage(cs,role+" was sent to you.");
+        messages().sendInfo(cs,role+" was sent to you.");
     }
 }

@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.*;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
 import org.bukkit.OfflinePlayer;
@@ -40,13 +39,13 @@ public class HaSGameSeeker extends AbstractGameCommand{
     }
     
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
     }
 
     private void sendSeekerSetMessage(CommandSender cs, OfflinePlayer seeker) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, seeker.getName() +" will be the next seeker.");
+        messages().sendInfo(cs, seeker.getName() +" will be the next seeker.");
         if(PlayerUtil.getOnlinePlayer(seeker)!=null)
-            PluginData.getMessageUtil().sendInfoMessage(PlayerUtil.getOnlinePlayer(seeker), 
+            messages().sendInfo(PlayerUtil.getOnlinePlayer(seeker), 
                                         "You are assigned to be the next seeker.");
     }
 

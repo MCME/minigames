@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.Permissions;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
@@ -71,23 +72,23 @@ public class GCCommandExecutor implements CommandExecutor {
     }
 
     private void sendNoPermsErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You don't have permission to run this command.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(cs, "You don't have permission to run this command.");
     }
     
     private void sendNoMessageErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You can send a game chat message with /gc <message>. "
+        MiniGamesPlugin.getPluginInstance().messages().sendError(cs, "You can send a game chat message with /gc <message>. "
                                          +"You can switch on/off game chat with /gc !on|!off");
     }
 
     private void sendNoPlayerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You need to be a player to issue this command.");
+        MiniGamesPlugin.getPluginInstance().messages().sendError(cs, "You need to be a player to issue this command.");
     }
 
     private void sendGameChatOffMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You switched game chat messages OFF.");
+        MiniGamesPlugin.getPluginInstance().messages().sendInfo(cs,"You switched game chat messages OFF.");
     }
 
     private void sendGameChatOnMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs,"You switched game chat messages ON.");
+        MiniGamesPlugin.getPluginInstance().messages().sendInfo(cs,"You switched game chat messages ON.");
     }
 }

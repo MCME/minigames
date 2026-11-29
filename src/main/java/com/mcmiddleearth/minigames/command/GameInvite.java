@@ -5,10 +5,8 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.game.AbstractGame;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -41,19 +39,18 @@ public class GameInvite extends AbstractGameCommand{
     }
     
     private void sendPlayerInvited(CommandSender cs, Player player, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You invited "+player.getName()+" to your game.");
-            new FancyMessage(MessageType.INFO,PluginData.getMessageUtil())
-                    .addClickable(PluginData.getMessageUtil().STRESSED+cs.getName()
-                                    +PluginData.getMessageUtil().INFO+" invited you to a "
-                                    +PluginData.getMessageUtil().STRESSED+game.getType().toString()
-                                    +PluginData.getMessageUtil().INFO+" game. "
-                                    +PluginData.getMessageUtil().STRESSED+"Click here"
-                                    +PluginData.getMessageUtil().INFO+" to join or type in chat: /game join "+game.getName(),
-                                  "/game join "+game.getName())
-                    .send(player);
+        messages().sendInfo(cs, "You invited "+player.getName()+" to your game.");
+            messages().sendInfo(player, messages().clickable(Component.text()
+                    .append(messages().stressed(cs.getName()))
+                    .append(Component.text(" invited you to a "))
+                    .append(messages().stressed(game.getType().toString()))
+                    .append(Component.text(" game. "))
+                    .append(messages().stressed("Click here"))
+                    .append(Component.text(" to join or type in chat: /game join "+game.getName())).build(),
+                    "/game join "+game.getName()));
     }
 
     private void sendNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found, you need to type in the full name and the player needs to be online.");
+        messages().sendError(cs, "Player not found, you need to type in the full name and the player needs to be online.");
     }
 }

@@ -5,6 +5,10 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.text.Messages;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.Permissions;
 import com.mcmiddleearth.minigames.conversation.quiz.EditQuestionConversationFactory;
@@ -15,12 +19,9 @@ import com.mcmiddleearth.minigames.game.QuizGame;
 import com.mcmiddleearth.minigames.quizQuestion.AbstractQuestion;
 import com.mcmiddleearth.minigames.quizQuestion.QuestionType;
 import com.mcmiddleearth.pluginutil.NumericUtil;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -146,47 +147,44 @@ public class QuizGameQuestion extends AbstractGameCommand{
     }
  
     private void sendInvalidQuestionType(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
+        messages().sendError(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
     }
 
     private void sendInvalidIdMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to specify a valid question id");
+        messages().sendError(cs, "You have to specify a valid question id");
     }
 
     private void sendQuestionRemovedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Question removed.");
+        messages().sendInfo(cs, "Question removed.");
     }
 
     private void sendListQuestionsMessage(CommandSender cs, QuizGame quizGame, int page) {
         if(quizGame.getQuestions().isEmpty()) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "No Questions in this game.");
+            messages().sendInfo(cs, "No Questions in this game.");
             return;
         }
-        FancyMessage header = new FancyMessage(MessageType.INFO,PluginData.getMessageUtil())
-                                    .addSimple("Questions in this game. ");
-        List<FancyMessage> list = new ArrayList<>();
+        Component header = messages().infoLine(Component.text("Questions in this game. "));
+        List<Component> list = new ArrayList<>();
         int id = 1;
         for(AbstractQuestion question : quizGame.getQuestions()) {
-            String questionText = question.getQuestion();//.replaceAll("\"", ";\""); is done by fancy message now
-            //questionText = questionText.replace(';', '\\');
+            String questionText = question.getQuestion();
             String[] detailText = question.getDetails();
-            list.add(new FancyMessage(MessageType.WHITE,PluginData.getMessageUtil())
-                        .addFancy(ChatColor.DARK_GREEN+""+id+ChatColor.AQUA+" ["
-                                    +(question.getId()==0?"-":question.getId())+"]"
-                                    +": ",
-                                "/game question edit "+id,
-                                hoverFormat(detailText))
-                        .addClickable(ChatColor.WHITE+questionText, "/game question edit "+id));
+            Component number = messages().withHover(messages().suggestable(Component.text().color(NamedTextColor.DARK_GREEN)
+                        .append(Component.text(""+id))
+                        .append(Component.text(" ["+(question.getId()==0?"-":question.getId())+"]"+": ", NamedTextColor.AQUA))
+                        .build(), "/game question edit "+id), hoverFormat(detailText));
+            list.add(Component.text().color(NamedTextColor.WHITE).append(number)
+                        .append(messages().suggestable(Component.text(questionText.replace("\\n", "\n")), "/game question edit "+id)).build());
             id++;
         }
-        PluginData.getMessageUtil().sendFancyListMessage((Player)cs, header, list, "/game question list", page);
+        messages().sendList(cs, header, list, "/game question list", page);
     }
 
     private void sendAlreadyConversionMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You are already in a Conversation.");
+        messages().sendError(cs, "You are already in a Conversation.");
     }
     
-    private String hoverFormat(String[] hoverMessage) {
+    private Component hoverFormat(String[] hoverMessage) {
         class MyScanner {
             private final Scanner scanner;
             public String currentToken=null;
@@ -213,7 +211,8 @@ public class QuizGameQuestion extends AbstractGameCommand{
             }
         }
         int LENGTH_OF_LINE = 70;
-        String result = "";
+        TextComponent.Builder result = Component.text();
+        boolean firstLine = true;
         for(String str:hoverMessage) {
             MyScanner scanner = new MyScanner(str);
             while (scanner.hasCurrent()) {
@@ -223,11 +222,12 @@ public class QuizGameQuestion extends AbstractGameCommand{
                     line = line.concat(scanner.currentToken+" ");
                     scanner.next();
                 }
-                line = line.concat("\n"+PluginData.getMessageUtil().HIGHLIGHT_STRESSED);
-                result = result.concat(line);
+                // 2.6.3 started the first line uncoloured and every later line in the stressed highlight colour.
+                result.append(firstLine ? Component.text(line + "\n") : Component.text(line + "\n", Messages.HIGHLIGHT_STRESSED));
+                firstLine = false;
             }
         }
-        return result;
+        return result.build();
     }
     
 

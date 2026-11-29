@@ -1,7 +1,6 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.HideAndSeekGame;
@@ -53,7 +52,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                     moved.remove(player.getName());
 
                     if (hasGame.getHiddenPlayers().contains(player)) {
-                        PluginData.getMessageUtil().sendInfoMessage(player, "You will get teleported back to the game warp in 10 seconds, don't move.");
+                        messages().sendInfo(player, "You will get teleported back to the game warp in 10 seconds, don't move.");
                         request.add(player.getName());
                         requestGame.put(player.getName(), game);
 
@@ -66,7 +65,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                     }
 
                     if (hasGame.getSeeker().equals(player)) {
-                        PluginData.getMessageUtil().sendInfoMessage(player, "You will get teleported back to the game warp in 5 seconds, don't move.");
+                        messages().sendInfo(player, "You will get teleported back to the game warp in 5 seconds, don't move.");
                         request.add(player.getName());
                         requestGame.put(player.getName(), game);
 
@@ -78,10 +77,10 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                         }, 20 * 5);
                     }
                 } else {
-                    PluginData.getMessageUtil().sendErrorMessage(player, "You are already waiting to get teleported.");
+                    messages().sendError(player, "You are already waiting to get teleported.");
                 }
             } else {
-                PluginData.getMessageUtil().sendErrorMessage(player, "Seeking has not started yet.");
+                messages().sendError(player, "Seeking has not started yet.");
             }
         }
     }
@@ -101,7 +100,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
 
                     if (from.getBlockX() != to.getBlockX() || from.getBlockY() != to.getBlockY() || from.getBlockZ() != to.getBlockZ()) {
                         moved.add(player.getName());
-                        PluginData.getMessageUtil().sendErrorMessage(player, "Don't move when waiting to get teleported to the game warp, teleport cancelled.");
+                        messages().sendError(player, "Don't move when waiting to get teleported to the game warp, teleport cancelled.");
                         request.remove(player.getName());
                     }
                 }
