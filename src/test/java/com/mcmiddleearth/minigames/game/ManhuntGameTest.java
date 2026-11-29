@@ -1105,12 +1105,12 @@ class ManhuntGameTest extends MiniGamesTest {
     }
 
     /**
-     * R38 and R39. 2.6.3 reset every display name to the plain name at the round end, which wiped nicknames from
-     * other plugins. The round end puts back the names the players came with, and the game end leaves the names
-     * alone, so a nickname set during the game stays.
+     * R38, R39 and R44. 2.6.3 reset every display name to the plain name at the round end, which wiped nicknames from
+     * other plugins. No game changes names in 3.0, so a nickname another plugin sets during the round (a /nick, a
+     * prefix after a promotion) survives the round end and the game end.
      */
     @Test
-    void roundEndKeepsTheNicknamesPlayersCameWith() {
+    void aNicknameSetMidRoundSurvivesTheRoundEndAndTheGameEnd() {
         RecordingPlayer m = member("M", 0, 0);
         RecordingPlayer a = member("A", 0, 0);
         RecordingPlayer b = member("B", 0, 0);
@@ -1119,17 +1119,19 @@ class ManhuntGameTest extends MiniGamesTest {
         a.playerListName(Component.text("Strider"));
         ManhuntGame game = huntingRound(m, a, b, c);
         startSeeking();
+        a.displayName(Component.text("Elessar"));             // another plugin renames A during the round
+        a.playerListName(Component.text("[King] Elessar"));
         findAll(m, a, b, c);
         assertFalse(game.isSeeking(), "the round is over");
 
-        assertEquals("Aragorn", plain(a.displayName()), "the round end keeps the nickname");
-        assertEquals("Strider", plain(a.playerListName()));
+        assertEquals("Elessar", plain(a.displayName()), "the round end leaves the name alone");
+        assertEquals("[King] Elessar", plain(a.playerListName()));
+        assertEquals("M", plain(m.displayName()), "and wipes nobody's");
 
-        a.displayName(Component.text("Elessar"));     // another plugin renames A after the round
         run(m, "game end");
 
-        assertEquals("Elessar", plain(a.displayName()), "the game end leaves the name alone");
-        assertEquals("Strider", plain(a.playerListName()));
+        assertEquals("Elessar", plain(a.displayName()), "so does the game end");
+        assertEquals("[King] Elessar", plain(a.playerListName()));
     }
 
     /**

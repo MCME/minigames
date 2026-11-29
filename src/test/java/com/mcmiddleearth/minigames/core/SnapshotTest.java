@@ -92,9 +92,8 @@ class SnapshotTest extends MiniGamesTest {
     }
 
     /**
-     * R39: the restore leaves the names alone. A nickname or rank prefix another plugin sets during a game stays.
-     * Only Manhunt's round end still resets names (it wiped them in 2.6.3), and it puts the recorded ones back
-     * itself, through {@link SnapshotStore#restoreNames}.
+     * R39 and R44: the restore leaves the names alone. A nickname or rank prefix another plugin sets during a game
+     * stays. No game changes names in 3.0, so the snapshot doesn't record them at all.
      */
     @Test
     void endLeavesDisplayNameAndTabListNameAlone() {
@@ -127,29 +126,6 @@ class SnapshotTest extends MiniGamesTest {
         assertTrue(game.hasEnded());
         assertEquals("Lord Nick", plain(p.displayName()));
         assertEquals("[Lord] Nick", plain(p.playerListName()));
-    }
-
-    /** What Manhunt's round end uses: the names the player joined with, from the snapshot that is still held. */
-    @Test
-    void restoreNamesPutsBackTheJoinNames() {
-        PlayerMock p = player("P1");
-        p.displayName(Component.text("Nick"));
-        p.playerListName(Component.text("ListNick"));
-        plugin.snapshots().take(p, Set.of());
-        p.displayName(Component.text("P1"));
-        p.playerListName(Component.text("P1"));
-
-        plugin.snapshots().restoreNames(p);
-
-        assertEquals("Nick", plain(p.displayName()));
-        assertEquals("ListNick", plain(p.playerListName()));
-
-        // the snapshot is still held: the restore at the end comes later, and leaves the names alone
-        p.displayName(Component.text("Lord Nick"));
-        plugin.snapshots().restoreOrOwe(p.getUniqueId());
-        assertEquals("Lord Nick", plain(p.displayName()));
-        plugin.snapshots().restoreNames(p);
-        assertEquals("Lord Nick", plain(p.displayName()), "no snapshot held any more: nothing to put back");
     }
 
     @Test

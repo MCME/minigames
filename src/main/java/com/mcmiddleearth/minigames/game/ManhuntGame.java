@@ -59,8 +59,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * are. What the leather replaces on a hider, and what the fire charge replaces in a hunter's slot 2, is held by the
  * game and put back when the player leaves, so nothing is destroyed (R36). Slot 2 is not declared in
  * {@link #slotsUsed()}: the game writes it only for hunters. As in 2.6.3, the leather, the skull and the effects stay
- * from the round's end until the player leaves. At the round's end the game puts back the names everybody joined
- * with, where 2.6.3 reset them to the plain name (R38, R39). Titles go out as Adventure titles with TitleUtil's times.
+ * from the round's end until the player leaves. The game leaves names alone, where 2.6.3 reset them to the plain name
+ * at the round's end (R44). Titles go out as Adventure titles with TitleUtil's times.
  *
  * @author Jubo
  */
@@ -236,8 +236,7 @@ public class ManhuntGame extends AbstractGame implements Listener {
             if(hidden.contains(player.getUniqueId())) {
                 unhidePlayer(player);
             }
-            // 2.6.3 reset the display name to the plain name here, which wiped nicknames from other plugins
-            MiniGamesPlugin.getPluginInstance().snapshots().restoreNames(player);
+            // 2.6.3 reset the display name to the plain name here; names are left alone now (R44)
             player.setGlowing(false);
             forceTeleport(player,getWarp());
         }
