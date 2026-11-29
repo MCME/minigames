@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.*;
 
 import java.util.Optional;
@@ -37,9 +38,15 @@ public class PlayerListener implements Listener{
         gameOf(event.getPlayer()).ifPresent(game -> game.playerInteract(event));
     }
 
+    /** The Switchables screen goes by its holder, not by the clicker's game: a manager may not be a player (R35 q). */
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        gameOf((Player)event.getWhoClicked()).ifPresent(game -> game.onClick(event));
+        AbstractGame.switchablesShownIn(event.getView()).ifPresent(game -> game.onClick(event));
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent event) {
+        AbstractGame.switchablesShownIn(event.getView()).ifPresent(game -> game.onDrag(event));
     }
 
 

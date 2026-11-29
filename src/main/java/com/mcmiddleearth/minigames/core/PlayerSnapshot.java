@@ -28,7 +28,8 @@ import java.util.UUID;
  *                      with null for an empty slot
  * @param slots         the declared inventory slots, null for an empty one
  * @param compassTarget where the player's compasses pointed (a race points them at its checkpoints), or null when
- *                      the server had none for the player, which restores the world's spawn, the compass default
+ *                      the server had none for the player, which restores the world's spawn, the compass default; the
+ *                      spawn is restored too when the target's world is no longer loaded
  */
 public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight, boolean flying,
                              ItemStack[] armour, Map<Integer, ItemStack> slots, Collection<PotionEffect> effects,
@@ -80,11 +81,14 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
         p.setGlowing(glowing);
         p.setInvisible(invisible);
         p.setSilent(silent);
-        p.setCompassTarget(compassTarget != null ? compassTarget.clone() : p.getWorld().getSpawnLocation());
         p.setGameMode(gameMode);
-        // flight last: a game mode change can reset it
+        // flight after the game mode: a game mode change can reset it
         p.setAllowFlight(allowFlight);
         p.setFlying(flying && allowFlight);
+        // the compass last (R35 e), so a throw here leaves nothing else half restored; a target in a world that is
+        // no longer loaded (a race world Multiverse unloaded) points at the spawn, the compass default, instead
+        p.setCompassTarget(compassTarget != null && compassTarget.isWorldLoaded() ? compassTarget.clone()
+                : p.getWorld().getSpawnLocation());
     }
 
     /** Takes every item a game marked out of the whole inventory, armour and off-hand included, and the cursor. */

@@ -6,6 +6,7 @@ import org.bukkit.Material;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.block.BlockFace;
 import org.bukkit.event.block.Action;
@@ -237,5 +238,82 @@ class SwitchBehaviourTest extends MiniGamesTest {
         InventoryClickEvent own = click(manager, game, "flight");
         assertTrue(own.isCancelled());
         assertTrue(game.isFlightAllowed());
+    }
+
+    private InventoryDragEvent dragDiamondsInto(PlayerMock manager) {
+        InventoryDragEvent drag = new InventoryDragEvent(manager.getOpenInventory(), null,
+                new ItemStack(Material.DIAMOND, 2), false,
+                java.util.Map.of(9, new ItemStack(Material.DIAMOND), 10, new ItemStack(Material.DIAMOND)));
+        server.getPluginManager().callEvent(drag);
+        return drag;
+    }
+
+    /**
+     * R35 (q): a drag puts nothing into the Switchables screen, so a manager's own item can't land in it and vanish
+     * with it, as Werewolf's role screens refuse one. Also for a manager who left the player list: the screen is
+     * recognised by its holder, whoever looks at it.
+     */
+    @Test
+    void noDragIntoTheSwitchablesScreen() {
+        PlayerMock manager = player("M1");
+        AbstractGame game = create(manager, "hide", "g1");
+        game.openGUI_Switchables(manager);
+        assertTrue(dragDiamondsInto(manager).isCancelled(), "a playing manager");
+
+        manager.closeInventory();
+        run(manager, "game leave");
+        assertFalse(game.isInGame(manager), "the manager still manages, but no longer plays");
+        game.openGUI_Switchables(manager);
+        assertTrue(dragDiamondsInto(manager).isCancelled(), "a manager who doesn't play");
+    }
+
+    /** R35 (q): every click while the screen is open is cancelled, an empty slot's included. */
+    @Test
+    void aClickOnAnEmptySlotPutsNothingIn() {
+        PlayerMock manager = player("M1");
+        AbstractGame game = create(manager, "hide", "g1");
+        game.openGUI_Switchables(manager);
+        manager.setItemOnCursor(new ItemStack(Material.DIAMOND));
+        InventoryView view = manager.getOpenInventory();
+        int empty = view.getTopInventory().getSize() - 1;
+        assertTrue(view.getTopInventory().getItem(empty) == null, "the last slot is empty");
+
+        InventoryClickEvent click = new InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, empty,
+                ClickType.LEFT, InventoryAction.PLACE_ALL);
+        server.getPluginManager().callEvent(click);
+
+        assertTrue(click.isCancelled());
+    }
+
+    /** A manager who doesn't play uses the screen as a playing one does: it is the game's, not the player's. */
+    @Test
+    void aManagerWhoDoesNotPlayCanSwitch() {
+        PlayerMock manager = player("M1");
+        AbstractGame game = create(manager, "hide", "g1");
+        run(manager, "game leave");
+        assertFalse(game.isFlightAllowed());
+
+        InventoryClickEvent own = click(manager, game, "flight");
+
+        assertTrue(own.isCancelled());
+        assertTrue(game.isFlightAllowed());
+    }
+
+    /** A screen left open after its game ended stays inert: nothing moves, and no switch changes any more. */
+    @Test
+    void aScreenOfAnEndedGameDoesNothing() {
+        PlayerMock manager = player("M1");
+        AbstractGame game = create(manager, "hide", "g1");
+        game.openGUI_Switchables(manager);
+        InventoryView view = manager.getOpenInventory();
+        game.end(null);
+
+        InventoryClickEvent flight = new InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, 0,
+                ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        server.getPluginManager().callEvent(flight);
+
+        assertTrue(flight.isCancelled(), "the book stays in the screen");
+        assertFalse(game.isFlightAllowed());
+        assertTrue(dragDiamondsInto(manager).isCancelled());
     }
 }

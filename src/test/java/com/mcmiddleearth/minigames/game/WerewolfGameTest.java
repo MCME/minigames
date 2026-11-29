@@ -1448,4 +1448,60 @@ class WerewolfGameTest extends MiniGamesTest {
             assertFalse(p.isSilent(), p.getName());
         }
     }
+
+    /**
+     * R35 (r, g): a player who is offline when the manager kicks them is taken out all the same, through the
+     * online-is-null branch of removePlayer: off the player and the living lists, their snapshot owed. What the
+     * game held for them went back when they quit. At their next join they get their own state back, and are shown on
+     * Dynmap again: the game hid them there, showing needs an online player, and Dynmap keeps its list across
+     * restarts.
+     */
+    @Test
+    void anOfflinePlayerKickedIsTakenOutAndShownOnTheMapAtRejoin() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        a.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));
+        WerewolfGame game = gameWith("w1", m, a, b);
+        MapLog map = MapLog.watch(game);
+        run(m, "game eliminate A");
+        a.disconnect();
+        plainMessages(m);
+
+        run(m, "game kick A");
+
+        assertTrue(plainMessages(m).contains("[MiniGames] You kicked A from game."));
+        assertFalse(game.isInGame(a.getUniqueId()));
+        assertEquals(List.of(m.getUniqueId(), b.getUniqueId()), game.getPlayers());
+        plainMessages(b);
+        run(b, "game list");
+        assertEquals("[MiniGames] [1]: [B]", plainMessages(b).get(1), "A is off the living list");
+        assertFalse(map.shown.contains("A"), "nobody to show while A is away");
+
+        server.addPlayer(a);
+
+        assertTrue(map.shown.contains("A"), "shown on Dynmap again");
+        assertEquals(GameMode.SURVIVAL, a.getGameMode());
+        assertNull(a.getPotionEffect(PotionEffectType.INVISIBILITY));
+        assertEquals("Cap", nameOf(a.getInventory().getHelmet()));
+        assertEquals(1, count(a.getInventory(), Material.GOLDEN_HELMET));
+        assertNothingHandedOutLeft(a);
+    }
+
+    /** R35 (g): the same for a player who is away when the game ends. */
+    @Test
+    void aPlayerAwayAtTheEndIsShownOnTheMapAtRejoin() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        WerewolfGame game = gameWith("w1", m, a);
+        MapLog map = MapLog.watch(game);
+        a.disconnect();
+
+        run(m, "game end");
+        assertFalse(map.shown.contains("A"));
+        server.addPlayer(a);
+
+        assertTrue(map.shown.contains("A"));
+        assertEquals(GameMode.SURVIVAL, a.getGameMode());
+    }
 }

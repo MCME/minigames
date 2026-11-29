@@ -138,7 +138,12 @@ public class WerewolfGame extends AbstractGame implements Listener {
     /** What the books replaced in slots 5 and 6. */
     private final Map<UUID,Map<Integer,ItemStack>> takenSlots = new HashMap<>();
 
-    private final MapVisibility map = MapVisibility.DYNMAP;
+    /** What the game does to the Dynmap map; a test replaces it to see the calls (Dynmap is absent in tests). */
+    private MapVisibility map = MiniGamesPlugin.getPluginInstance().mapVisibility();
+
+    void setMapVisibility(MapVisibility map) {
+        this.map = map;
+    }
 
     /** How the books get their text; a test replaces it (MockBukkit can't write a book's components). */
     private BookText bookText = BookText.PAPER;
@@ -823,6 +828,17 @@ public class WerewolfGame extends AbstractGame implements Listener {
             bar.removePlayer(online);
             map.show(online);
         }
+    }
+
+    /**
+     * A player who is offline when they're kicked or the game ends is shown on Dynmap again at their next join, as
+     * GeoGuessr's players are (R35 g): every player of the game is hidden there. What the game held for them already
+     * went back when they quit, so no item is owed.
+     */
+    @Override
+    protected void oweToAbsent(UUID player) {
+        MapVisibility shownAgain = map;
+        MiniGamesPlugin.getPluginInstance().snapshots().oweBeforeRestore(player, shownAgain::show);
     }
 
     public Set<String> getRoleNames(){

@@ -28,10 +28,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
@@ -184,8 +186,9 @@ public abstract class AbstractGame {
         for(Player player: getOnlinePlayers()) {
             removePlayer(player);
         }
-        // players who are offline now: their snapshot waits for their next join
+        // players who are offline now: their snapshot, and what the game still holds for them, wait for their next join
         for(UUID player: new ArrayList<>(players)) {
+            oweToAbsent(player);
             MiniGamesPlugin.getPluginInstance().snapshots().restoreOrOwe(player);
         }
         PluginData.removeGame(this);
@@ -354,10 +357,21 @@ public abstract class AbstractGame {
                 if(!PlayerUtil.isSame(onlinePlayer,manager)) {
                     onlinePlayer.setScoreboard(Bukkit.getServer().getScoreboardManager().getMainScoreboard());
                 }
+            } else {
+                oweToAbsent(player.getUniqueId());
             }
             // the player is out of the game, so its game mode and flight rules no longer apply
             MiniGamesPlugin.getPluginInstance().snapshots().restoreOrOwe(player.getUniqueId());
         }
+    }
+
+    /**
+     * The game lets go of a player who is offline: a kick, or the game's end. What it still holds or changed for them
+     * that only an online player can be given back is owed with their snapshot, through
+     * {@link com.mcmiddleearth.minigames.core.SnapshotStore#oweBeforeRestore}, for their next join (R35 f, g). Called
+     * just before their snapshot is owed. Nothing by default.
+     */
+    protected void oweToAbsent(UUID player) {
     }
     
     public boolean isBanned(OfflinePlayer player) {
@@ -557,13 +571,29 @@ public abstract class AbstractGame {
         player.openInventory(inv);
     }
 
+    /**
+     * The game whose Switchables screen is the top of the view, if any. Clicks and drags reach the screen through it,
+     * whoever looks at it: a manager who left the player list still manages, and a screen left open after its game
+     * ended stays inert.
+     */
+    public static Optional<AbstractGame> switchablesShownIn(InventoryView view) {
+        Inventory top = view.getTopInventory();
+        return top != null && top.getHolder() instanceof SwitchablesHolder holder
+                ? Optional.of(holder.game) : Optional.empty();
+    }
+
+    /**
+     * A click while this game's Switchables screen is open. Every such click is cancelled, so no item moves into the
+     * screen or out of it, the player's own included, as on Werewolf's role screens (R35 q); only a book of the
+     * screen toggles its switch, and only while the game runs.
+     */
     public void onClick(InventoryClickEvent event){
         if(!(event.getInventory().getHolder() instanceof SwitchablesHolder holder) || holder.game != this) return;
+        event.setCancelled(true);
         Player player = (Player) event.getWhoClicked();
         ItemStack current = event.getCurrentItem();
         ClickType click = event.getClick();
-        if(current == null) return;
-        event.setCancelled(true);
+        if(current == null || hasEnded()) return;
         Switch sw = event.getClickedInventory() == event.getInventory() ? holder.slots.get(event.getSlot()) : null;
         if(click == ClickType.LEFT && sw != null && current.getType() == Material.BOOK){
             applySwitch(sw,true);
@@ -574,6 +604,13 @@ public abstract class AbstractGame {
         }else if(click == ClickType.LEFT && current.getType() == Material.SLIME_BALL){
             player.closeInventory();
             sendSwitchesChangedMessage(player);
+        }
+    }
+
+    /** No drag puts anything into this game's Switchables screen, where a manager's own item would be lost (R35 q). */
+    public void onDrag(InventoryDragEvent event) {
+        if(event.getView().getTopInventory().getHolder() instanceof SwitchablesHolder holder && holder.game == this) {
+            event.setCancelled(true);
         }
     }
 

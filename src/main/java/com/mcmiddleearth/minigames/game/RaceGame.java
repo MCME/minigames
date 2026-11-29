@@ -241,15 +241,32 @@ public class RaceGame extends AbstractGame {
         boolean racer = isInGame(player);
         UUID id = player.getUniqueId();
         Player online = Bukkit.getPlayer(id);
-        ItemStack helmet = takenHelmets.remove(id);
-        if(racer && helmet != null && online != null) {
-            putHelmetBack(online, helmet);
+        if(racer && online != null) {
+            ItemStack helmet = takenHelmets.remove(id);
+            if(helmet != null) {
+                putHelmetBack(online, helmet);
+            }
         }
-        super.removePlayer(player);
+        super.removePlayer(player);   // a racer who is offline: see oweToAbsent
+        takenHelmets.remove(id);
         savesLeft.remove(id);
         savePoints.remove(id);
         if(racer && steady && online != null) {
             showCage(online, false);
+        }
+    }
+
+    /**
+     * A racer who is offline when they are kicked or the race ends: the helmet taken at the start is owed with their
+     * snapshot, and goes back on the head when they next join, just before the snapshot is restored, as it would
+     * have on leaving. The snapshot then moves it into the inventory if it isn't the helmet they joined with (R35 f).
+     * The earlier code dropped it with the game.
+     */
+    @Override
+    protected void oweToAbsent(UUID player) {
+        ItemStack helmet = takenHelmets.remove(player);
+        if(helmet != null) {
+            plugin.snapshots().oweBeforeRestore(player, rejoined -> putHelmetBack(rejoined, helmet));
         }
     }
 

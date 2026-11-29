@@ -726,6 +726,59 @@ class RaceGameTest extends MiniGamesTest {
         assertEquals(1, count(p.getInventory(), Material.GOLDEN_HELMET));
     }
 
+    /** A racer who joins with the Lid, wears the Cap at the start, which takes it, and then logs off. */
+    private RecordingPlayer racerWhoseCapWasTakenAndWhoLeft(RecordingPlayer manager) {
+        raceSetByHand(manager, "r1", TRACK_X);
+        run(manager, "game ready");
+        RecordingPlayer p = racer("P1");
+        RecordingPlayer p2 = racer("P2");
+        p.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        run(p, "game join r1");
+        run(p2, "game join r1");
+        p.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));
+        startAndGo(manager);
+        assertNull(nameOf(p.getInventory().getHelmet()), "the start takes the Cap");
+        p.disconnect();
+        return p;
+    }
+
+    private void assertBothHelmetsBack(RecordingPlayer p) {
+        assertEquals("Lid", nameOf(p.getInventory().getHelmet()), "the helmet worn at join is back on the head");
+        assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1),
+                "the Cap taken at the start is in the inventory");
+        assertEquals(1, count(p.getInventory(), Material.GOLDEN_HELMET), "one Cap");
+        assertEquals(1, count(p.getInventory(), Material.IRON_HELMET), "one Lid");
+        assertFalse(p.hasPotionEffect(PotionEffectType.INVISIBILITY));
+    }
+
+    /**
+     * R35 (f): a racer who is offline when they're kicked gets the helmet the start took back at their next join, as
+     * leaving would have given it: through the snapshot's displaced-item path, so here the Cap goes into the
+     * inventory and the Lid they joined with onto the head. The earlier code dropped the Cap with the race.
+     */
+    @Test
+    void anOfflineRacerKickedGetsTheTakenHelmetBackOnRejoin() {
+        RecordingPlayer manager = racer("Mgr");
+        RecordingPlayer p = racerWhoseCapWasTakenAndWhoLeft(manager);
+
+        run(manager, "game kick P1");
+        server.addPlayer(p);
+
+        assertBothHelmetsBack(p);
+    }
+
+    /** R35 (f): the same for a racer who is away when the race ends. */
+    @Test
+    void aRacerAwayAtTheEndGetsTheTakenHelmetBackOnRejoin() {
+        RecordingPlayer manager = racer("Mgr");
+        RecordingPlayer p = racerWhoseCapWasTakenAndWhoLeft(manager);
+
+        run(manager, "game end");
+        server.addPlayer(p);
+
+        assertBothHelmetsBack(p);
+    }
+
     @Test
     void tpcpTeleportsOnceToTheLastCheckpoint() {
         RecordingPlayer manager = racer("Mgr");

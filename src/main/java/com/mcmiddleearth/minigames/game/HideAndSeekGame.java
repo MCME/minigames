@@ -89,7 +89,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     private final BossBar bar;
 
     /** What the game does to the Dynmap map; a test replaces it to see the calls (Dynmap is absent in tests). */
-    private MapVisibility map = MapVisibility.DYNMAP;
+    private MapVisibility map = MiniGamesPlugin.getPluginInstance().mapVisibility();
 
     void setMapVisibility(MapVisibility map) {
         this.map = map;

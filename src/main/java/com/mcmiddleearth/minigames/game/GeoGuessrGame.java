@@ -17,7 +17,6 @@ import com.mcmiddleearth.minigames.input.TextAnswers;
 import com.mcmiddleearth.minigames.scoreboard.GeoGuessrGameScoreboard;
 import com.mcmiddleearth.minigames.text.LegacyText;
 import com.mcmiddleearth.minigames.text.Messages;
-import com.mcmiddleearth.pluginutil.DynmapUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -108,6 +107,13 @@ public class GeoGuessrGame extends AbstractGame {
 
     /** The plugin this game runs in. Callbacks use it, never the static instance, which is null after a disable. */
     private final MiniGamesPlugin plugin = MiniGamesPlugin.getPluginInstance();
+
+    /** What the game does to the Dynmap map; a test replaces it to see the calls (Dynmap is absent in tests). */
+    private MapVisibility map = plugin.mapVisibility();
+
+    void setMapVisibility(MapVisibility map) {
+        this.map = map;
+    }
 
     private BossBar bar;
 
@@ -308,11 +314,12 @@ public class GeoGuessrGame extends AbstractGame {
         return true;
     }
 
+    /** The player is hidden on Dynmap for the whole game: the map would give the place away. */
     @Override
     public void addPlayer(Player player){
         super.addPlayer(player);
         board().addPlayer(player.getName());
-        DynmapUtil.hide(player);
+        map.hide(player);
         bar.addPlayer(player);
     }
 
@@ -322,10 +329,20 @@ public class GeoGuessrGame extends AbstractGame {
         super.removePlayer(player);
         Player online = Bukkit.getPlayer(player.getUniqueId());
         if (online != null) {
-            DynmapUtil.show(online);
+            map.show(online);
             bar.removePlayer(online);
         }
         cancelGuessOf(player.getUniqueId(), false);
+    }
+
+    /**
+     * A player who is offline when they're kicked or the game ends is shown on Dynmap again at their next join (R35 g):
+     * showing needs an online player, and Dynmap keeps its hidden list across restarts.
+     */
+    @Override
+    protected void oweToAbsent(UUID player) {
+        MapVisibility shownAgain = map;
+        plugin.snapshots().oweBeforeRestore(player, shownAgain::show);
     }
 
     /** A quit cancels the player's guess, as Paper's quit abandoned their conversation in 2.6.3. */

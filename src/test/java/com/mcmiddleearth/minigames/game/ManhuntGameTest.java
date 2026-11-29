@@ -1382,4 +1382,30 @@ class ManhuntGameTest extends MiniGamesTest {
             }
         }
     }
+
+    /**
+     * R35 (g), checked: a hider who quits counts as found and is shown on Dynmap before they go, while still online,
+     * as are the leather and the skull given back then. So no player is hidden on the map while away, and a kick or
+     * the end while they are away owes them nothing.
+     */
+    @Test
+    void aHiderWhoQuitsIsShownOnTheMapBeforeGoingOffline() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        ManhuntGame game = gameWith("g1", m, a, b, c);
+        MapLog map = watchMap(game);
+        run(m, "game hunter B");
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+
+        a.disconnect();
+
+        assertTrue(map.shown.contains("A"));
+        assertFalse(game.isHiddenPlayer(a.getUniqueId()));
+        run(m, "game kick A");
+        run(m, "game end");
+        assertEquals(1, map.shown.stream().filter("A"::equals).count(), "shown once, when A quit");
+    }
 }

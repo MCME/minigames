@@ -5,9 +5,11 @@ import org.bukkit.entity.Player;
 
 /**
  * What a game does to the Dynmap map when it hides a player. The games go through PluginUtils' {@link DynmapUtil},
- * which does nothing when Dynmap is absent; a test replaces it to see the calls, since Dynmap is absent in tests.
+ * which does nothing when Dynmap is absent but logs "Dynmap not found" on every call. The plugin hands each new game
+ * its {@link com.mcmiddleearth.minigames.MiniGamesPlugin#mapVisibility()}; the tests, where Dynmap is absent, replace
+ * it to see the calls or to keep that line out of their output.
  */
-interface MapVisibility {
+public interface MapVisibility {
 
     void hide(Player player);
 

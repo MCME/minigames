@@ -19,6 +19,7 @@ import com.mcmiddleearth.minigames.input.DialogPort;
 import com.mcmiddleearth.minigames.input.DialogTracker;
 import com.mcmiddleearth.minigames.input.Forms;
 import com.mcmiddleearth.minigames.input.PaperDialogPort;
+import com.mcmiddleearth.minigames.game.MapVisibility;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import com.mcmiddleearth.minigames.quizQuestion.QuestionForms;
 import com.mcmiddleearth.minigames.listener.GuidebookListener;
@@ -52,6 +53,7 @@ public class MiniGamesPlugin extends JavaPlugin{
     private final Announcer announcer = new Announcer(this);
     private HighscoreStore highscores;
     private DialogPort dialogs = new PaperDialogPort(this);
+    private MapVisibility mapVisibility = MapVisibility.DYNMAP;
     private final DialogTracker dialogTracker = new DialogTracker(this::dialogs, messages, this::getLogger);
     private final ChatGuard chatGuard = new ChatGuard();
     private final GeoGuessrSignBackup geoSignBackup = new GeoGuessrSignBackup();
@@ -186,6 +188,16 @@ public class MiniGamesPlugin extends JavaPlugin{
     /** Tests swap in a fake port, because MockBukkit can't build dialogs. */
     public void setDialogPortForTests(DialogPort port) {
         this.dialogs = port;
+    }
+
+    /** What a game made from now on does to the Dynmap map: Dynmap through PluginUtils on a server. */
+    public MapVisibility mapVisibility() {
+        return mapVisibility;
+    }
+
+    /** Tests swap in their own, because Dynmap is absent there. */
+    public void setMapVisibilityForTests(MapVisibility mapVisibility) {
+        this.mapVisibility = mapVisibility;
     }
 
     /** What MiniGames last showed each player, so it only ever closes its own dialog. */

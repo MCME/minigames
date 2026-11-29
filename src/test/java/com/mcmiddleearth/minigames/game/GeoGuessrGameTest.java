@@ -1235,6 +1235,29 @@ class GeoGuessrGameTest extends MiniGamesTest {
                 "the same place in another world is left alone");
     }
 
+    // ---------------------------------------------------------------- the map
+
+    /**
+     * R35 (g): GeoGuessr hides its players on Dynmap for the whole game. One who is offline when they're kicked, or
+     * when the game ends, is shown again at their next join: showing needs an online player, and Dynmap keeps its
+     * hidden list across restarts.
+     */
+    @Test
+    void playersOfflineAtTheKickOrTheEndAreShownOnTheMapAtRejoin() throws Exception {
+        start();
+        MapLog map = MapLog.watch(game);
+        p1.disconnect();
+        p2.disconnect();
+
+        run(host, "game kick P1");
+        run(host, "game end");
+        assertEquals(List.of("Host"), map.shown, "only the host was there to be shown");
+        server.addPlayer(p1);
+        server.addPlayer(p2);
+
+        assertEquals(List.of("Host", "P1", "P2"), map.shown);
+    }
+
     // ---------------------------------------------------------------- files
 
     @Test

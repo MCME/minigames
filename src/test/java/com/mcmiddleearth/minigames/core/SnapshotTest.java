@@ -434,4 +434,62 @@ class SnapshotTest extends MiniGamesTest {
         game.removePlayer(p);
         assertEquals(GameMode.CREATIVE, p.getGameMode(), "the game's listener no longer sees the player");
     }
+
+    /** A player whose compass can't be set, as Paper may refuse a target in a world that is going away. */
+    private static final class StuckCompass extends PlayerMock {
+        boolean stuck = false;
+
+        StuckCompass(org.mockbukkit.mockbukkit.ServerMock server, String name) {
+            super(server, name, java.util.UUID.randomUUID());
+        }
+
+        @Override
+        public void setCompassTarget(org.bukkit.Location location) {
+            if (stuck) {
+                throw new IllegalArgumentException("World unloaded");
+            }
+            super.setCompassTarget(location);
+        }
+    }
+
+    /**
+     * R35 (e): a race points the compass into its own world; when that world is no longer loaded at the restore (a
+     * Multiverse unload), the compass points at the spawn of the world the player is in, its default, and the rest is
+     * restored all the same.
+     */
+    @Test
+    void aCompassTargetInAWorldNoLongerLoadedPointsAtTheSpawn() {
+        PlayerMock p = player("P1");
+        org.mockbukkit.mockbukkit.world.WorldMock race = server.addSimpleWorld("raceworld");
+        p.setCompassTarget(new org.bukkit.Location(race, 100, 64, 100));
+        dress(p);
+        PlayerSnapshot snapshot = PlayerSnapshot.take(p, Set.of());
+        scramble(p);
+        p.setCompassTarget(p.getWorld().getSpawnLocation().add(5, 0, 5));
+        server.removeWorld(race);
+
+        snapshot.restore(p);
+
+        assertDressed(p);
+        assertEquals(p.getWorld().getSpawnLocation(), p.getCompassTarget());
+    }
+
+    /**
+     * R35 (e): the compass is set last, so a restore that fails there has already put back everything else. 2.6.3
+     * had no restore; the 3.0 one set the compass before the game mode and the flight.
+     */
+    @Test
+    void aCompassThatCannotBeSetLeavesNothingElseHalfRestored() {
+        StuckCompass p = new StuckCompass(server, "P1");
+        server.addPlayer(p);
+        p.setLocation(server.getWorld("world").getSpawnLocation());
+        dress(p);
+        PlayerSnapshot snapshot = PlayerSnapshot.take(p, Set.of());
+        scramble(p);
+        p.stuck = true;
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> snapshot.restore(p));
+
+        assertDressed(p);
+    }
 }
