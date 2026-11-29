@@ -1,0 +1,116 @@
+name: build
+
+on:
+  push:
+    branches: [master, development, reactivateBackendQuiz, 'modernisation/**']
+    # Releases are tagged v<version>, like v3.0.0
+    tags: ['v*']
+  pull_request:
+
+# The build only reads the repository. The release job below raises this for itself.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          # paper-api 26.2 is Java 25 bytecode, and the pom compiles with release 25.
+          java-version: '25'
+          cache: maven
+
+      - name: Read the version from the pom
+        id: version
+        run: |
+          version=$(mvn -B -q -ntp org.apache.maven.plugins:maven-help-plugin:3.5.2:evaluate -Dexpression=project.version -DforceStdout)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Checks that need no build sit ahead of it, so a bad tag fails fast.
+      - name: Check that the tag matches the pom version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if [ "v${{ steps.version.outputs.version }}" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match pom version ${{ steps.version.outputs.version }}"
+            exit 1
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          mkdir -p target
+          awk -v ver="$ver" '/^## \[/{p = ($2 == "[" ver "]")} p' CHANGELOG.md > target/release-notes.md
+          # Also catches a section still headed "Unreleased", or a missing one (empty file)
+          if ! head -n 1 target/release-notes.md | grep -qE '^## \[[^]]+\] — [0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+            echo "::error::CHANGELOG.md needs a dated section for $ver, headed '## [$ver] — YYYY-MM-DD'"
+            exit 1
+          fi
+
+      # Compiles, runs the JUnit/MockBukkit/ArchUnit suite and builds the jar.
+      - name: Build and test
+        run: mvn -B -ntp verify
+
+      # The build must never pull org.bukkit:bukkit (it is flagged by antivirus and clashes with paper-api).
+      - name: Check the dependency tree
+        run: |
+          mvn -B -ntp -q dependency:tree -DoutputFile=target/deps.txt
+          if grep -q "org.bukkit:bukkit" target/deps.txt; then
+            echo "::error::org.bukkit:bukkit is in the dependency tree"
+            grep "org.bukkit:bukkit" target/deps.txt
+            exit 1
+          fi
+
+      # Prod fetches the jar with `gh release download` and checks it with `sha256sum -c`.
+      - name: Checksum the jar
+        run: |
+          jar="target/MiniGames-${{ steps.version.outputs.version }}.jar"
+          if [ ! -f "$jar" ]; then
+            echo "::error::$jar was not built"
+            exit 1
+          fi
+          (cd target && sha256sum "$(basename "$jar")" > "$(basename "$jar").sha256")
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: MiniGames-${{ steps.version.outputs.version }}
+          path: |
+            target/MiniGames-${{ steps.version.outputs.version }}.jar
+            target/MiniGames-${{ steps.version.outputs.version }}.jar.sha256
+            target/release-notes.md
+          # release-notes.md exists on tag runs only
+          if-no-files-found: warn
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+  # Its own job, so the build job stays read-only.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the jar
+        uses: actions/download-artifact@v8
+        with:
+          name: MiniGames-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/MiniGames-${{ needs.build.outputs.version }}.jar" \
+            "dist/MiniGames-${{ needs.build.outputs.version }}.jar.sha256" \
+            --title "MiniGames ${{ needs.build.outputs.version }}" \
+            --notes-file dist/release-notes.md
