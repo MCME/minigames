@@ -1,0 +1,106 @@
+# Synthetic Werewolf roles in the shape of prod's werewolfConfig.yml: 105 entries, no prod data.
+'0': {name: Thief, description: "Plays by their own rules.<br>Thief: wins alone, or not at all.", category: Other}
+'1': {name: Pack Leader, description: "Wakes with the wolves.<br>The Pack Leader picks a victim with the pack.", category: Wolf}
+'2': {name: Baker, description: "Sleeps at night.<br>The Baker wins with the village: find the wolves!", category: Village}
+'3': {name: Silver Back, description: "Wakes with the wolves.<br>The Silver Back picks a victim with the pack.", category: Wolf}
+'4': {name: Teeth of Winter, description: "Wakes with the wolves.<br>The Teeth of Winter picks a victim with the pack.", category: Wolf}
+'5': {name: The Yule Goat, description: "Plays by their own rules.<br>The Yule Goat: wins alone, or not at all.", category: Other}
+'6': {name: Gingerbread Man, description: "Plays by their own rules.<br>Gingerbread Man: wins alone, or not at all.", category: Other}
+'7': {name: Lamplighter, description: "Sleeps at night.<br>The Lamplighter wins with the village: find the wolves!", category: Village}
+'8': {name: Gardener, description: "Sleeps at night.<br>The Gardener wins with the village: find the wolves!", category: Village}
+'9': {name: Young Wolf, description: "Wakes with the wolves.<br>The Young Wolf picks a victim with the pack.", category: Wolf}
+'10': {name: Twin Wolves, description: "Wakes with the wolves.<br>The Twin Wolves picks a victim with the pack.", category: Wolf}
+'11': {name: Dire Hound, description: "Wakes with the wolves.<br>The Dire Hound picks a victim with the pack.", category: Wolf}
+'12': {name: Frost Giant, description: "Plays by their own rules.<br>Frost Giant: wins alone, or not at all.", category: Other}
+'13': {name: Puppeteer, description: "Plays by their own rules.<br>Puppeteer: wins alone, or not at all.", category: Other}
+'14': {name: Winter Wolf, description: "Wakes with the wolves.<br>The Winter Wolf picks a victim with the pack.", category: Wolf}
+'15': {name: Blacksmith, description: "Sleeps at night.<br>The Blacksmith wins with the village: find the wolves!", category: Village}
+'16': {name: Lone Fang, description: "Wakes with the wolves.<br>The Lone Fang picks a victim with the pack.", category: Wolf}
+'17': {name: Lantern Keeper, description: "Plays by their own rules.<br>Lantern Keeper: wins alone, or not at all.", category: Other}
+'18': {name: Tailor, description: "Sleeps at night.<br>The Tailor wins with the village: find the wolves!", category: Village}
+'19': {name: Farmer, description: "Sleeps at night.<br>The Farmer wins with the village: find the wolves!", category: Village}
+'20': {name: Miller, description: "Sleeps at night.<br>The Miller wins with the village: find the wolves!", category: Village}
+'21': {name: Night Watch, description: "Sleeps at night.<br>The Night Watch wins with the village: find the wolves!", category: Village}
+'22': {name: Cobbler, description: "Sleeps at night.<br>The Cobbler wins with the village: find the wolves!", category: Village}
+'23': {name: Shadow Wolf, description: "Wakes with the wolves.<br>The Shadow Wolf picks a victim with the pack.", category: Wolf}
+'24': {name: Ferryman, description: "Sleeps at night.<br>The Ferryman wins with the village: find the wolves!", category: Village}
+'25': {name: Wolf Sorcerer, description: "Wakes with the wolves.<br>The Wolf Sorcerer picks a victim with the pack.", category: Wolf}
+'26': {name: Fisher, description: "Sleeps at night.<br>The Fisher wins with the village: find the wolves!", category: Village}
+'27': {name: Miner, description: "Sleeps at night.<br>The Miner wins with the village: find the wolves!", category: Village}
+'28': {name: Beekeeper, description: "Sleeps at night.<br>The Beekeeper wins with the village: find the wolves!", category: Village}
+'29': {name: Brewer, description: "Sleeps at night.<br>The Brewer wins with the village: find the wolves!", category: Village}
+'30': {name: Weaver, description: "Sleeps at night.<br>The Weaver wins with the village: find the wolves!", category: Village}
+'31': {name: Hunter's Wolf, description: "Wakes with the wolves.<br>The Hunter's Wolf picks a victim with the pack.", category: Wolf}
+'32': {name: Cooper, description: "Sleeps at night.<br>The Cooper wins with the village: find the wolves!", category: Village}
+'33': {name: Cook, description: "Sleeps at night.<br>The Cook wins with the village: find the wolves!", category: Village}
+'34': {name: Masked Stranger, description: "Plays by their own rules.<br>Masked Stranger: wins alone, or not at all.", category: Other}
+'35': {name: Gift Bringer, description: "Plays by their own rules.<br>Gift Bringer: wins alone, or not at all.", category: Other}
+'36': {name: Town Crier, description: "Sleeps at night.<br>The Town Crier wins with the village: find the wolves!", category: Village}
+'37': {name: Mimic, description: "Plays by their own rules.<br>Mimic: wins alone, or not at all.", category: Other}
+'38': {name: Snow Wolf, description: "Wakes with the wolves.<br>The Snow Wolf picks a victim with the pack.", category: Wolf}
+'39': {name: Wolf Seer, description: "Wakes with the wolves.<br>The Wolf Seer picks a victim with the pack.", category: Wolf}
+'40': {name: Dreamer, description: "Plays by their own rules.<br>Dreamer: wins alone, or not at all.", category: Other}
+'41': {name: Shepherd, description: "Sleeps at night.<br>The Shepherd wins with the village: find the wolves!", category: Village}
+'42': {name: The Old Wolf, description: "Wakes with the wolves.<br>The The Old Wolf picks a victim with the pack.", category: Wolf}
+'43': {name: Innkeeper, description: "Sleeps at night.<br>The Innkeeper wins with the village: find the wolves!", category: Village}
+'44': {name: Lord of Misrule, description: "Plays by their own rules.<br>Lord of Misrule: wins alone, or not at all.", category: Other}
+'45': {name: Bard, description: "Sleeps at night.<br>The Bard wins with the village: find the wolves!", category: Village}
+'46': {name: Reindeer Rider, description: "Plays by their own rules.<br>Reindeer Rider: wins alone, or not at all.", category: Other}
+'47': {name: Mistletoe Spirit, description: "Plays by their own rules.<br>Mistletoe Spirit: wins alone, or not at all.", category: Other}
+'48': {name: Healer, description: "Sleeps at night.<br>The Healer wins with the village: find the wolves!", category: Village}
+'49': {name: Oracle, description: "Sleeps at night.<br>The Oracle wins with the village: find the wolves!", category: Village}
+'50': {name: Red Fang, description: "Wakes with the wolves.<br>The Red Fang picks a victim with the pack.", category: Wolf}
+'51': {name: Wolfsbane Witch, description: "Wakes with the wolves.<br>The Wolfsbane Witch picks a victim with the pack.", category: Wolf}
+'52': {name: Woodcutter, description: "Sleeps at night.<br>The Woodcutter wins with the village: find the wolves!", category: Village}
+'53': {name: Timber Wolf, description: "Wakes with the wolves.<br>The Timber Wolf picks a victim with the pack.", category: Wolf}
+'54': {name: Fletcher, description: "Sleeps at night.<br>The Fletcher wins with the village: find the wolves!", category: Village}
+'55': {name: Stable Boy, description: "Sleeps at night.<br>The Stable Boy wins with the village: find the wolves!", category: Village}
+'56': {name: Ranger, description: "Sleeps at night.<br>The Ranger wins with the village: find the wolves!", category: Village}
+'57': {name: Jeweller, description: "Sleeps at night.<br>The Jeweller wins with the village: find the wolves!", category: Village}
+'58': {name: Tanner, description: "Sleeps at night.<br>The Tanner wins with the village: find the wolves!", category: Village}
+'59': {name: Pup, description: "Wakes with the wolves.<br>The Pup picks a victim with the pack.", category: Wolf}
+'60': {name: Cartographer, description: "Sleeps at night.<br>The Cartographer wins with the village: find the wolves!", category: Village}
+'61': {name: Arctic Wolf, description: "Wakes with the wolves.<br>The Arctic Wolf picks a victim with the pack.", category: Wolf}
+'62': {name: Candlemaker, description: "Sleeps at night.<br>The Candlemaker wins with the village: find the wolves!", category: Village}
+'63': {name: Fortune Teller, description: "Plays by their own rules.<br>Fortune Teller: wins alone, or not at all.", category: Other}
+'64': {name: Teacher, description: "Sleeps at night.<br>The Teacher wins with the village: find the wolves!", category: Village}
+'65': {name: Tinker, description: "Sleeps at night.<br>The Tinker wins with the village: find the wolves!", category: Village}
+'66': {name: Scribe, description: "Sleeps at night.<br>The Scribe wins with the village: find the wolves!", category: Village}
+'67': {name: Mayor, description: "Sleeps at night.<br>The Mayor wins with the village: find the wolves!", category: Village}
+'68': {name: Night Owl, description: "Plays by their own rules.<br>Night Owl: wins alone, or not at all.", category: Other}
+'69': {name: Howler, description: "Wakes with the wolves.<br>The Howler picks a victim with the pack.", category: Wolf}
+'70': {name: Twin Shadow, description: "Plays by their own rules.<br>Twin Shadow: wins alone, or not at all.", category: Other}
+'71': {name: Q.T, description: "Sleeps at night.<br>The Q.T wins with the village: find the wolves!", category: Village}
+'72': {name: Watchman, description: "Sleeps at night.<br>The Watchman wins with the village: find the wolves!", category: Village}
+'73': {name: Village Fool, description: "Sleeps at night.<br>The Village Fool wins with the village: find the wolves!", category: Village}
+'74': {name: Merchant, description: "Sleeps at night.<br>The Merchant wins with the village: find the wolves!", category: Village}
+'75': {name: Chimney Sweep, description: "Plays by their own rules.<br>Chimney Sweep: wins alone, or not at all.", category: Other}
+'76': {name: Carol Leader, description: "Plays by their own rules.<br>Carol Leader: wins alone, or not at all.", category: Other}
+'77': {name: The Twins, description: "Sleeps at night.<br>The The Twins wins with the village: find the wolves!", category: Village}
+'78': {name: Wanderer, description: "Plays by their own rules.<br>Wanderer: wins alone, or not at all.", category: Other}
+'79': {name: Alpha Wolf, description: "Wakes with the wolves.<br>The Alpha Wolf picks a victim with the pack.", category: Wolf}
+'80': {name: Village Elder, description: "Sleeps at night.<br>The Village Elder wins with the village: find the wolves!", category: Village}
+'81': {name: Pilgrim, description: "Plays by their own rules.<br>Pilgrim: wins alone, or not at all.", category: Other}
+'82': {name: Ghosts of Winter, description: "Plays by their own rules.<br>Ghosts of Winter: wins alone, or not at all.", category: Other}
+'83': {name: Night Prowler, description: "Wakes with the wolves.<br>The Night Prowler picks a victim with the pack.", category: Wolf}
+'84': {name: Seer, description: "Sleeps at night.<br>The Seer wins with the village: find the wolves!", category: Village}
+'85': {name: Smith's Apprentice, description: "Sleeps at night.<br>The Smith's Apprentice wins with the village: find the wolves!", category: Village}
+'86': {name: Gravedigger, description: "Sleeps at night.<br>The Gravedigger wins with the village: find the wolves!", category: Village}
+'87': {name: Villager, description: "Sleeps at night.<br>The Villager wins with the village: find the wolves!", category: Village}
+'88': {name: Grey Pelt, description: "Wakes with the wolves.<br>The Grey Pelt picks a victim with the pack.", category: Wolf}
+'89': {name: Storm Wolf, description: "Wakes with the wolves.<br>The Storm Wolf picks a victim with the pack.", category: Wolf}
+'90': {name: Potter, description: "Sleeps at night.<br>The Potter wins with the village: find the wolves!", category: Village}
+'91': {name: Moon Howler, description: "Wakes with the wolves.<br>The Moon Howler picks a victim with the pack.", category: Wolf}
+'92': {name: Den Guard, description: "Wakes with the wolves.<br>The Den Guard picks a victim with the pack.", category: Wolf}
+'93': {name: Snow Queen, description: "Wakes first on a winter night.<br>Freezes one player: they can´t vote the next day.<br>\"Cold hands, warm heart.\"", category: Other}
+'94': {name: Wolf Mother, description: "Wakes with the wolves.<br>The Wolf Mother picks a victim with the pack.", category: Wolf}
+'95': {name: Echo, description: "Plays by their own rules.<br>Echo: wins alone, or not at all.", category: Other}
+'96': {name: Hermit, description: "Plays by their own rules.<br>Hermit: wins alone, or not at all.", category: Other}
+'97': {name: Chandler, description: "Sleeps at night.<br>The Chandler wins with the village: find the wolves!", category: Village}
+'98': {name: Herbalist, description: "Sleeps at night.<br>The Herbalist wins with the village: find the wolves!", category: Village}
+'99': {name: Fang, description: "Wakes with the wolves.<br>The Fang picks a victim with the pack.", category: Wolf}
+'100': {name: The Black Wolf, description: "§cDangerous:§r eats a villager each night.<br>Knows the other wolves.", category: Wolf}
+'101': {name: Carpenter, description: "Sleeps at night.<br>The Carpenter wins with the village: find the wolves!", category: Village}
+'102': {name: Old Man Winter, description: "Plays by their own rules.<br>Old Man Winter: wins alone, or not at all.", category: Other}
+'103': {name: Mason, description: "Sleeps at night.<br>The Mason wins with the village: find the wolves!", category: Village}
+'104': {name: Blood Moon Wolf, description: "Wakes with the wolves.<br>The Blood Moon Wolf picks a victim with the pack.", category: Wolf}
