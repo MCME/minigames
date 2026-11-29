@@ -88,6 +88,24 @@ class SnapshotTest extends MiniGamesTest {
     }
 
     @Test
+    void endRestoresDisplayNameAndTabListName() {
+        AbstractGame game = create(player("M1"), "hide", "g1");
+        PlayerMock p = player("P1");
+        p.displayName(Component.text("Nick"));
+        p.playerListName(Component.text("ListNick"));
+
+        game.addPlayer(p);
+        p.displayName(Component.text("changed by the game"));
+        p.playerListName(Component.text("changed too"));
+        game.end(null);
+
+        assertEquals("Nick", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(p.displayName()));
+        assertEquals("ListNick", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(p.playerListName()));
+    }
+
+    @Test
     void endRestoresGameModeFlightArmourEffectsAndGlow() {
         AbstractGame game = create(player("M1"), "hide", "g1");
         PlayerMock p = player("P1");

@@ -1,5 +1,6 @@
 package com.mcmiddleearth.minigames.core;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -27,10 +28,13 @@ import java.util.UUID;
  * @param slots         the declared inventory slots, null for an empty one
  * @param compassTarget where the player's compasses pointed (a race points them at its checkpoints), or null when
  *                      the server had none for the player, which restores the world's spawn, the compass default
+ * @param displayName   the chat display name the player joined with (a nickname from another plugin), or null
+ * @param playerListName the tab list name the player joined with, or null
  */
 public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight, boolean flying,
                              ItemStack[] armour, Map<Integer, ItemStack> slots, Collection<PotionEffect> effects,
-                             boolean glowing, boolean invisible, boolean silent, Location compassTarget) {
+                             boolean glowing, boolean invisible, boolean silent, Location compassTarget,
+                             Component displayName, Component playerListName) {
 
     /** Records the player's state, with the given inventory slots. */
     public static PlayerSnapshot take(Player p, Set<Integer> slots) {
@@ -42,7 +46,8 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
         Location compass = p.getCompassTarget();
         return new PlayerSnapshot(p.getUniqueId(), p.getGameMode(), p.getAllowFlight(), p.isFlying(),
                 copyAll(inventory.getArmorContents()), kept, List.copyOf(p.getActivePotionEffects()),
-                p.isGlowing(), p.isInvisible(), p.isSilent(), compass == null ? null : compass.clone());
+                p.isGlowing(), p.isInvisible(), p.isSilent(), compass == null ? null : compass.clone(),
+                p.displayName(), p.playerListName());
     }
 
     /**
@@ -78,10 +83,21 @@ public record PlayerSnapshot(UUID player, GameMode gameMode, boolean allowFlight
         p.setInvisible(invisible);
         p.setSilent(silent);
         p.setCompassTarget(compassTarget != null ? compassTarget.clone() : p.getWorld().getSpawnLocation());
+        restoreNames(p);
         p.setGameMode(gameMode);
         // flight last: a game mode change can reset it
         p.setAllowFlight(allowFlight);
         p.setFlying(flying && allowFlight);
+    }
+
+    /** Puts the display name and the tab list name back as recorded. A name that was not recorded is left alone. */
+    public void restoreNames(Player p) {
+        if (displayName != null) {
+            p.displayName(displayName);
+        }
+        if (playerListName != null) {
+            p.playerListName(playerListName);
+        }
     }
 
     /** Takes every item a game marked out of the whole inventory, armour and off-hand included, and the cursor. */

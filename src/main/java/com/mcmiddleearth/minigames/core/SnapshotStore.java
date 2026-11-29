@@ -39,6 +39,14 @@ public final class SnapshotStore {
         }
     }
 
+    /** Puts back the display name and tab list name the player joined with, for a game that resets names mid-game. */
+    public void restoreNames(Player p) {
+        PlayerSnapshot snapshot = held.get(p.getUniqueId());
+        if (snapshot != null) {
+            snapshot.restoreNames(p);
+        }
+    }
+
     /** Restores a snapshot owed to the player, once. A snapshot of a game they are still in is not touched. */
     public void onJoin(Player p) {
         if (owed.remove(p.getUniqueId())) {

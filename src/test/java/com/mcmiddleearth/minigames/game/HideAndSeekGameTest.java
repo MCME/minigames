@@ -754,4 +754,128 @@ class HideAndSeekGameTest extends MiniGamesTest {
         assertFalse(g2.isSeeking(), "g2's own seeking time ran out");
         assertEquals(1, wins("hide.hide", m2.getUniqueId()), "g2's round went on and finished on its own");
     }
+
+    // ------------------------------------------------- fix round 1 (R38)
+
+    /** Records what the game does to the Dynmap map; Dynmap itself is absent in tests. */
+    private static final class MapLog implements HideAndSeekGame.MapVisibility {
+        final List<String> hidden = new ArrayList<>();
+        final List<String> shown = new ArrayList<>();
+
+        @Override
+        public void hide(Player player) {
+            hidden.add(player.getName());
+        }
+
+        @Override
+        public void show(Player player) {
+            shown.add(player.getName());
+        }
+
+        boolean visibleAgain(String name) {
+            return shown.contains(name);
+        }
+    }
+
+    private MapLog watchMap(HideAndSeekGame game) {
+        MapLog log = new MapLog();
+        game.setMapVisibility(log);
+        return log;
+    }
+
+    @Test
+    void leavingHiderIsShownOnDynmapAgain() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        HideAndSeekGame game = gameWith("g1", m, a, b, c);
+        MapLog map = watchMap(game);
+        run(m, "game seeker B");
+        run(m, "game hide 20 30 5");
+        ticks(2);
+        assertEquals(List.of("M", "A", "C"), map.hidden);
+
+        run(a, "game leave");
+        assertTrue(map.visibleAgain("A"), "a hider who leaves is shown again");
+
+        run(m, "game kick C");
+        assertTrue(map.visibleAgain("C"), "a kicked hider is shown again");
+    }
+
+    @Test
+    void endInAnyOrderShowsEveryHiderOnDynmap() {
+        for (String seekerName : List.of("M", "C")) {   // the seeker is removed first, then last
+            RecordingPlayer m = member(seekerName.equals("M") ? "M" : "M2", 0, 0);
+            RecordingPlayer a = member("A" + seekerName, 0, 0);
+            RecordingPlayer b = member("B" + seekerName, 0, 0);
+            RecordingPlayer c = member("C" + seekerName, 0, 0);
+            String game = "g" + seekerName;
+            HideAndSeekGame g = gameWith(game, m, a, b, c);
+            MapLog map = watchMap(g);
+            RecordingPlayer seeker = seekerName.equals("M") ? m : c;
+            run(m, "game seeker " + seeker.getName());
+            run(m, "game hide 20 30 5");
+            ticks(2);
+            startSeeking();
+            List<String> hiders = new ArrayList<>(map.hidden);
+            assertEquals(3, hiders.size());
+
+            run(m, "game end");
+
+            for (String hider : hiders) {
+                assertTrue(map.visibleAgain(hider), hider + " is on the map again (seeker " + seekerName + ")");
+            }
+        }
+    }
+
+    @Test
+    void nicknameSurvivesRoundEndAndGameEnd() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        a.displayName(Component.text("Aragorn"));
+        a.playerListName(Component.text("Strider"));
+        HideAndSeekGame game = hidingRound3(m, a, b);
+        startSeeking();
+        a.setLocation(at(6, 0));
+        m.setLocation(at(0, 6));
+        moveTo(b, at(5.5, 0));
+        moveTo(b, at(0, 5.5));
+        assertFalse(game.isSeeking(), "the round is over");
+
+        assertEquals("Aragorn", plain(a.displayName()), "the round end keeps the nickname");
+        assertEquals("Strider", plain(a.playerListName()));
+
+        run(m, "game end");
+
+        assertEquals("Aragorn", plain(a.displayName()));
+        assertEquals("Strider", plain(a.playerListName()));
+    }
+
+    private HideAndSeekGame hidingRound3(RecordingPlayer m, RecordingPlayer a, RecordingPlayer b) {
+        HideAndSeekGame game = gameWith("g1", m, a, b);
+        run(m, "game seeker B");
+        run(m, "game hide 20 30 5");
+        ticks(2);
+        return game;
+    }
+
+    @Test
+    void seekerCanWinAfterAHiderLeaves() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        HideAndSeekGame game = hidingRound3(m, a, b);
+        startSeeking();
+        run(a, "game leave");
+        run(m, "game hiddenlist");
+        assertEquals("[MiniGames] [M]", plainMessages(m).getLast(), "a hider who left is no longer hidden");
+        m.setLocation(at(0, 6));
+
+        moveTo(b, at(0, 5.5));
+
+        assertFalse(game.isSeeking());
+        assertEquals(1, wins("hide.seek", b.getUniqueId()), "the seeker found everybody who was left");
+    }
 }

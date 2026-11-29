@@ -53,8 +53,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * The seeker and the hiders are kept by UUID (fix 1.14), so the rules apply to the player who rejoined, and a seeker
  * who was offline when they were chosen can seek. The game hands out no items, so its snapshots hold no hotbar
  * slots. What it changes on a player is put back by the snapshot (fix 1.16): the game mode, flight, the seeker's
- * speed and the silence of the hiders. The game itself resets the display name of everybody at the end of a round,
- * as 2.6.3 did. Titles go out as Adventure titles with TitleUtil's times.
+ * speed and the silence of the hiders. The game itself puts back the display name everybody joined with at the end of a round (2.6.3 wiped
+ * nicknames). Titles go out as Adventure titles with TitleUtil's times.
  *
  * @author Eriol_Eandur
  */
@@ -85,6 +85,28 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     private BukkitTask seekTask, stopTask;
 
     private final BossBar bar;
+
+    /** What the game does to the Dynmap map; a test replaces it to see the calls (Dynmap is absent in tests). */
+    interface MapVisibility {
+        void hide(Player player);
+        void show(Player player);
+    }
+
+    private MapVisibility map = new MapVisibility() {
+        @Override
+        public void hide(Player player) {
+            DynmapUtil.hide(player);
+        }
+
+        @Override
+        public void show(Player player) {
+            DynmapUtil.show(player);
+        }
+    };
+
+    void setMapVisibility(MapVisibility map) {
+        this.map = map;
+    }
 
     public HideAndSeekGame(Player manager, String name) {
         super(manager, name, GameType.HIDE_AND_SEEK, new HideAndSeekGameScoreboard());
@@ -200,7 +222,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
             if(hidden.contains(player.getUniqueId())) {
                 unhidePlayer(player);
             }
-            player.displayName(Component.text(player.getName()));
+            MiniGamesPlugin.getPluginInstance().snapshots().restoreNames(player);
             forceTeleport(player,getWarp());
             //bar.removePlayer(player);
         }
@@ -218,7 +240,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
 
     private void hidePlayer(Player player) {
         hidden.add(player.getUniqueId());
-        DynmapUtil.hide(player);
+        map.hide(player);
         Team team = noCollisionTeam();
         team.addEntry(player.getName());
     }
@@ -227,7 +249,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         hidden.remove(player.getUniqueId());
         Team team = noCollisionTeam();
         team.removeEntry(player.getName());
-        DynmapUtil.show(player);
+        map.show(player);
         player.setSilent(false);
     }
 
@@ -252,6 +274,14 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         Player online = Bukkit.getPlayer(player.getUniqueId());
         if(online != null){
             bar.removePlayer(online);
+        }
+        // a hider who is out of the game is no longer hidden, so the seeker can still win the round
+        if(hidden.contains(player.getUniqueId())) {
+            hidden.remove(player.getUniqueId());
+            if(online != null) {
+                noCollisionTeam().removeEntry(online.getName());
+                map.show(online);
+            }
         }
         if(player.getUniqueId().equals(seeker)) {
             stop();
