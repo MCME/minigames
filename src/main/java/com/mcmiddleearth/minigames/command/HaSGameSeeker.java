@@ -6,7 +6,7 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.game.*;
-import com.mcmiddleearth.pluginutil.PlayerUtil;
+import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -44,8 +44,9 @@ public class HaSGameSeeker extends AbstractGameCommand{
 
     private void sendSeekerSetMessage(CommandSender cs, OfflinePlayer seeker) {
         messages().sendInfo(cs, seeker.getName() +" will be the next seeker.");
-        if(PlayerUtil.getOnlinePlayer(seeker)!=null)
-            messages().sendInfo(PlayerUtil.getOnlinePlayer(seeker), 
+        Player online = Bukkit.getPlayer(seeker.getUniqueId());
+        if(online!=null)
+            messages().sendInfo(online, 
                                         "You are assigned to be the next seeker.");
     }
 

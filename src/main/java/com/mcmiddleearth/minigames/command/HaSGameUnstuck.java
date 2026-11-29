@@ -50,7 +50,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                 if (!request.contains(player.getName())) {
                     moved.remove(player.getName());
 
-                    if (hasGame.getHiddenPlayers().contains(player)) {
+                    if (hasGame.isHiddenPlayer(player.getUniqueId())) {
                         messages().sendInfo(player, "You will get teleported back to the game warp in 10 seconds, don't move.");
                         request.add(player.getName());
                         requestGame.put(player.getName(), game);
@@ -63,7 +63,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                         }, 20 * 10);
                     }
 
-                    if (hasGame.getSeeker().equals(player)) {
+                    if (hasGame.isSeeker(player.getUniqueId())) {
                         messages().sendInfo(player, "You will get teleported back to the game warp in 5 seconds, don't move.");
                         request.add(player.getName());
                         requestGame.put(player.getName(), game);
@@ -92,7 +92,7 @@ public class HaSGameUnstuck extends AbstractGameCommand implements Listener {
                 .filter(HideAndSeekGame.class::isInstance).map(HideAndSeekGame.class::cast).orElse(null);
 
         if (hasGame != null && hasGame.isSeeking()) {
-            if (hasGame.getHiddenPlayers().contains(player) || hasGame.getSeeker().equals(player)) {
+            if (hasGame.isHiddenPlayer(player.getUniqueId()) || hasGame.isSeeker(player.getUniqueId())) {
                 if (!moved.contains(player.getName()) && request.contains(player.getName())) {
                     Location from = event.getFrom();
                     Location to = event.getTo();
