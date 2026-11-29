@@ -251,10 +251,9 @@ class SnapshotTest extends MiniGamesTest {
     void serverStopSchedulesNothingForSnapshots() {
         PlayerMock q = player("Q1");
         plugin.snapshots().take(q, Set.of());
-        long before = server.getScheduler().getPendingTasks().stream().filter(t -> t.getOwner() == plugin).count();
+        int before = nextTaskId();
         plugin.endAllGamesForShutdown();
-        long after = server.getScheduler().getPendingTasks().stream().filter(t -> t.getOwner() == plugin).count();
-        assertTrue(after <= before);
+        assertEquals(before + 1, nextTaskId(), "nothing is scheduled");
     }
 
     @Test

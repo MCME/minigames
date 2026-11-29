@@ -26,11 +26,11 @@ class MiniGamesShutdownTest extends MiniGamesTest {
         AbstractGame g1 = plugin.games().byName("g1").orElseThrow();
         g1.setStartTimer(30);
         g1.startCountdown();
-        long before = pending();
+        int before = nextTaskId();
 
         plugin.endAllGamesForShutdown();
 
-        assertTrue(pending() <= before, "pending tasks went from " + before + " to " + pending());
+        assertEquals(before + 1, nextTaskId(), "nothing is scheduled");
         assertEquals(0, pending(), "every game task died with its game");
         assertTrue(plugin.games().all().isEmpty());
     }

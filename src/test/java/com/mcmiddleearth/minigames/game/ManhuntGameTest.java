@@ -1089,12 +1089,13 @@ class ManhuntGameTest extends MiniGamesTest {
         b.getInventory().setItem(2, lunch);
         huntingRound(m, a, b, c);
         startSeeking();
-        long before = server.getScheduler().getPendingTasks().stream().filter(t -> t.getOwner() == plugin).count();
+        int before = nextTaskId();
 
         plugin.endAllGamesForShutdown();
 
-        long after = server.getScheduler().getPendingTasks().stream().filter(t -> t.getOwner() == plugin).count();
-        assertTrue(after <= before, "nothing new is scheduled");
+        // R35 (m): every task the scheduler makes takes the next id, so the next one shows whether any was made;
+        // a count of pending tasks can't, as the stop cancels the round's own
+        assertEquals(before + 1, nextTaskId(), "nothing is scheduled");
         assertOwnArmour(a, "A");
         assertEquals("Lunch", nameOf(b.getInventory().getItem(2)));
         for (RecordingPlayer p : List.of(m, a, b, c)) {
@@ -1291,7 +1292,9 @@ class ManhuntGameTest extends MiniGamesTest {
 
     /**
      * Found with fix 1.14's random pick: {@code /game hunter <n>} with hunters already chosen kept drawing players
-     * who were hunters already, for ever, on the main thread, once fewer were left than asked for.
+     * who were hunters already, for ever, on the main thread, once fewer were left than asked for. R35 (l): the pick
+     * is refused when it would leave nobody to hide, counting only the players who aren't hunters yet. Task 19's
+     * version of this test let 3 more be picked from the 2 left, so that everybody hunted.
      */
     @Test
     void randomHuntersNeverHangTheServer() {
@@ -1302,15 +1305,85 @@ class ManhuntGameTest extends MiniGamesTest {
         ManhuntGame game = gameWith("g1", m, a, b, c);
         run(m, "game hunter A");
         run(m, "game hunter B");
+        plainMessages(m);
+
+        assertFalse(org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(10),
+                () -> game.selectRandomHunter(3)), "only M and C are left to pick: 3 would leave nobody to hide");
+        assertEquals(List.of("[MiniGames] There needs to be at least 1 hunted player."), plainMessages(m));
+        run(m, "game hunterlist");
+        assertEquals("[MiniGames] [A, B]", plainMessages(m).getLast(), "nobody was picked");
 
         assertTrue(org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(10),
-                () -> game.selectRandomHunter(3)), "3 is fewer than the 4 players, as 2.6.3 asks");
-
+                () -> game.selectRandomHunter(1)), "one of M and C hunts, the other hides");
         plainMessages(m);
         run(m, "game hunterlist");
         String hunters = plainMessages(m).getLast();
-        assertEquals(4, hunters.split(",").length, "the two players left both hunt: " + hunters);
+        assertEquals(3, hunters.split(",").length, hunters);
         assertTrue(hunters.startsWith("[MiniGames] [A, B, "), hunters);
+    }
+
+    /**
+     * R35 (k): the hunt wins go to the hunters who are online when the round ends. A hunter chosen while away who is
+     * still away gets none; 2.6.3 cast them to a player there, threw, and recorded nothing for anyone.
+     */
+    @Test
+    void huntWinsGoOnlyToOnlineHunters() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        RecordingPlayer d = member("D", 0, 0);
+        ManhuntGame game = gameWith("g1", m, a, b, c, d);
+        d.disconnect();
+        run(m, "game hunter B");
+        run(m, "game hunter D");
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+        startSeeking();
+
+        findAll(m, a, b, c);
+
+        assertFalse(game.isSeeking(), "everybody was found");
+        assertEquals(1, wins("manhunt.hunt", b.getUniqueId()));
+        assertEquals(0, wins("manhunt.hunt", d.getUniqueId()), "D was away");
+    }
+
+    /** R35 (l): a round with no hunter online is refused; its hiders would hide from nobody. */
+    @Test
+    void aRoundWithNoOnlineHunterIsRefused() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        ManhuntGame game = gameWith("g1", m, a, b);
+        b.disconnect();
+        run(m, "game hunter B");
+        plainMessages(m);
+
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+
+        assertFalse(game.isHiding());
+        assertEquals(List.of("[MiniGames] There needs to be at least 1 online hunter."), plainMessages(m));
+        assertNull(effect(a, PotionEffectType.SPEED), "nobody was sent to hide");
+    }
+
+    /** R35 (l): a round where every player online hunts is refused, with 2.6.3's text: nobody would hide. */
+    @Test
+    void aRoundWithNoHiderIsRefused() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        ManhuntGame game = gameWith("g1", m, a);
+        run(m, "game hunter M");
+        run(m, "game hunter A");
+        plainMessages(m);
+
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+
+        assertFalse(game.isHiding());
+        assertEquals(List.of("[MiniGames] There needs to be at least 1 hunted player."), plainMessages(m));
+        ticks(40 * 20);
+        assertEquals(0, wins("manhunt.hunt", m.getUniqueId()), "no round, so no win for finding nobody");
     }
 
     /** Records what the game does to the Dynmap map; Dynmap itself is absent in tests. */

@@ -159,8 +159,21 @@ public class ManhuntGame extends AbstractGame implements Listener {
         return getBoard().getScoreboard().getTeam("noCollision");
     }
 
+    /**
+     * Starts a round: hiding first, then the hunt. A round needs a hunter who is online, and a player online to hide
+     * (R35 l): 2.6.3 started one with hunters chosen while away, which nobody hunted, or with everybody hunting,
+     * which gave the hunters a win for finding nobody. The manager is told why.
+     */
     public void hiding(int radius) {
         if(hunters.isEmpty() && !selectRandomHunter(RANDOM_HUNTERS)) {
+            return;
+        }
+        if(onlineHunters().isEmpty()) {
+            sendNoOnlineHunter();
+            return;
+        }
+        if(getOnlinePlayers().stream().allMatch(player -> isHunter(player.getUniqueId()))) {
+            sendNotPossible();
             return;
         }
         this.radius = radius > 0 ? radius : defaultRadius;
@@ -463,23 +476,23 @@ public class ManhuntGame extends AbstractGame implements Listener {
     }
 
     /**
-     * Picks hunters at random among the online players who aren't hunters yet. The players left over must
-     * outnumber them, as in 2.6.3. 2.6.3 picked by an index taken from all players, offline ones included, and could
-     * loop for ever when fewer players were left than asked for.
+     * Picks hunters at random among the online players who aren't hunters yet. At least one of them must be left to
+     * hide (R35 l): 2.6.3 counted every online player, hunters included, so a pick could leave nobody. 2.6.3 also
+     * picked by an index taken from all players, offline ones included, and could loop for ever when fewer players
+     * were left than asked for.
      */
     public boolean selectRandomHunter(Integer number){
-        List<Player> online = getOnlinePlayers();
-        if(number >= online.size()){
-            sendNotPossible();
-            return false;
-        }
         List<Player> candidates = new ArrayList<>();
-        for(Player player : online) {
+        for(Player player : getOnlinePlayers()) {
             if(!isHunter(player.getUniqueId())) {
                 candidates.add(player);
             }
         }
-        for(int i = 0; i < number && !candidates.isEmpty(); i++) {
+        if(number >= candidates.size()){
+            sendNotPossible();
+            return false;
+        }
+        for(int i = 0; i < number; i++) {
             setHunter(candidates.remove(ThreadLocalRandom.current().nextInt(candidates.size())));
         }
         return true;
@@ -721,13 +734,11 @@ public class ManhuntGame extends AbstractGame implements Listener {
 
     private void sendStopSeekingMessage() {
         if(hidden.isEmpty()) {
-            for(UUID id : hunters){
-                Player hunter = Bukkit.getPlayer(id);
-                if(hunter != null) {
-                    showTitle(hunter, Component.text("YOU WON", NamedTextColor.GOLD),
-                              Component.text("You found all players."));
-                }
-                getWinHighscore().setHuntWin(id);
+            // R35 (k): the hunters who are here; 2.6.3 threw on one who was away, and recorded nothing for anyone
+            for(Player hunter : onlineHunters()){
+                showTitle(hunter, Component.text("YOU WON", NamedTextColor.GOLD),
+                          Component.text("You found all players."));
+                getWinHighscore().setHuntWin(hunter.getUniqueId());
             }
         }
         else {
@@ -820,9 +831,18 @@ public class ManhuntGame extends AbstractGame implements Listener {
 
     /** To the manager, as in 2.6.3, when they are online. */
     private void sendNotPossible(){
+        sendToManager("There needs to be at least 1 hunted player.");
+    }
+
+    /** To the manager, in the words of the line above (R35 l). */
+    private void sendNoOnlineHunter(){
+        sendToManager("There needs to be at least 1 online hunter.");
+    }
+
+    private void sendToManager(String error){
         Player manager = getManager() == null ? null : Bukkit.getPlayer(getManager().getUniqueId());
         if(manager != null) {
-            messages().sendError(manager,"There needs to be at least 1 hunted player.");
+            messages().sendError(manager, error);
         }
     }
 }

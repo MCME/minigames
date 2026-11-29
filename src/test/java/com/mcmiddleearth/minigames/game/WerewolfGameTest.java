@@ -1432,12 +1432,11 @@ class WerewolfGameTest extends MiniGamesTest {
         run(m, "game start");
         run(m, "game eliminate A");
         run(m, "game config");
-        long before = server.getScheduler().getPendingTasks().stream().filter(t -> t.getOwner() == plugin).count();
+        int before = nextTaskId();
 
         plugin.endAllGamesForShutdown();
 
-        long after = server.getScheduler().getPendingTasks().stream().filter(t -> t.getOwner() == plugin).count();
-        assertTrue(after <= before, "nothing new is scheduled");
+        assertEquals(before + 1, nextTaskId(), "nothing is scheduled");
         assertTrue(game.hasEnded());
         assertEquals(InventoryType.CRAFTING, m.getOpenInventory().getType(), "the role screen is closed");
         assertEquals("A's helmet", nameOf(a.getInventory().getHelmet()));

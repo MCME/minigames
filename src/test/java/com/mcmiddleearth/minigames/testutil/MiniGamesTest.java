@@ -53,6 +53,22 @@ public abstract class MiniGamesTest {
     }
 
     /**
+     * The id the scheduler gives the next task. Every task it makes, sync or async, run or cancelled since, takes the
+     * next id, so {@code nextTaskId()} before and after a call differ by 1 exactly when the call scheduled nothing.
+     * A count of pending tasks can't tell: a call that cancels one task and makes another leaves it the same.
+     */
+    protected int nextTaskId() {
+        org.bukkit.scheduler.BukkitTask probe = server.getScheduler().runTaskLater(probeOwner(), () -> { }, 1_000_000L);
+        probe.cancel();
+        return probe.getTaskId();
+    }
+
+    private org.bukkit.plugin.Plugin probeOwner() {
+        org.bukkit.plugin.Plugin owner = server.getPluginManager().getPlugin("TaskIdProbe");
+        return owner != null ? owner : MockBukkit.createMockPlugin("TaskIdProbe");
+    }
+
+    /**
      * Puts the repo's questionCategories.dat into the data folder before the plugin enables, so tests start the way a
      * server with a normal install does: the plugin logs a SEVERE with a stack trace for a missing file, and does
      * that once per enable. MockBukkit names the data folder {@code <temp dir>/<name>-<version>}, so it is known
