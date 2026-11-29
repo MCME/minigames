@@ -14,6 +14,7 @@ import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrSignBackup;
 import com.mcmiddleearth.minigames.input.ChatGuard;
 import com.mcmiddleearth.minigames.input.Confirmations;
+import com.mcmiddleearth.minigames.input.CustomClickListeners;
 import com.mcmiddleearth.minigames.input.DialogPort;
 import com.mcmiddleearth.minigames.input.DialogTracker;
 import com.mcmiddleearth.minigames.input.Forms;
@@ -74,10 +75,12 @@ public class MiniGamesPlugin extends JavaPlugin{
         getServer().getPluginManager().registerEvents(new PlayerListener(), this);
         // R28: leftover race markers are restored once every plugin has loaded its worlds (Multiverse worlds
         // aren't there yet during onEnable). A .res naming a world that is still missing then is set aside.
+        // R33: by then every plugin has registered its listeners, so the other readers of typed answers are known.
         getServer().getPluginManager().registerEvents(new Listener() {
             @EventHandler
             public void onServerLoad(ServerLoadEvent event) {
                 PluginData.cleanup();
+                CustomClickListeners.warnAboutOthers(MiniGamesPlugin.this, getLogger());
             }
         }, this);
         getServer().getPluginManager().registerEvents(new Listener() {
