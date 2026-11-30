@@ -592,7 +592,8 @@ public abstract class AbstractGame {
                     switchItem.setType(Material.WRITTEN_BOOK);
                 }
                 ItemMeta meta = switchItem.getItemMeta();
-                meta.setDisplayName(sw.key());
+                // a plain component, no decoration set: drawn as 2.6.3's setDisplayName(String) name was (M9)
+                meta.displayName(Component.text(sw.key()));
                 switchItem.setItemMeta(meta);
                 holder.slots.put(i,sw);
                 inv.setItem(i++,switchItem);
@@ -600,7 +601,7 @@ public abstract class AbstractGame {
         }
         ItemStack close = new ItemStack(Material.SLIME_BALL);
         ItemMeta meta = close.getItemMeta();
-        meta.setDisplayName("Close");
+        meta.displayName(Component.text("Close"));
         close.setItemMeta(meta);
         inv.setItem(size-5,close);
 
@@ -621,7 +622,8 @@ public abstract class AbstractGame {
     /**
      * A click while this game's Switchables screen is open. Every such click is cancelled, so no item moves into the
      * screen or out of it, the player's own included, as on Werewolf's role screens (R35 q); only a book of the
-     * screen toggles its switch, and only while the game runs.
+     * screen toggles its switch, only while the game runs, and only for the game's current manager: a former manager
+     * whose screen is still open after {@code /game manager} changes nothing (M8).
      */
     public void onClick(InventoryClickEvent event){
         if(!(event.getInventory().getHolder() instanceof SwitchablesHolder holder) || holder.game != this) return;
@@ -629,7 +631,7 @@ public abstract class AbstractGame {
         Player player = (Player) event.getWhoClicked();
         ItemStack current = event.getCurrentItem();
         ClickType click = event.getClick();
-        if(current == null || hasEnded()) return;
+        if(current == null || hasEnded() || !PlayerUtil.isSame(getManager(), player)) return;
         Switch sw = event.getClickedInventory() == event.getInventory() ? holder.slots.get(event.getSlot()) : null;
         if(click == ClickType.LEFT && sw != null && current.getType() == Material.BOOK){
             applySwitch(sw,true);

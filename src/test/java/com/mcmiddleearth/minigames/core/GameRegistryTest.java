@@ -106,6 +106,60 @@ class GameRegistryTest extends MiniGamesTest {
         assertTrue(plugin.games().gameSpectatedBy(s.getUniqueId()).isEmpty());
     }
 
+    /**
+     * m7 (R52): {@code /game manager} never hands a game to a player of another game, which would put them in two
+     * games at once, with {@code /game revive}'s text for the manager. The game keeps its manager.
+     */
+    @Test
+    void managerHandoverRefusesAPlayerOfAnotherGame() {
+        PlayerMock m1 = player("M1");
+        AbstractGame g1 = create(m1, "g1");
+        create(player("M2"), "g2");
+        PlayerMock p = player("P");
+        run(p, "game join g2");
+        plainMessages(m1);
+        plainMessages(p);
+
+        run(m1, "game manager P");
+
+        assertEquals(List.of("[MiniGames] P is already part of a mini game."), plainMessages(m1));
+        assertTrue(plainMessages(p).isEmpty());
+        assertEquals(m1.getUniqueId(), g1.getManager().getUniqueId());
+    }
+
+    /** m7 (R52): nor to the manager of another game, who isn't playing there, with {@code /game join}'s text. */
+    @Test
+    void managerHandoverRefusesTheManagerOfAnotherGame() {
+        PlayerMock m1 = player("M1");
+        AbstractGame g1 = create(m1, "g1");
+        PlayerMock host = player("Host");
+        run(host, "game create quiz q1");
+        assertFalse(plugin.games().isInAnyGame(host.getUniqueId()), "a quiz host doesn't play");
+        plainMessages(m1);
+        plainMessages(host);
+
+        run(m1, "game manager Host");
+
+        assertEquals(List.of("[MiniGames] Host is already the manager of an other game."), plainMessages(m1));
+        assertTrue(plainMessages(host).isEmpty());
+        assertEquals(m1.getUniqueId(), g1.getManager().getUniqueId());
+    }
+
+    /** A player of the same game, or of none, can still take it over. */
+    @Test
+    void managerHandoverToAPlayerOfTheSameGame() {
+        PlayerMock m1 = player("M1");
+        AbstractGame g1 = create(m1, "g1");
+        PlayerMock p = player("P");
+        run(p, "game join g1");
+        plainMessages(m1);
+
+        run(m1, "game manager P");
+
+        assertTrue(plainMessages(m1).contains("[MiniGames] You tranfered the management of the game g1 to P."));
+        assertEquals(p.getUniqueId(), g1.getManager().getUniqueId());
+    }
+
     @Test
     void flightRuleDoesNotApplyToSpectators() {
         AbstractGame g1 = create(player("M1"), "g1");

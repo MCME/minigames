@@ -299,6 +299,71 @@ class SwitchBehaviourTest extends MiniGamesTest {
         assertTrue(game.isFlightAllowed());
     }
 
+    /**
+     * M8 (m4): after {@code /game manager <other>}, the former manager's screen is still open but changes nothing:
+     * no switch, no book, and its Close does nothing either. The new manager switches as before.
+     */
+    @Test
+    void aFormerManagersScreenChangesNothing() {
+        PlayerMock manager = player("M1");
+        PlayerMock next = player("M2");
+        AbstractGame game = create(manager, "hide", "g1");
+        game.openGUI_Switchables(manager);
+        InventoryView view = manager.getOpenInventory();
+        run(manager, "game manager M2");
+        assertEquals(next.getUniqueId(), game.getManager().getUniqueId());
+        plainMessages(manager);
+
+        InventoryClickEvent flight = new InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, 0,
+                ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        server.getPluginManager().callEvent(flight);
+        int closeSlot = view.getTopInventory().getSize() - 5;
+        assertEquals(Material.SLIME_BALL, view.getTopInventory().getItem(closeSlot).getType());
+        InventoryClickEvent close = new InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, closeSlot,
+                ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        server.getPluginManager().callEvent(close);
+
+        assertTrue(flight.isCancelled() && close.isCancelled(), "nothing moves in or out of the screen");
+        assertFalse(game.isFlightAllowed());
+        assertEquals(Material.BOOK, view.getTopInventory().getItem(0).getType(), "the book is not turned");
+        assertTrue(plainMessages(manager).isEmpty(), "no 'The game config was changed.'");
+        assertTrue(AbstractGame.switchablesShownIn(manager.getOpenInventory()).isPresent(), "not closed either");
+
+        assertTrue(click(next, game, "flight").isCancelled());
+        assertTrue(game.isFlightAllowed(), "the new manager switches");
+    }
+
+    /**
+     * M9 (m9): the books and the Close button carry plain Adventure names, the same component 2.6.3's
+     * {@code setDisplayName(String)} made: no colour and no decoration set, so the client draws them alike.
+     */
+    @Test
+    void switchablesNamesLookAsIn263() {
+        PlayerMock manager = player("M1");
+        AbstractGame game = create(manager, "hide", "g1");
+        game.openGUI_Switchables(manager);
+        Inventory top = manager.getOpenInventory().getTopInventory();
+        java.util.List<String> keys = java.util.List.of("flight", "collision", "privat", "teleport", "spectate",
+                "glow", "warp");
+        for (int slot = 0; slot < keys.size(); slot++) {
+            assertEquals(net.kyori.adventure.text.Component.text(keys.get(slot)),
+                    top.getItem(slot).getItemMeta().displayName(), keys.get(slot));
+            assertEquals(legacyNamed(keys.get(slot)), top.getItem(slot).getItemMeta().displayName());
+        }
+        ItemStack close = top.getItem(top.getSize() - 5);
+        assertEquals(net.kyori.adventure.text.Component.text("Close"), close.getItemMeta().displayName());
+        assertEquals(legacyNamed("Close"), close.getItemMeta().displayName());
+    }
+
+    /** The name component an item gets from 2.6.3's deprecated {@code setDisplayName(String)}. */
+    @SuppressWarnings("deprecation")
+    private static net.kyori.adventure.text.Component legacyNamed(String name) {
+        ItemStack item = new ItemStack(Material.BOOK);
+        var meta = item.getItemMeta();
+        meta.setDisplayName(name);
+        return meta.displayName();
+    }
+
     /** A screen left open after its game ended stays inert: nothing moves, and no switch changes any more. */
     @Test
     void aScreenOfAnEndedGameDoesNothing() {

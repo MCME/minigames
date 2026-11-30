@@ -130,6 +130,15 @@ class ArchitectureTest {
                 .check(classes);
     }
 
+    /** M9: item names are Adventure components too; ItemMeta's deprecated {@code setDisplayName(String)} is not used. */
+    @Test
+    void noStringItemNames() {
+        noClasses().should().callMethodWhere(DescribedPredicate.describe("ItemMeta.setDisplayName(String)",
+                        call -> call.getTarget().getName().equals("setDisplayName")
+                                && call.getTarget().getOwner().isAssignableTo(org.bukkit.inventory.meta.ItemMeta.class)))
+                .check(classes);
+    }
+
     private static DescribedPredicate<JavaFieldAccess> fieldOfType(String typeName) {
         return DescribedPredicate.describe("a field of type " + typeName,
                 access -> access.getTarget().getRawType().getName().equals(typeName));
