@@ -210,6 +210,9 @@ class ProdSamplesTest extends MiniGamesTest {
         Logger restoreLog = Logger.getLogger("ProdSamplesTest.restore." + System.nanoTime());
         for (Path folder : folders) {
             String rel = rel(data, folder);
+            // Prod's boot cleanup reads only Races/restoreData (Checkpoint.restoreDir): that folder is asserted;
+            // restoreData_sic* are run through and their outcomes counted.
+            boolean strict = races.relativize(folder).toString().replace('\\', '/').equals("restoreData");
             List<String> names = resFiles(folder);
             int moved;
             List<LogRecord> records;
@@ -217,15 +220,26 @@ class ProdSamplesTest extends MiniGamesTest {
                 moved = RestoreCleanup.run(folder.toFile(), restoreLog);
                 records = log.records();
             }
-            r.fact("restore files", names.size());
-            r.fact("restore files moved aside", moved);
+            long still = names.stream().filter(n -> Files.exists(folder.resolve(n))).count();
+            long restored = names.size() - moved - still;
+            String group = strict ? "restore files" : "restore files in restoreData_sic*";
+            r.fact(group, names.size());
+            r.fact(group + ": moved aside", moved);
+            r.fact(group + ": restored", restored);
+            r.fact(group + ": other (still in the folder)", still);
+            Pattern cause = Pattern.compile("can't be restored \\((\\w+)");
+            for (LogRecord record : records) {
+                Matcher matcher = cause.matcher(record.getMessage());
+                r.fact("restore cause " + (matcher.find() ? matcher.group(1) : "other") + (strict ? "" : " (sic)"), 1);
+            }
+            if (!strict) {
+                continue;
+            }
             if (moved != names.size()) {
                 r.problem(rel, "RestoreCleanup moved " + moved + " of " + names.size() + " restore files aside");
             }
-            for (String name : names) {
-                if (Files.exists(folder.resolve(name))) {
-                    r.problem(rel + "/" + name, "restore file is still in its folder");
-                }
+            if (still > 0) {
+                r.problem(rel, still + " restore files are still in their folder");
             }
             long inUnreadable = Files.isDirectory(folder.resolve("unreadable"))
                     ? countFiles(folder.resolve("unreadable")) : 0;
@@ -237,11 +251,6 @@ class ProdSamplesTest extends MiniGamesTest {
             if (warnings != names.size() || others != 0) {
                 r.problem(rel, "expected " + names.size() + " WARN lines and nothing else, got " + warnings + " WARN and "
                         + others + " other");
-            }
-            Pattern cause = Pattern.compile("can't be restored \\((\\w+)");
-            for (LogRecord record : records) {
-                Matcher matcher = cause.matcher(record.getMessage());
-                r.fact("restore cause " + (matcher.find() ? matcher.group(1) : "other"), 1);
             }
         }
     }
@@ -294,9 +303,19 @@ class ProdSamplesTest extends MiniGamesTest {
             String kind = table ? "table" : categories ? "categories"
                     : QuizJson.isSubmissionFile(name) ? "submission" : "quiz json";
             byte[] bytes = Files.readAllBytes(file);
-            String text = new String(bytes, StandardCharsets.UTF_8);
-            long signs = text.chars().filter(c -> c == SECTION_SIGN).count();
-            long controls = text.chars().filter(ProdSamplesTest::isControl).count();
+            long signs;
+            long controls;
+            if (json) {
+                // json-simple escapes control characters as a backslash-u code, so the raw text hides them:
+                // count the strings as parsed
+                long[] counted = parsedStringCounts(file);
+                signs = counted[0];
+                controls = counted[1];
+            } else {
+                String text = new String(bytes, StandardCharsets.UTF_8);
+                signs = text.chars().filter(c -> c == SECTION_SIGN).count();
+                controls = text.chars().filter(ProdSamplesTest::isControl).count();
+            }
             r.fact("section signs (U+00A7) in " + kind, signs);
             r.fact("control characters in " + kind, controls);
             if (signs > 0) {
@@ -309,7 +328,7 @@ class ProdSamplesTest extends MiniGamesTest {
             if (table) {
                 r.fact("question tables", 1);
                 if (!validUtf8) {
-                    r.problem(rel(data, file), "questionTable.dat is not valid UTF-8");
+                    r.problem(shown(data, file), "questionTable.dat is not valid UTF-8");
                 }
                 String sha = sha256(bytes);
                 tableVersions.merge(sha, 1, Integer::sum);
@@ -318,6 +337,33 @@ class ProdSamplesTest extends MiniGamesTest {
             } else if (!validUtf8) {
                 r.fact("files that are not valid UTF-8 in " + kind, 1);
             }
+        }
+    }
+
+    /** {section signs, control characters} in every string of every document of a JSON file, as parsed. */
+    private static long[] parsedStringCounts(Path file) throws IOException {
+        long[] counts = new long[2];
+        Logger probe = Logger.getLogger("ProdSamplesTest.parsed." + System.nanoTime());
+        try (LogCapture capture = LogCapture.of(probe)) {
+            if (Files.size(file) > 0) {
+                countStrings(QuizJson.readUnion(file, probe).questions(), counts);
+            }
+        } catch (Exception e) {
+            // a file with no complete document has nothing parsed to count
+            counts[0] = 0;
+            counts[1] = 0;
+        }
+        return counts;
+    }
+
+    private static void countStrings(Object json, long[] counts) {
+        if (json instanceof String text) {
+            counts[0] += text.chars().filter(c -> c == SECTION_SIGN).count();
+            counts[1] += text.chars().filter(ProdSamplesTest::isControl).count();
+        } else if (json instanceof JSONObject object) {
+            object.values().forEach(v -> countStrings(v, counts));
+        } else if (json instanceof JSONArray array) {
+            array.forEach(v -> countStrings(v, counts));
         }
     }
 
@@ -370,6 +416,7 @@ class ProdSamplesTest extends MiniGamesTest {
                 continue;
             }
             String rel = rel(data, file);
+            String shown = shown(data, file);
             r.fact("submission files", 1);
             if (Files.size(file) == 0) {
                 r.fact("empty submission files", 1);
@@ -390,7 +437,7 @@ class ProdSamplesTest extends MiniGamesTest {
                     last = -1;
                 }
                 if (union >= 0 && last >= 0 && union < last) {
-                    r.problem(rel, "the union of the documents holds " + union + " questions, fewer than the last "
+                    r.problem(shown, "the union of the documents holds " + union + " questions, fewer than the last "
                             + "document's " + last);
                 }
                 String note = "submission file " + rel + ": documents=" + documents + " union=" + union
@@ -413,15 +460,15 @@ class ProdSamplesTest extends MiniGamesTest {
                 r.fact("submitted questions", game.countQuestions());
                 r.fact("submitted questions with ';' or a line break", scanned);
                 if (game.countQuestions() != union) {
-                    r.problem(rel, "loaded " + game.countQuestions() + " questions, the union holds " + union);
+                    r.problem(shown, "loaded " + game.countQuestions() + " questions, the union holds " + union);
                 }
                 if (refused != scanned) {
-                    r.problem(rel, "acceptquestions would refuse " + refused + " questions, the fields scan finds "
+                    r.problem(shown, "acceptquestions would refuse " + refused + " questions, the fields scan finds "
                             + scanned);
                 }
                 unions.put(file.getFileName().toString(), union);
             } catch (Exception e) {
-                r.problem(rel, "submission file can't be read (" + rootCause(e) + ")");
+                r.problem(shown, "submission file can't be read (" + rootCause(e) + ")");
             }
         }
         return unions;
@@ -479,10 +526,10 @@ class ProdSamplesTest extends MiniGamesTest {
             if (Files.size(config) == 0) {
                 r.fact("empty werewolf configs", 1);
                 if (roles != 0) {
-                    r.problem(rel(data, config), "an empty file gave " + roles + " roles");
+                    r.problem(shown(data, config), "an empty file gave " + roles + " roles");
                 }
             } else if (roles == 0) {
-                r.problem(rel(data, config), "a file with content gave no roles");
+                r.problem(shown(data, config), "a file with content gave no roles");
             }
             // 3.0 only reads this file: there is no writer to run
         }
@@ -502,6 +549,7 @@ class ProdSamplesTest extends MiniGamesTest {
                 continue;
             }
             String rel = rel(data, file);
+            String shown = shown(data, file);
             boolean submission = QuizJson.isSubmissionFile(name);
             String kind = submission ? "submission json" : "quiz json";
             if (Files.size(file) == 0) {
@@ -522,7 +570,7 @@ class ProdSamplesTest extends MiniGamesTest {
                     }
                 }
             } catch (Exception e) {
-                r.problem(rel, kind + " can't be loaded (" + rootCause(e) + ")");
+                r.problem(shown, kind + " can't be loaded (" + rootCause(e) + ")");
                 continue;
             }
             r.loaded(kind);
@@ -540,15 +588,15 @@ class ProdSamplesTest extends MiniGamesTest {
                     QuizGame.loadQuestionsFromJson(written.toFile(), again);
                 }
                 if (legacy != questions.size()) {
-                    r.problem(rel, "2.6.3's reader finds " + legacy + " questions in the rewrite, expected "
+                    r.problem(shown, "2.6.3's reader finds " + legacy + " questions in the rewrite, expected "
                             + questions.size());
                 } else if (!signature(questions).equals(signature(again))) {
-                    r.problem(rel, "the rewrite loads other questions than the original");
+                    r.problem(shown, "the rewrite loads other questions than the original");
                 } else {
                     r.reread(kind);
                 }
             } catch (Exception e) {
-                r.problem(rel, kind + " can't be rewritten and read back (" + rootCause(e) + ")");
+                r.problem(shown, kind + " can't be rewritten and read back (" + rootCause(e) + ")");
             }
         }
     }
@@ -577,6 +625,7 @@ class ProdSamplesTest extends MiniGamesTest {
             return;
         }
         String rel = rel(data, table);
+            String shown = shown(data, table);
         Logger quizLog = Logger.getLogger(QuizGame.class.getName());
         QuizGame first = new QuizGame(manager, "table-1");
         int skipped;
@@ -584,14 +633,14 @@ class ProdSamplesTest extends MiniGamesTest {
             first.loadQuestionsFromDataFile(table.toFile(), "all", true, Integer.MAX_VALUE);
             skipped = (int) capture.at(Level.SEVERE).size();
         } catch (Exception e) {
-            r.problem(rel, "question table can't be loaded (" + rootCause(e) + ")");
+            r.problem(shown, "question table can't be loaded (" + rootCause(e) + ")");
             return;
         }
         r.loaded("question table");
         r.fact("table questions loaded", first.countQuestions());
         r.fact("table lines skipped", skipped);
         if (first.countQuestions() == 0 && Files.size(table) > 0) {
-            r.problem(rel, "no question loaded from a table with content");
+            r.problem(shown, "no question loaded from a table with content");
             return;
         }
         Path written = out.resolve(r.server).resolve(rel);
@@ -607,14 +656,14 @@ class ProdSamplesTest extends MiniGamesTest {
             Map<Integer, String> before = byId(first.getQuestions());
             Map<Integer, String> after = byId(second.getQuestions());
             if (lineCount(table) != lineCount(written)) {
-                r.problem(rel, "the rewrite has " + lineCount(written) + " lines, the original " + lineCount(table));
+                r.problem(shown, "the rewrite has " + lineCount(written) + " lines, the original " + lineCount(table));
             } else if (!before.equals(after)) {
-                r.problem(rel, "the rewritten table loads other questions than the original");
+                r.problem(shown, "the rewritten table loads other questions than the original");
             } else {
                 r.reread("question table");
             }
         } catch (Exception e) {
-            r.problem(rel, "question table can't be rewritten and read back (" + rootCause(e) + ")");
+            r.problem(shown, "question table can't be rewritten and read back (" + rootCause(e) + ")");
         }
     }
 
@@ -663,7 +712,7 @@ class ProdSamplesTest extends MiniGamesTest {
                 documents.put(file, document);
                 collectWorlds(document, worlds);
             } catch (Exception e) {
-                r.problem(rel(data, file), "race file can't be parsed (" + rootCause(e) + ")");
+                r.problem(shown(data, file), "race file can't be parsed (" + rootCause(e) + ")");
             }
         }
         for (String world : worlds) {
@@ -675,6 +724,7 @@ class ProdSamplesTest extends MiniGamesTest {
         for (Map.Entry<Path, JSONObject> entry : documents.entrySet()) {
             Path file = entry.getKey();
             String rel = rel(data, file);
+            String shown = shown(data, file);
             try {
                 JSONObject document = entry.getValue();
                 String stem = file.getFileName().toString().replaceFirst("\\.json$", "");
@@ -710,7 +760,7 @@ class ProdSamplesTest extends MiniGamesTest {
                 int locations = LegacyReaders.readAllRaceLocations(back);
                 JSONArray backChecks = (JSONArray) back.get("checkpoints");
                 if (locations != 2 + jChecks.size() || backChecks.size() != jChecks.size()) {
-                    r.problem(rel, "2.6.3's reader finds " + locations + " locations in the rewrite, expected "
+                    r.problem(shown, "2.6.3's reader finds " + locations + " locations in the rewrite, expected "
                             + (2 + jChecks.size()));
                     continue;
                 }
@@ -726,12 +776,12 @@ class ProdSamplesTest extends MiniGamesTest {
                     difference = "description";
                 }
                 if (difference != null) {
-                    r.problem(rel, "the rewrite differs from the original in its " + difference);
+                    r.problem(shown, "the rewrite differs from the original in its " + difference);
                 } else {
                     r.reread("race");
                 }
             } catch (Exception e) {
-                r.problem(rel, "race can't be loaded, rewritten and read back (" + rootCause(e) + ")");
+                r.problem(shown, "race can't be loaded, rewritten and read back (" + rootCause(e) + ")");
             }
         }
     }
@@ -803,13 +853,13 @@ class ProdSamplesTest extends MiniGamesTest {
                         r.fact("marker blocks", Internals.markerBlocks(checkpoint));
                         // 3.0 never rewrites a marker file it reads (MarkerFormatTest): there is nothing to write
                     } else {
-                        r.problem(rel(data, file), "3.0 can't read the marker (the load logged why)");
+                        r.problem(shown(data, file), "3.0 can't read the marker (the load logged why)");
                     }
                 } catch (RuntimeException e) {
                     if (rootCause(e).contains("Unimplemented")) {
                         r.fact("markers MockBukkit can't hold", 1);
                     } else {
-                        r.problem(rel(data, file), "marker load failed (" + rootCause(e) + ")");
+                        r.problem(shown(data, file), "marker load failed (" + rootCause(e) + ")");
                     }
                 }
             }
@@ -892,7 +942,7 @@ class ProdSamplesTest extends MiniGamesTest {
             r.loaded("blacklist.yml");
             r.fact("blacklisted warps", list.show().size());
             if (list.show().size() != before.size()) {
-                r.problem(rel(data, blacklist), "3.0 shows " + list.show().size() + " entries, the file holds "
+                r.problem(shown(data, blacklist), "3.0 shows " + list.show().size() + " entries, the file holds "
                         + before.size());
             }
             if (Files.size(blacklist) == 0) {
@@ -902,7 +952,7 @@ class ProdSamplesTest extends MiniGamesTest {
             r.rewritten("blacklist.yml");
             Map<String, Object> after = LegacyReaders.yaml(blacklist.toFile()).getValues(false);
             if (after.size() != before.size() + 1 || !after.entrySet().containsAll(before.entrySet())) {
-                r.problem(rel(data, blacklist), "the rewrite lost or changed an entry");
+                r.problem(shown(data, blacklist), "the rewrite lost or changed an entry");
             } else {
                 r.reread("blacklist.yml");
             }
@@ -915,7 +965,7 @@ class ProdSamplesTest extends MiniGamesTest {
                 GeoGuessrAreas reader = new GeoGuessrAreas(area);
                 r.fact("areas", 1);
                 if (!reader.containsArea(area)) {
-                    r.problem(rel(data, areas), "an area key is not found by 3.0");
+                    r.problem(shown(data, areas), "an area key is not found by 3.0");
                 } else if (reader.getName() == null) {
                     r.fact("areas with no name", 1);
                 } else {
@@ -942,7 +992,7 @@ class ProdSamplesTest extends MiniGamesTest {
             r.fact("sign entries skipped (no sign there)", skipped);
             List<List<Object>> after = signEntries(restore);
             if (!before.equals(after)) {
-                r.problem(rel(data, restore), "the rewrite holds " + after.size() + " entries, which differ from the "
+                r.problem(shown(data, restore), "the rewrite holds " + after.size() + " entries, which differ from the "
                         + "original's " + before.size());
             } else {
                 r.reread("restoreGeo.yml");
@@ -1022,6 +1072,32 @@ class ProdSamplesTest extends MiniGamesTest {
         try (Stream<Path> walk = Files.walk(folder)) {
             return walk.filter(Files::isRegularFile).sorted().toList();
         }
+    }
+
+    private static final Set<String> FIXED_NAMES = Set.of("questionTable.dat", "questionCategories.dat",
+            "submitted.json", "werewolfConfig.yml", "blacklist.yml", "areas.yml", "restoreGeo.yml", "highscore.yml",
+            "racetime.yml");
+
+    /**
+     * What a failure may print for a file: its relative path when the plugin fixes the name, else only its folder and
+     * its place among the folder's files of that extension. File names in a sample can be player names.
+     */
+    private static String shown(Path root, Path file) {
+        String name = file.getFileName().toString();
+        if (FIXED_NAMES.contains(name) || QuizJson.isSubmissionFile(name)) {
+            return rel(root, file);
+        }
+        String extension = name.contains(".") ? name.substring(name.lastIndexOf('.')) : "";
+        List<String> same = new ArrayList<>();
+        File[] siblings = file.getParent().toFile().listFiles(f -> f.isFile() && f.getName().endsWith(extension));
+        if (siblings != null) {
+            for (File sibling : siblings) {
+                same.add(sibling.getName());
+            }
+        }
+        same.sort(Comparator.naturalOrder());
+        return rel(root, file.getParent()) + "/<" + extension + " file " + (same.indexOf(name) + 1) + " of "
+                + same.size() + ">";
     }
 
     private static String rel(Path root, Path file) {
