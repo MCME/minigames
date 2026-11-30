@@ -5,6 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
@@ -14,7 +15,6 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.List;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -97,29 +97,34 @@ public class QuizGameQuestionsLoad extends AbstractGameCommand{
 
     private void sendQuestionsLoadedMessage(CommandSender cs, int[] result, int maxNumber) {
         if(result[0]==0) {
-            PluginData.getMessageUtil().sendErrorMessage(cs, "Sorry, no question found matching your query.");
+            messages().sendError(cs, "Sorry, no question found matching your query.");
         } else if(result[0]<10 && result[0]<maxNumber) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, ChatColor.GOLD+"Warning!"+PluginData.getMessageUtil().INFO
-                                           +" Only "+PluginData.getMessageUtil().STRESSED+result[0]+PluginData.getMessageUtil().INFO                                           +" questions were found matching your query.");
+            messages().sendInfo(cs, Component.text().append(messages().highlight("Warning!"))
+                                           .append(Component.text(" Only "))
+                                           .append(messages().stressed(String.valueOf(result[0])))
+                                           .append(Component.text(" questions were found matching your query.")).build());
         } else if(result[0]>result[1]) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "Found "+PluginData.getMessageUtil().STRESSED+result[0]+PluginData.getMessageUtil().INFO
-                                            +" Questions. "+PluginData.getMessageUtil().STRESSED+result[1]+PluginData.getMessageUtil().INFO
-                                            +" questions loaded.");
+            messages().sendInfo(cs, Component.text().append(Component.text("Found "))
+                                            .append(messages().stressed(String.valueOf(result[0])))
+                                            .append(Component.text(" Questions. "))
+                                            .append(messages().stressed(String.valueOf(result[1])))
+                                            .append(Component.text(" questions loaded.")).build());
         } else if(result[0]<maxNumber) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "Only "+PluginData.getMessageUtil().STRESSED+result[0]+PluginData.getMessageUtil().INFO
-                                            +" questions found and loaded.");
+            messages().sendInfo(cs, Component.text().append(Component.text("Only "))
+                                            .append(messages().stressed(String.valueOf(result[0])))
+                                            .append(Component.text(" questions found and loaded.")).build());
         } else {
-            PluginData.getMessageUtil().sendInfoMessage(cs, ""+PluginData.getMessageUtil().STRESSED+result[0]+PluginData.getMessageUtil().INFO
-                                            +" questions loaded from MCME question table.");
+            messages().sendInfo(cs, Component.text().append(messages().stressed(String.valueOf(result[0])))
+                                            .append(Component.text(" questions loaded from MCME question table.")).build());
         }
     }
 
     private void sendFileNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Question table file not found.");
+        messages().sendError(cs, "Question table file not found.");
     }
 
     private void sendInvalidRangeFormat(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid question ID range. Format must be <#first>-<#last>.");
+        messages().sendError(cs, "Invalid question ID range. Format must be <#first>-<#last>.");
     }
 
 }

@@ -16,12 +16,13 @@
  */
 package com.mcmiddleearth.minigames.scoreboard;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import java.util.ArrayList;
 import java.util.List;
-import org.bukkit.scheduler.BukkitRunnable;
+import net.kyori.adventure.text.Component;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
@@ -40,7 +41,8 @@ public class RaceGameScoreboard extends GameScoreboard{
     
     private final List<Objective> checkObjectives = new ArrayList<>();
     
-    private BukkitRunnable timerTask;
+    /** The race clock: it runs in the game's lifecycle, so it stops when the game ends. */
+    private BukkitTask timerTask;
     
     private final String TIME_SCORE = "    Race Time:";
     
@@ -52,7 +54,7 @@ public class RaceGameScoreboard extends GameScoreboard{
     
     public void init(RaceGame game) {
         this.game = game;
-        startObjective = scoreboard.registerNewObjective("START", "dummy");
+        startObjective = scoreboard.registerNewObjective("START", Criteria.DUMMY, Component.text("START"));
         showStart();
         recreateCheckAndFinish();
     }
@@ -65,14 +67,12 @@ public class RaceGameScoreboard extends GameScoreboard{
             check.unregister();
         }
         checkObjectives.clear();
-        finishObjective = scoreboard.registerNewObjective("FINISH", "dummy");
-        finishObjective.setDisplayName("FINISH");
+        finishObjective = scoreboard.registerNewObjective("FINISH", Criteria.DUMMY, Component.text("FINISH"));
         int i=1;
         List<Checkpoint> checkpoints = game.getCheckpointManager().getCheckpoints();
         for(Checkpoint check : checkpoints) {
-            Objective checkObjective = scoreboard.registerNewObjective("Check "+i
-                                                   +" of "+checkpoints.size(), "dummy");
-            checkObjective.setDisplayName("Checkpoint "+i+" of "+checkpoints.size());
+            Objective checkObjective = scoreboard.registerNewObjective("Check "+i+" of "+checkpoints.size(),
+                    Criteria.DUMMY, Component.text("Checkpoint "+i+" of "+checkpoints.size()));
             checkObjectives.add(checkObjective);
             i++;
         }
@@ -83,23 +83,19 @@ public class RaceGameScoreboard extends GameScoreboard{
             timerTask.cancel();
         }
         recreateCheckAndFinish();
-        timerTask = new BukkitRunnable() {
-            
-            @Override
-            public void run() {
-                if(!game.playerRacing()) {
-                    cancel();
+        timerTask = game.runRepeating(() -> {
+            if(!game.playerRacing()) {
+                timerTask.cancel();
+            }
+            else {
+                time++;
+                startObjective.getScore(TIME_SCORE).setScore(time);
+                finishObjective.getScore(TIME_SCORE).setScore(time);
+                for(Objective check: checkObjectives) {
+                    check.getScore(TIME_SCORE).setScore(time);
                 }
-                else {
-                    time++;
-                    startObjective.getScore(TIME_SCORE).setScore(time);
-                    finishObjective.getScore(TIME_SCORE).setScore(time);
-                    for(Objective check: checkObjectives) {
-                        check.getScore(TIME_SCORE).setScore(time);
-                    }
-                }
-            }};
-        timerTask.runTaskTimer(MiniGamesPlugin.getPluginInstance(), 20, 20);
+            }
+        }, 20, 20);
     }
     
     public void stopRace() {
@@ -146,4 +142,11 @@ public class RaceGameScoreboard extends GameScoreboard{
         checkObjectives.get(checkId-1).setDisplaySlot(DisplaySlot.SIDEBAR);
     }
     
+
+    @Override
+    public void cancelTimers() {
+        if(timerTask!=null) {
+            timerTask.cancel();
+        }
+    }
 }

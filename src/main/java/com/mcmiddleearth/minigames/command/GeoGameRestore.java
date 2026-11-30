@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.geoGuessr.GeoGuessrSigns;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -21,12 +20,16 @@ public class GeoGameRestore extends AbstractGameCommand{
 
     @Override
     protected void execute(CommandSender cs,String... args){
-        GeoGuessrSigns signs = new GeoGuessrSigns();
-        signs.restoreSigns((Player)cs);
-        sendRestored(cs);
+        int skipped = GeoGuessrSigns.restoreSigns((Player)cs);
+        if(skipped > 0) {
+            messages().sendError(cs, skipped + (skipped == 1 ? " sign" : " signs")
+                                     + " could not be restored, the block is no longer a sign.");
+        } else {
+            sendRestored(cs);
+        }
     }
 
     private void sendRestored(CommandSender cs){
-        PluginData.getMessageUtil().sendInfoMessage(cs,"The signs were restored.");
+        messages().sendInfo(cs,"The signs were restored.");
     }
 }

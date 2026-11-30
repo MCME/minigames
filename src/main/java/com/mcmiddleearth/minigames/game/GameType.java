@@ -16,13 +16,9 @@ public enum GameType{
     HIDE_AND_SEEK   ("Hide"),
     RACE            ("Race"),
     LORE_QUIZ       ("Quiz"),
-    GOLF            ("Golf"),
-    PVP             ("PvP"),
     GEO_GUESSR      ("Geo"),
-    CATCH           ("Catch"),
     MANHUNT         ("Manhunt"),
-    WEREWOLF        ("Werewolf"),
-    JUMP            ("Jump");
+    WEREWOLF        ("Werewolf");
 
     private final String name;
 
@@ -45,13 +41,9 @@ public enum GameType{
             case HIDE_AND_SEEK: return "Hide and Seek";
             case RACE: return "Race";
             case LORE_QUIZ: return "Lore Quiz";
-            case GOLF: return "Golf";
-            case PVP: return "PvP";
             case GEO_GUESSR: return "GeoGuessr";
-            case CATCH: return "Catch";
             case MANHUNT: return "Manhunt";
             case WEREWOLF: return "Werewolf";
-            case JUMP: return "Jump";
         }
         return "Illegal type";
     }
@@ -62,13 +54,9 @@ public enum GameType{
                 case HIDE_AND_SEEK: return Class.forName("com.mcmiddleearth.minigames.game.HideAndSeekGame");
                 case RACE: return Class.forName("com.mcmiddleearth.minigames.game.RaceGame");
                 case LORE_QUIZ: return Class.forName("com.mcmiddleearth.minigames.game.QuizGame");
-                case GOLF: return Class.forName("com.mcmiddleearth.minigames.game.GolfGame");
-                case PVP: return Class.forName("com.mcmiddleearth.minigames.game.PvPGame");
                 case GEO_GUESSR: return Class.forName("com.mcmiddleearth.minigames.game.GeoGuessrGame");
-                case CATCH: return Class.forName("com.mcmiddleearth.minigames.game.CatchGame");
                 case MANHUNT: return Class.forName("com.mcmiddleearth.minigames.game.ManhuntGame");
                 case WEREWOLF: return Class.forName("com.mcmiddleearth.minigames.game.WerewolfGame");
-                case JUMP:  return Class.forName("com.mcmiddleearth.minigames.MicroGame.JumpGame");
             }
         } catch (ClassNotFoundException ex) {
             Logger.getLogger(GameType.class.getName()).log(Level.SEVERE, null, ex);

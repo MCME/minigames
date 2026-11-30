@@ -27,13 +27,9 @@ public enum CmdGroup {
     HIDE_AND_SEEK   ("Hide"),
     RACE            ("Race"),
     LORE_QUIZ       ("Quiz"),
-    GOLF            ("Golf"),
-    PVP             ("PvP"),
     GEO_GUESSR      ("GEO"),
-    CATCH           ("Catch"),
     MANHUNT         ("Manhunt"),
-    WEREWOLF        ("Werewolf"),
-    JUMP            ("Jump");
+    WEREWOLF        ("Werewolf");
 
     private final String name;
 

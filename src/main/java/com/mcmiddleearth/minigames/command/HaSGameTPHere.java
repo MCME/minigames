@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.HideAndSeekGame;
@@ -39,10 +38,10 @@ public class HaSGameTPHere extends AbstractGameCommand {
     }
 
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
     }
 
     private void sendTPdPlayer(CommandSender cs, OfflinePlayer player) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You tp´d " + player.getName() + " to you.");
+        messages().sendInfo(cs, "You tp´d " + player.getName() + " to you.");
     }
 }

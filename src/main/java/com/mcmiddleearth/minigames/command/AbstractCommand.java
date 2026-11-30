@@ -5,9 +5,12 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.text.Messages;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+
+import java.util.Map;
 
 /**
  *
@@ -24,6 +27,9 @@ public abstract class AbstractCommand {
     private String usageDescription, shortDescription;
     
     protected CmdGroup cmdGroup = CmdGroup.GENERAL;
+
+    /** The /game executor this command is registered in; set once by it, never per call. */
+    private GameCommandExecutor owner;
     
     public AbstractCommand(int minArgs, boolean playerOnly, String... permissionNodes) {
         this.minArgs = minArgs;
@@ -56,17 +62,49 @@ public abstract class AbstractCommand {
     }
     
     protected abstract void execute(CommandSender cs, String... args);
+
+    void attachTo(GameCommandExecutor executor) {
+        this.owner = executor;
+    }
+
+    /** Runs another /game subcommand for the same sender: its permission, player-only and argument checks apply. */
+    protected void dispatch(CommandSender cs, String subcommand, String... args) {
+        owner.run(cs, subcommand, args);
+    }
+
+    /** The /game subcommands, for help. */
+    protected Map<String, AbstractCommand> siblingCommands() {
+        return owner.getCommands();
+    }
+    
+    /**
+     * Asks the player a yes/no question in a dialog (fix 1.12). The state of the action sits in the two closures. A
+     * yes is acted on only if the player still has this command's permissions when they click.
+     */
+    protected void confirm(Player p, String question, Runnable onYes, Runnable onNo) {
+        MiniGamesPlugin.getPluginInstance().confirmations().ask(p, question,
+                permissionNodes == null ? new String[0] : permissionNodes, onYes, onNo);
+    }
+
+    protected Messages messages() {
+        return MiniGamesPlugin.getPluginInstance().messages();
+    }
     
     private void sendPlayerOnlyErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to be logged in to run this command.");
+        messages().sendError(cs, "You have to be logged in to run this command.");
     }
     
     protected void sendNoPermsErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You don't have permission to run this command.");
+        messages().sendError(cs, "You don't have permission to run this command.");
     }
     
+    /** Fix 1.20: the answer to a file name that is empty or leaves the folder. Nothing is created, read or deleted. */
+    protected void sendInvalidFileNameMessage(CommandSender cs) {
+        messages().sendError(cs, "Invalid file name.");
+    }
+
     private void sendMissingArgumentErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You're missing arguments for this command.");
+        messages().sendError(cs, "You're missing arguments for this command.");
     }
     
     protected boolean hasPermissions(Player p) {

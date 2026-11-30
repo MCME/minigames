@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
 import org.bukkit.Bukkit;
@@ -48,15 +47,15 @@ public class GameUnban extends AbstractGameCommand{
     }
 
     private void sendNoBannedPlayerFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No banned player with that name.");
+        messages().sendError(cs, "No banned player with that name.");
     }
 
     private void sendPlayerUnbannedMessage(CommandSender cs, OfflinePlayer player) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You unbaned "+player.getName()+".");
+        messages().sendInfo(cs, "You unbaned "+player.getName()+".");
     }
 
     private void sendUnbannedPlayerMessage(Player player, String name) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "You are no longer banned from game "+name+".");
+        messages().sendInfo(player, "You are no longer banned from game "+name+".");
     }
     
  }

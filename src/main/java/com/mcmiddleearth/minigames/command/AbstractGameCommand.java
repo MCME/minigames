@@ -5,11 +5,11 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
-import com.mcmiddleearth.pluginutil.message.MessageUtil;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -32,7 +32,7 @@ public abstract class AbstractGameCommand extends AbstractCommand {
     }
     
     protected boolean isAlreadyInGame(Player player) {
-        if(PluginData.isInGame(player)) {
+        if(MiniGamesPlugin.getPluginInstance().games().isInAnyGame(player.getUniqueId())) {
             sendAlreadyInGameErrorMessage(player);
             return true;
         }
@@ -76,35 +76,35 @@ public abstract class AbstractGameCommand extends AbstractCommand {
     }
     
     protected void sendWrongGameTypeErrorMessage(CommandSender cs, GameType gameType) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "This is not a "+gameType.toString()+" game.");
+        messages().sendError(cs, "This is not a "+gameType.toString()+" game.");
     }
 
     private void sendNotInGameErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You are not part of a mini game.");
+        messages().sendError(cs, "You are not part of a mini game.");
     }
     
     private void sendAlreadyInGameErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You are already part of a mini game.");
+        messages().sendError(cs, "You are already part of a mini game.");
     }
 
     private void sendNotManagerErrorMessage(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You are not the manager of this game.");
+        messages().sendError(player, "You are not the manager of this game.");
     }
 
     private void sendAlreadyManagerErrorMessage(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You are already the manager of a game.");
+        messages().sendError(player, "You are already the manager of a game.");
     }
 
     private void sendAlreadyManagerOfOtherGameErrorMessage(Player player) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "You are already the manager of an other game.");
+        messages().sendError(player, "You are already the manager of an other game.");
     }
     
     protected void sendAlreadyAnnouncedErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "This game was already announced.");
+        messages().sendError(cs, "This game was already announced.");
     }
     
     protected void sendNotAnnouncedErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Game needs to be announced first.");
+        messages().sendError(cs, "Game needs to be announced first.");
     }
 
 

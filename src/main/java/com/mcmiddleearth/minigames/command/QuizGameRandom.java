@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
@@ -51,22 +50,22 @@ public class QuizGameRandom extends AbstractGameCommand{
     }
 
     private void sendNoWinnerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "There is no winner.");
+        messages().sendError(cs, "There is no winner.");
     }
 
     private void sendRandomOffMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Questions and choices will be presented in proper order.");
+        messages().sendInfo(cs, "Questions and choices will be presented in proper order.");
     }
 
     private void sendRandomQuestionsMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Questions will be sended in random order.");
+        messages().sendInfo(cs, "Questions will be sended in random order.");
     }
     
     private void sendRandomChoicesMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Choices will be presented in random order.");
+        messages().sendInfo(cs, "Choices will be presented in random order.");
     }
     
     private void sendRandomAllMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Questions and Choises will be presented in random order.");
+        messages().sendInfo(cs, "Questions and Choises will be presented in random order.");
     }
 }

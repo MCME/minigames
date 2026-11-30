@@ -5,10 +5,10 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
-import com.mcmiddleearth.minigames.game.GolfGame;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import org.bukkit.command.CommandSender;
@@ -43,54 +43,55 @@ public class GameReady extends AbstractGameCommand{
                     raceGame.setHighscore();
                 }
 
-                if(game instanceof GolfGame) {
-                    GolfGame golfGame = (GolfGame) game;
-                    if(!golfGame.hasTeeStart() || !golfGame.hasTeeEnd() || !golfGame.hasHoleStart() || !golfGame.hasHoleEnd()) {
-                        sendNoGolfStartFinishMessage(cs);
-                        return;
-                    }
-
-                    if(!golfGame.hasEnoughTees()) {
-                        sendNotEnoughTeesMessage(cs);
-                        return;
-                    }
-
-                    if(!golfGame.hasEnoughHoles()) {
-                        sendNotEnoughHolesMessage(cs);
-                        return;
-                    }
-                }
                 if(game instanceof GeoGuessrGame){
-                    GeoGuessrGame geogame = (GeoGuessrGame) game;
-                    geogame.getXWarps();
+                    readyGeoGuessr((Player) cs, (GeoGuessrGame) game);
+                    return;
                 }
-                game.announceGame();
-                game.addPlayer((Player) cs);
-                PluginData.setGameChat((Player) cs,true);
-                sendPlayerJoinMessage(cs, game);
+                finishReady((Player) cs, game);
             }
         }
     }
 
+    /**
+     * GeoGuessr reads MCME-Warps' files first (fix #74). The read runs off the main thread; the rest of /game ready
+     * runs on the main thread afterwards, and re-checks that the game is still there and not yet announced.
+     */
+    private void readyGeoGuessr(Player manager, GeoGuessrGame game) {
+        boolean started = game.readWarps(manager, warps -> {
+            if(game.isAnnounced()) {
+                return;
+            }
+            if(warps.isEmpty()) {
+                messages().sendError(manager, "No public warps were found for this world.");
+                return;
+            }
+            game.setLoadedWarps(warps);
+            if(!game.getXWarps()) {
+                messages().sendError(manager, "No usable warps are left in this area (check the area and the blacklist).");
+                return;
+            }
+            finishReady(manager, game);
+        });
+        if(!started) {
+            messages().sendError(manager, "The warps are still being read. Please wait a moment.");
+        }
+    }
+
+    private void finishReady(Player cs, AbstractGame game) {
+        game.announceGame();
+        game.addPlayer(cs);
+        PluginData.setGameChat(cs,true);
+        sendPlayerJoinMessage(cs, game);
+    }
+
     public void sendPlayerJoinMessage(CommandSender cs, AbstractGame game) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You joined the minigame "+ game.getName()
-                +". For conversations please use the game chat with "+PluginData.getMessageUtil().STRESSED+"/gc <message>");
+        messages().sendInfo(cs, Component.text().append(Component.text("You joined the minigame "+ game.getName()
+                +". For conversations please use the game chat with "))
+                .append(messages().stressed("/gc <message>")).build());
         GameChatUtil.sendAllInfoMessage(cs, game, cs.getName()+" joined the game.");
     }
 
     private void sendRaceNoStartFinishMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You need to set a start and finish before announcing a race game. Also please remember that you can't add checkpoints after announcing a race.");
-    }
-
-    private void sendNoGolfStartFinishMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A golf course needs a start tee or hole/end tee or hole.");
-    }
-
-    private void sendNotEnoughTeesMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A golf course needs a tee amount of 9, 18, 27, 14 or 20.");
-    }
-
-    private void sendNotEnoughHolesMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A golf course needs a hole amount of 9, 18, 27, 14 or 20.");
+        messages().sendError(cs, "You need to set a start and finish before announcing a race game. Also please remember that you can't add checkpoints after announcing a race.");
     }
 }

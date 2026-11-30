@@ -1,6 +1,7 @@
 package com.mcmiddleearth.minigames.geoGuessr;
 
 
+import com.mcmiddleearth.minigames.data.AtomicFiles;
 import com.mcmiddleearth.minigames.data.PluginData;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -21,6 +22,7 @@ public class GeoGuessrBlacklist {
 
 
 
+    /** Every add and delete rewrites the whole file through AtomicFiles (R26), in 2.6.3's format. */
     public GeoGuessrBlacklist()
     {
         this.file= new File(PluginData.getGeoGuessrDir(),"blacklist.yml");
@@ -40,11 +42,7 @@ public class GeoGuessrBlacklist {
                 break;
             }
         }
-        try {
-            config.save(file);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        save();
     }
 
     public boolean delete(String warp){
@@ -52,11 +50,15 @@ public class GeoGuessrBlacklist {
             return false;
         }
         config.set(warp,null);
+        save();
+        return true;
+    }
+
+    private void save() {
         try {
-            config.save(file);
+            AtomicFiles.writeString(file.toPath(), config.saveToString());
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        return true;
     }
 }

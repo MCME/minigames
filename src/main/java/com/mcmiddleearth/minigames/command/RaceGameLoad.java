@@ -6,11 +6,13 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import java.io.File;
+import java.util.Optional;
 import java.io.FileNotFoundException;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -35,13 +37,21 @@ public class RaceGameLoad extends AbstractGameCommand{
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.RACE)) {
             if(args.length==0) {
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().onCommand(cs, null, "game", new String[]{"files","race"});
+                dispatch(cs, "files", "race");
                 return;
             }
             RaceGame raceGame = (RaceGame) game;
-            File file = new File(PluginData.getRaceDir(), args[0] + ".json");
+            Optional<File> resolved = FileNames.resolve(PluginData.getRaceDir(), args[0], "json");
+            if(resolved.isEmpty()) {
+                sendInvalidFileNameMessage(cs);
+                return;
+            }
+            File file = resolved.get();
             try {
-                raceGame.getCheckpointManager().loadRace(file);
+                if(!raceGame.getCheckpointManager().loadRace(file, raceGame::nearAnotherRace)) {
+                    messages().sendError(cs, RaceGame.AREA_IN_USE);
+                    return;
+                }
                 raceGame.setRaceName(args[0]);
                 sendRaceLoadedMessage(cs);
             } catch (FileNotFoundException ex) {
@@ -53,15 +63,15 @@ public class RaceGameLoad extends AbstractGameCommand{
     }
 
     private void sendRaceLoadedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Race loaded from file.");
+        messages().sendInfo(cs, "Race loaded from file.");
     }
 
     private void sendFileNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "File not found.");
+        messages().sendError(cs, "File not found.");
     }
 
     private void sendInvalidFileMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "The file contains invalid data.");
+        messages().sendError(cs, "The file contains invalid data.");
     }
 
 }

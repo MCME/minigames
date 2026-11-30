@@ -5,13 +5,12 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.pluginutil.NumericUtil;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import java.util.ArrayList;
 import java.util.List;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -30,18 +29,17 @@ public class QuizGameShowCategories extends AbstractGameCommand{
     
     @Override
     protected void execute(CommandSender cs, String... args) {
-        List<FancyMessage> categories = new ArrayList<>();
+        List<Component> categories = new ArrayList<>();
         for(String line: PluginData.getQuestionCategories()) {
-            categories.add(new FancyMessage(MessageType.WHITE,PluginData.getMessageUtil())
-                                        .addSimple(""+PluginData.getMessageUtil().STRESSED+line.charAt(0)
-                                            +ChatColor.WHITE+line.substring(1)));
+            categories.add(Component.text().color(NamedTextColor.WHITE)
+                                        .append(messages().stressed(String.valueOf(line.charAt(0))))
+                                        .append(Component.text(line.substring(1))).build());
         }
-        FancyMessage header = new FancyMessage(MessageType.INFO,PluginData.getMessageUtil())
-                                            .addSimple(""+ChatColor.DARK_GREEN+"Available categories for quiz questions. ");
+        Component header = messages().infoLine(Component.text("Available categories for quiz questions. ", NamedTextColor.DARK_GREEN));
         int page = 1;
         if(args.length>0 && NumericUtil.isInt(args[0])) {
             page=NumericUtil.getInt(args[0]);
         }
-        PluginData.getMessageUtil().sendFancyListMessage((Player)cs, header, categories, "/game showcategories", page);
+        messages().sendList(cs, header, categories, "/game showcategories", page);
     }
 }

@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
@@ -37,7 +36,7 @@ public class QuizGameClear extends AbstractGameCommand{
     }
 
     private void sendClearedGameMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "You removed all questions from this Lore Quiz.");
+        messages().sendInfo(cs, "You removed all questions from this Lore Quiz.");
     }
     
 }

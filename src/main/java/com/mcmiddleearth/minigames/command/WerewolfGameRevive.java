@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.WerewolfGame;
@@ -31,12 +30,26 @@ public class WerewolfGameRevive extends AbstractGameCommand{
             if(player == null){
                 sendPlayerNotFoundErrorMessage(cs);
             }else if(player.isOnline()){
-                werewolf.Revive((Player)player);
+                switch(werewolf.Revive((Player)player)){
+                    case IN_ANOTHER_GAME -> sendInAnotherGameErrorMessage(cs, player.getName());
+                    case MANAGER_OF_ANOTHER_GAME -> sendManagerOfAnotherGameErrorMessage(cs, player.getName());
+                    case REVIVED -> { }
+                }
             }
         }
     }
 
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
+    }
+
+    /** R46: in the style of 2.6.3's "You are already part of a mini game.", for the manager. */
+    private void sendInAnotherGameErrorMessage(CommandSender cs, String player) {
+        messages().sendError(cs, player+" is already part of a mini game.");
+    }
+
+    /** R46: {@code /game join}'s "You are already the manager of an other game.", for the manager. */
+    private void sendManagerOfAnotherGameErrorMessage(CommandSender cs, String player) {
+        messages().sendError(cs, player+" is already the manager of an other game.");
     }
 }

@@ -5,12 +5,14 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import java.io.File;
+import java.util.Optional;
 import java.io.IOException;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -19,14 +21,8 @@ import org.bukkit.entity.Player;
  *
  * @author Eriol_Eandur
  */
-public class RaceGameSave extends AbstractGameCommand implements Confirmationable{
-    
-    private RaceGame raceGame;
-    
-    private File file;
-    
-    private String description;
-    
+public class RaceGameSave extends AbstractGameCommand {
+
     public RaceGameSave(String... permissionNodes) {
         super(2, true, permissionNodes);
         cmdGroup = CmdGroup.RACE;
@@ -39,25 +35,35 @@ public class RaceGameSave extends AbstractGameCommand implements Confirmationabl
         AbstractGame game = getGame((Player) cs);
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.RACE)) {
-            raceGame = (RaceGame) game;
-            file = new File(PluginData.getRaceDir(), args[0] + ".json");
-            description = args[1];
+            RaceGame raceGame = (RaceGame) game;
+            Optional<File> resolved = FileNames.resolve(PluginData.getRaceDir(), args[0], "json");
+            if(resolved.isEmpty()) {
+                sendInvalidFileNameMessage(cs);
+                return;
+            }
+            File file = resolved.get();
+            String description = args[1];
             raceGame.setRaceName(args[0]);
             for(int i = 2; i < args.length;i++) {
                 description = description + " "+ args[i];
             }
+            String finalDescription = description;
             if(file.exists()) {
-                PluginData.getConfirmationFactory().start((Player) cs, 
-                        "A race file with that name already exists. Overwrite it?", this);
+                confirm((Player) cs, "A race file with that name already exists. Overwrite it?",
+                        () -> save((Player) cs, raceGame, file, finalDescription),
+                        () -> sendAbordMessage((Player) cs));
             }
             else {
-                confirmed((Player) cs);  
+                save((Player) cs, raceGame, file, finalDescription);
             }
         }
     }
     
-    @Override
-    public void confirmed(Player player) {
+    private void save(Player player, RaceGame raceGame, File file, String description) {
+        if (!MiniGamesPlugin.getPluginInstance().games().all().contains(raceGame)) {
+            messages().sendError(player, "That game has ended. Nothing was saved.");
+            return;
+        }
         try {
             raceGame.getCheckpointManager().saveRace(file, description);
             sendRaceSavedMessage(player);
@@ -66,21 +72,16 @@ public class RaceGameSave extends AbstractGameCommand implements Confirmationabl
         }
     }
     
-    @Override
-    public void cancelled(Player player) {
-        sendAbordMessage(player);
-    }
-
     private void sendIOErrorMessage(Player player, String msg) {
-        PluginData.getMessageUtil().sendErrorMessage(player, "There was an error: "+msg+" Nothing was saved.");
+        messages().sendError(player, "There was an error: "+msg+" Nothing was saved.");
     }
 
     private void sendRaceSavedMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Race was saved to disk.");
+        messages().sendInfo(player, "Race was saved to disk.");
     }
 
     private void sendAbordMessage(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "Saving race cancelled.");
+        messages().sendInfo(player, "Saving race cancelled.");
     }
 
 }

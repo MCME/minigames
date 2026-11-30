@@ -5,9 +5,7 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
-import com.mcmiddleearth.minigames.game.QuizGame;
-import com.mcmiddleearth.minigames.quizQuestion.AbstractQuestion;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.quizQuestion.QuestionType;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -22,13 +20,12 @@ public class QuizGameQuestionsSubmit extends AbstractGameCommand{
         super(0, true, permissionNodes);
         cmdGroup = CmdGroup.LORE_QUIZ;
         setShortDescription(": Submits a quiz question.");
-        setUsageDescription(" single|multi|free|number: Initiates a conversation to create a new question of the specified type. Without a type a single choice question is created.");
+        setUsageDescription(" single|multi|free|number: Opens a form to create a new question of the specified type. Without a type a single choice question is created.");
     }
     
+    /** Any player may submit; no game is needed. The question goes to the plugin's hidden submit quiz (R21). */
     @Override
     protected void execute(CommandSender cs, String... args) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Please use /newgame. This is deactived.");
-        /*
         QuestionType type = null;
         if(args.length>0) {
             type = QuestionType.getQuestionType(args[0]);
@@ -40,33 +37,10 @@ public class QuizGameQuestionsSubmit extends AbstractGameCommand{
         if(type == null) {
             type = QuestionType.SINGLE;
         }
-        PluginData.getCreateQuestionFactory().start((Player)cs, PluginData.getQuestionSubmitGame(), type, -1);
-         */
+        MiniGamesPlugin.getPluginInstance().questionForms().submit((Player)cs, type);
     }
  
     private void sendInvalidQuestionType(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
+        messages().sendError(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
     }
-
-    private void sendInvalidIdMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to specify a valid question id");
-    }
-
-    private void sendQuestionRemovedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Question removed.");
-    }
-
-    private void sendListQuestionsMessage(CommandSender cs, QuizGame quizGame) {
-        if(quizGame.getQuestions().isEmpty()) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "No Questions in this game.");
-            return;
-        }
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Questions in this game:");
-        int id = 1;
-        for(AbstractQuestion question : quizGame.getQuestions()) {
-            PluginData.getMessageUtil().sendIndentedInfoMessage(cs, id+": "+question.getQuestion());
-            id++;
-        }
-    }
-    
  }

@@ -17,11 +17,14 @@
 package com.mcmiddleearth.minigames.scoreboard;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.text.LegacyText;
 import java.util.ArrayList;
 import java.util.List;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.boss.BossBar;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
@@ -46,13 +49,14 @@ public class QuizGameScoreboard extends GameScoreboard{
     
     public QuizGameScoreboard() {
         super("Quiz");
-        quizObjective = scoreboard.registerNewObjective("quiz", "dummy");
-        timerObjective = scoreboard.registerNewObjective("timer", "dummy");
+        quizObjective = scoreboard.registerNewObjective("quiz", Criteria.DUMMY, Component.text("quiz"));
+        timerObjective = scoreboard.registerNewObjective("timer", Criteria.DUMMY, Component.text("timer"));
         setQuestionDisplay();
         timerObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
-        answerTimeScore = timerObjective.getScore(ChatColor.YELLOW+" time remaining: ");
+        // Score entries are plain strings; the colour codes are 2.6.3's, written through the legacy bridge.
+        answerTimeScore = timerObjective.getScore(LegacyText.toSection(Component.text(" time remaining: ", NamedTextColor.YELLOW)));
         answerTimeScore.setScore(0);
-        unfinishedScore = timerObjective.getScore(ChatColor.RED+" players thinking: ");
+        unfinishedScore = timerObjective.getScore(LegacyText.toSection(Component.text(" players thinking: ", NamedTextColor.RED)));
         unfinishedScore.setScore(0);
     }
     
@@ -61,7 +65,7 @@ public class QuizGameScoreboard extends GameScoreboard{
         unfinishedScore.setScore(players);
         currentQuestion++;
         setQuestionDisplay();
-        bar.setTitle(ChatColor.YELLOW+"Quiz: Question "+currentQuestion);
+        bar.setTitle(LegacyText.toSection(Component.text("Quiz: Question "+currentQuestion, NamedTextColor.YELLOW)));
         double progress = 1.0 / time;
         if(timerTask!=null) {
             timerTask.cancel();
@@ -129,8 +133,8 @@ public class QuizGameScoreboard extends GameScoreboard{
     }
     
     private void setQuestionDisplay() {
-        quizObjective.setDisplayName("Question "+currentQuestion+" / " + questionCount);
-        timerObjective.setDisplayName("Question "+currentQuestion+" / " + questionCount);
+        quizObjective.displayName(Component.text("Question "+currentQuestion+" / " + questionCount));
+        timerObjective.displayName(Component.text("Question "+currentQuestion+" / " + questionCount));
     }
 
     public void clearQuestions() {
@@ -142,4 +146,11 @@ public class QuizGameScoreboard extends GameScoreboard{
         unfinishedScore.setScore(unfinishedScore.getScore()-1);
     }
 
+
+    @Override
+    public void cancelTimers() {
+        if(timerTask!=null) {
+            timerTask.cancel();
+        }
+    }
 }

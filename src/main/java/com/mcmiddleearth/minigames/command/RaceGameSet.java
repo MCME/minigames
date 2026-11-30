@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
@@ -38,17 +37,26 @@ public class RaceGameSet extends AbstractGameCommand{
             RaceGame raceGame = (RaceGame) game;
             Location loc = ((Player) cs).getLocation();
             if(args[0].equalsIgnoreCase("start")) {
+                if(areaInUse(cs, raceGame, loc)) {
+                    return;
+                }
                 if(raceGame.getCheckpointManager().setStartLocation(loc)) {
                     sendStartSetMessage(cs);
                     return;
                 }
             } else if(args[0].equalsIgnoreCase("finish")) {
+                if(areaInUse(cs, raceGame, loc)) {
+                    return;
+                }
                 if(raceGame.getCheckpointManager().setFinishLocation(loc)) {
                     sendFinishSetMessage(cs);
                     return;
                 }
             } else if(args[0].equalsIgnoreCase("checkpoint")) {
                 if(args.length<2) {
+                    if(areaInUse(cs, raceGame, loc)) {
+                        return;
+                    }
                     if(raceGame.getCheckpointManager().addCheckpointLocation(loc)) {
                         sendCheckpointAddedMessage(cs);
                         return;
@@ -58,6 +66,9 @@ public class RaceGameSet extends AbstractGameCommand{
                     try {
                         int id = Integer.parseInt(args[1]);
                         if(raceGame.getCheckpointManager().isIdValid(id)) {
+                            if(areaInUse(cs, raceGame, loc)) {
+                                return;
+                            }
                             if(args.length>2 && args[2].equals("-i")) {
                                 raceGame.getCheckpointManager().insertCheckpointLocation(loc, id);
                                 sendCheckpointAddedMessage(cs);
@@ -84,36 +95,45 @@ public class RaceGameSet extends AbstractGameCommand{
         }
     }
 
+    /** R37: true, after the error, when another live race holds the area; then nothing is placed or changed. */
+    private boolean areaInUse(CommandSender cs, RaceGame raceGame, Location loc) {
+        if(raceGame.nearAnotherRace(loc)) {
+            messages().sendError(cs, RaceGame.AREA_IN_USE);
+            return true;
+        }
+        return false;
+    }
+
     private void sendStartSetMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Start location saved.");
+        messages().sendInfo(cs, "Start location saved.");
     }
 
     private void sendFinishSetMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Finish location saved.");
+        messages().sendInfo(cs, "Finish location saved.");
     }
 
     private void sendCheckpointAddedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Checkpoint saved.");
+        messages().sendInfo(cs, "Checkpoint saved.");
     }
 
     private void sendIdNotValidMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You did not specify a valid Checkpoint ID.");
+        messages().sendError(cs, "You did not specify a valid Checkpoint ID.");
     }
 
     private void sendNotANumberMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Not a number.");
+        messages().sendError(cs, "Not a number.");
     }
 
     private void sendInvalidArgumentMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid Argument. Usage: /game set start|finish|checkpoint.");
+        messages().sendError(cs, "Invalid Argument. Usage: /game set start|finish|checkpoint.");
     }
 
     private void sendInvalidLocationMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Your location is too close to another Checkpoint.");
+        messages().sendError(cs, "Your location is too close to another Checkpoint.");
     }
 
     private void sendCheckpointMovedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Checkpoint moved to your location.");
+        messages().sendInfo(cs, "Checkpoint moved to your location.");
     }
     
 }

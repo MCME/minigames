@@ -1,16 +1,16 @@
-name: ${artifactId}
-main: ${groupId}.minigames.MiniGamesPlugin
-version: ${version}
+name: MiniGames
+main: com.mcmiddleearth.minigames.MiniGamesPlugin
+version: ${project.version}
 description: MiniGames plugin
 load: POSTWORLD
-api-version: 1.18
-softdepend: [Multiverse-Core, worldguard-bukkit, guava,Guidebook,dynmap,MCME-Architect]
+api-version: '26.2'
+softdepend: [Guidebook, DiscordSRV, MCME-Connect, MCME-Warps-Paper, Multiverse-Core, MysqlInventoryBridge, dynmap]
 depend: [PluginUtils]
 
 commands:
     game:
         description: manage MiniGames plugin
-        usage: TBA
+        usage: "/<command> <subcommand> [arguments]. /<command> help lists the subcommands and /<command> help <subcommand> explains one. To play: /<command> check, /<command> join <game>, /<command> leave. To host: /<command> create <quiz|race|hide|geo|manhunt|werewolf> <name> [private]."
     gc:
         description: MiniGames chat message
         usage: /gc <message> Sends a message to all participants of the MiniGame

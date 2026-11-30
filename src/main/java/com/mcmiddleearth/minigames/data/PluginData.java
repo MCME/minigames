@@ -5,24 +5,17 @@
  */
 package com.mcmiddleearth.minigames.data;
 
-import com.google.common.io.ByteArrayDataOutput;
-import com.google.common.io.ByteStreams;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.conversation.confirmation.ConfirmationFactory;
-import com.mcmiddleearth.minigames.conversation.quiz.CreateQuestionConversationFactory;
+import com.mcmiddleearth.minigames.core.GameRegistry;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
 import com.mcmiddleearth.pluginutil.PlayerUtil;
-import com.mcmiddleearth.pluginutil.message.MessageUtil;
-import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.json.simple.parser.ParseException;
 
 import java.io.File;
@@ -30,85 +23,76 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Scanner;
+import java.util.Set;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
+ * The plugin's data folders and the lookups the commands share. The state is per plugin instance (spec §8): each
+ * enabled instance owns one {@code PluginData}, and the static methods reach it through that instance. 2.6.3 kept
+ * these lists in static fields.
  *
  * @author Eriol_Eandur
  */
 public class PluginData {
-    
-    private final static MessageUtil messageUtil = new MessageUtil();
-    private static CreateQuestionConversationFactory createQuestionFactory;
-    private static ConfirmationFactory confirmationFactory;
-    
-    private static final List<OfflinePlayer> noGameChat = new ArrayList<>();
-    private static final List<AbstractGame> games = new ArrayList<>();
-    
-    private static final File questionDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-                                                    + File.separator + "QuizQuestions");
-    private static final File questionDataTable = new File(questionDir,"questionTable.dat");
-    private static final File submittedQuestionsFile = new File(questionDir,"submitted.json");
-    static final QuizGame questionSubmitGame = new QuizGame(null, "submitQuestions");
-    private static final File questionCategoriesFile = new File(questionDir,"questionCategories.dat");
-    private static final List<String> questionCategories = new ArrayList<>();
-    private static final File raceDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-                                                    + File.separator + "Races");
-    private static final File highscoreDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "Highscore");
-    private static final File geoGuessrDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "GeoGuessr");
-    private static final File werewolfDir = new File (MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "Werewolf");
 
-    private static final File geoGuessrBlacklist = new File(geoGuessrDir,"blacklist.yml");
-    private static final File geoGuessrRestoreDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder() + File.separator + "GeoGuessrRestore");
-    private static final File golfDir = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-            + File.separator + "Courses");
-    private static final File pvpDirectory = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-            + File.separator + "Arenas");
-    private static final File loadoutDirectory = new File(MiniGamesPlugin.getPluginInstance().getDataFolder()
-            + File.separator + "Loadouts");
+    /** The players who turned game chat off with {@code /gc !off}, by UUID. */
+    private final Set<UUID> noGameChat = new HashSet<>();
 
-    public static boolean pvpRunning = false;
+    /** The lines of questionCategories.dat after its header line, as {@link #load()} read them. */
+    private final List<String> questionCategories = new ArrayList<>();
 
-    public static Integer startTimer = 0;
-    private static BukkitRunnable timerTask;
+    /** werewolfConfig.yml, as {@link #load()} read it. */
+    private FileConfiguration werewolfBooksConfig = new YamlConfiguration();
 
-    private static FileConfiguration werewolfBooksConfig;
-    
-    static {
-        if(!MiniGamesPlugin.getPluginInstance().getDataFolder().exists()) {
-            MiniGamesPlugin.getPluginInstance().getDataFolder().mkdirs();
+    /**
+     * True when submitted.json could not be loaded and could not be moved aside either: no submission may rewrite it
+     * while the server runs (R35 c), as {@link HighscoreStore} keeps an unreadable high score file.
+     */
+    private boolean submissionsReadOnly = false;
+
+    /** How a file that could not be loaded is moved aside. A test replaces it to make the move fail. */
+    interface MoveAside {
+        void move(java.nio.file.Path from, java.nio.file.Path to) throws IOException;
+    }
+
+    private MoveAside moveAside = (from, to) -> java.nio.file.Files.move(from, to);
+
+    void setMoveAsideForTests(MoveAside moveAside) {
+        this.moveAside = moveAside;
+    }
+
+    /** The data of the plugin instance that is enabled now. */
+    private static PluginData current() {
+        return MiniGamesPlugin.getPluginInstance().data();
+    }
+
+    /** Creates the data folders and files on first run. Called from onEnable. */
+    public static void createDataFolders() {
+        if(!dataFolder().exists()) {
+            dataFolder().mkdirs();
         }
 
-        if(!questionDir.exists()) {
-            questionDir.mkdirs();
+        if(!getQuestionDir().exists()) {
+            getQuestionDir().mkdirs();
         }
 
-        if(!raceDir.exists()) {
-            raceDir.mkdirs();
+        if(!getRaceDir().exists()) {
+            getRaceDir().mkdirs();
         }
 
-        if(!geoGuessrDir.exists()){
-            geoGuessrDir.mkdirs();
+        if(!getGeoGuessrDir().exists()){
+            getGeoGuessrDir().mkdirs();
         }
 
-        if(!golfDir.exists()) {
-            golfDir.mkdirs();
-        }
-
-        if(!pvpDirectory.exists()) {
-            pvpDirectory.mkdirs();
-        }
-
-        if(!loadoutDirectory.exists()) {
-            loadoutDirectory.mkdirs();
-        }
-
-        if(!werewolfDir.exists()){
-            werewolfDir.mkdirs();
-            File werewolfConfig = new File(werewolfDir,"werewolfConfig.yml");
+        if(!getWerewolfDir().exists()){
+            getWerewolfDir().mkdirs();
+            File werewolfConfig = new File(getWerewolfDir(),"werewolfConfig.yml");
             try {
                 werewolfConfig.createNewFile();
             } catch (IOException e) {
@@ -116,9 +100,9 @@ public class PluginData {
             }
         }
 
-        if(!geoGuessrRestoreDir.exists()){
-            geoGuessrRestoreDir.mkdirs();
-            File restore = new File(geoGuessrRestoreDir,"restoreGeo.yml");
+        if(!getGeoGuessrRestoreDir().exists()){
+            getGeoGuessrRestoreDir().mkdirs();
+            File restore = new File(getGeoGuessrRestoreDir(),"restoreGeo.yml");
             try {
                 restore.createNewFile();
             } catch (IOException e) {
@@ -126,17 +110,17 @@ public class PluginData {
             }
         }
 
-        if(!geoGuessrBlacklist.exists()){
+        if(!getGeoGuessrBlacklist().exists()){
             try {
-                geoGuessrBlacklist.createNewFile();
+                getGeoGuessrBlacklist().createNewFile();
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
         }
 
-        if(!highscoreDir.exists()){
-            highscoreDir.mkdirs();
-            File highscore = new File(highscoreDir,"highscore.yml");
+        if(!getHighscoreDir().exists()){
+            getHighscoreDir().mkdirs();
+            File highscore = new File(getHighscoreDir(),"highscore.yml");
             try {
                 highscore.createNewFile();
                 FileConfiguration config = YamlConfiguration.loadConfiguration(highscore);
@@ -147,7 +131,7 @@ public class PluginData {
             } catch (IOException e) {
                 e.printStackTrace();
             }
-            File racetime = new File(highscoreDir,"racetime.yml");
+            File racetime = new File(getHighscoreDir(),"racetime.yml");
             try {
                 racetime.createNewFile();
             } catch (IOException e) {
@@ -156,13 +140,8 @@ public class PluginData {
         }
     }
    
-    public static void createConversationFactories() {
-        createQuestionFactory = new CreateQuestionConversationFactory(MiniGamesPlugin.getPluginInstance());
-        confirmationFactory = new ConfirmationFactory(MiniGamesPlugin.getPluginInstance());
-    }
-    
     public static AbstractGame getGame(Player player) {
-        for(AbstractGame game : games) {
+        for(AbstractGame game : games().all()) {
             if(PlayerUtil.isSame(game.getManager(),player)) {
                 return game;
             }
@@ -174,16 +153,11 @@ public class PluginData {
     }
     
     public static AbstractGame getGame(String name) {
-        for(AbstractGame game : games) {
-            if(game.getName().equalsIgnoreCase(name)) {
-                return game;
-            }
-        }
-        return null;
+        return games().byName(name).orElse(null);
     }
     
     public static boolean gameRunning() {
-        for(AbstractGame game : games) {
+        for(AbstractGame game : games().all()) {
             if(game.isAnnounced()) {
                 return true;
             }
@@ -192,22 +166,23 @@ public class PluginData {
     }
     
     public static void addGame(AbstractGame game) {
-        games.add(game);
+        games().add(game);
     }
     
     public static void removeGame(AbstractGame game) {
-        games.remove(game);
+        games().remove(game);
+    }
+
+    private static GameRegistry games() {
+        return MiniGamesPlugin.getPluginInstance().games();
     }
     
     public static boolean isInGame(Player player) {
-        for(AbstractGame game : games) {
-            return game.isInGame(player);
-        }
-        return false;
+        return games().isInAnyGame(player.getUniqueId());
     }
     
     public static boolean isManager(Player player) {
-        for(AbstractGame game : games) {
+        for(AbstractGame game : games().all()) {
             if(PlayerUtil.isSame(game.getManager(),player)) {
                 return true;
             }
@@ -215,42 +190,33 @@ public class PluginData {
         return false;
     }
 
+    /**
+     * Turns the player's game chat on or off. By UUID, so a second {@code /gc !off} doesn't need a second
+     * {@code /gc !on}, as it did in 2.6.3's list.
+     */
     public static void setGameChat(Player player, boolean b) {
         if(!b) {
-            noGameChat.add(player);
+            current().noGameChat.add(player.getUniqueId());
         }
         else {
-            noGameChat.remove(player);
+            current().noGameChat.remove(player.getUniqueId());
         }
     }
 
     public static boolean getGameChat(OfflinePlayer player) {
-        for(OfflinePlayer search: noGameChat) {
-            if(PlayerUtil.isSame(search,player)) {
-                return false;
-            }
-        }
-       return true;
+        return !current().noGameChat.contains(player.getUniqueId());
     }
     
     public static void stopSpectating(Player player) {
-        for(AbstractGame game: games) {
-            if(game.isSpectating(player)) {
-                GameChatUtil.sendAllInfoMessage(player, game, player.getName()+" stopped spectating.");
-                PluginData.getMessageUtil().sendInfoMessage(player, "You stopped spectating.");
-                game.removeSpectator(player);
-                return;
-            }
-        }
+        games().gameSpectatedBy(player.getUniqueId()).ifPresent(game -> {
+            GameChatUtil.sendAllInfoMessage(player, game, player.getName()+" stopped spectating.");
+            MiniGamesPlugin.getPluginInstance().messages().sendInfo(player, "You stopped spectating.");
+            game.removeSpectator(player);
+        });
     }
     
     public static boolean isSpectating(Player player) {
-        for(AbstractGame game: games) {
-            if(game.isSpectating(player)) {
-                return true;
-            }
-        }
-        return false;
+        return games().gameSpectatedBy(player.getUniqueId()).isPresent();
     }
     
     public static void cleanup() {
@@ -258,8 +224,9 @@ public class PluginData {
     }
     
     public static void load() {
+        List<String> questionCategories = current().questionCategories;
         try {
-            try (Scanner reader = new Scanner(questionCategoriesFile, StandardCharsets.UTF_8.name())) {
+            try (Scanner reader = new Scanner(getQuestionCategoriesFile(), StandardCharsets.UTF_8.name())) {
                 questionCategories.clear();
                 if(reader.hasNext()) {
                     reader.nextLine();
@@ -271,19 +238,64 @@ public class PluginData {
         } catch (FileNotFoundException ex) {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
         }
-        try {
-            questionSubmitGame.loadQuestionsFromJson(submittedQuestionsFile);
-        } catch (FileNotFoundException | ParseException ex) {
-            Logger.getLogger(PluginData.class.getName()).log(Level.INFO, "No submitted questions found.");
-        }
-        werewolfBooksConfig = YamlConfiguration.loadConfiguration(new File(PluginData.getWerewolfDir(),"werewolfConfig.yml"));
+        loadSubmittedQuestions(MiniGamesPlugin.getPluginInstance().submissions());
+        current().werewolfBooksConfig = YamlConfiguration.loadConfiguration(
+                new File(PluginData.getWerewolfDir(),"werewolfConfig.yml"));
     }
     
+    /**
+     * Loads submitted.json (the union of all its documents) into the plugin's submit quiz. The next submission
+     * rewrites the whole file from memory, so a file that did not load completely is first set aside as
+     * {@code submitted.json.unreadable-<time>}, and is never overwritten. When it can't be moved aside either, it
+     * stays where it is and submissions are refused until the server restarts (R35 c).
+     */
+    static void loadSubmittedQuestions(QuizGame submissions) {
+        current().submissionsReadOnly = false;
+        File file = getSubmittedQuestionsFile();
+        Logger log = MiniGamesPlugin.getPluginInstance().getLogger();
+        if(!file.exists()) {
+            log.info("No submitted questions found.");
+            return;
+        }
+        try {
+            if(submissions.loadSubmissionFile(file)) {
+                setAside(file, "ends in a cut-off document (the complete ones were loaded)", log);
+            }
+        } catch (IOException | ParseException | RuntimeException ex) {
+            setAside(file, "could not be loaded: "+ex, log);
+        }
+    }
+
+    private static void setAside(File file, String why, Logger log) {
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
+        java.nio.file.Path target = file.toPath().resolveSibling(file.getName()+".unreadable-"+stamp);
+        try {
+            for(int i = 1; java.nio.file.Files.exists(target); i++) {
+                target = file.toPath().resolveSibling(file.getName()+".unreadable-"+stamp+"-"+i);
+            }
+            current().moveAside.move(file.toPath(), target);
+            log.warning(file.getName()+" "+why+". Moved to "+target.getFileName()+".");
+        } catch (IOException | RuntimeException e) {
+            current().submissionsReadOnly = true;
+            log.severe(file.getName()+" "+why+", and could not be moved aside: "+e+". It will not be changed while "
+                    +"the server runs, so new submissions are refused. Fix or move the file and restart.");
+        }
+    }
+
+    /** True when submitted.json must not be written during this run: see {@link #loadSubmittedQuestions}. */
+    public static boolean submissionsReadOnly() {
+        return current().submissionsReadOnly;
+    }
+
+    /**
+     * True when every character is the first letter of a line of questionCategories.dat (case-sensitive), as in
+     * 2.6.3. An empty line in the file is skipped; in 2.6.3 it threw inside the conversation.
+     */
     public static boolean areValidCategories(String categories) {
         for(Character letter: categories.toCharArray()) {
             boolean found = false;
-            for(String search: questionCategories) {
-                if(search.charAt(0)==letter) {
+            for(String search: current().questionCategories) {
+                if(!search.isEmpty() && search.charAt(0)==letter) {
                     found = true;
                     break;
                 }
@@ -295,114 +307,56 @@ public class PluginData {
         return true;
     }
 
-    public static Integer getTimer(){
-        return startTimer;
-    }
-
-    public static void setTime(Integer time){
-        startTimer = time;
-    }
-
-    public static void startTimerRunnable(Player manager){
-        if(startTimer == 0) return;
-
-        Plugin connectPlugin = Bukkit.getPluginManager().getPlugin("MCME-Connect");
-        Player player = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
-        if(timerTask != null) timerTask.cancel();
-        timerTask = new BukkitRunnable(){
-            @Override
-            public void run(){
-                if(startTimer==0) timerTask.cancel();
-                if(startTimer == 60 || startTimer == 30 || startTimer == 10) {
-                    if (player != null && connectPlugin != null && connectPlugin.isEnabled()) {
-                        ByteArrayDataOutput out = ByteStreams.newDataOutput();
-                        out.writeUTF("Message");
-                        out.writeUTF("ALL");
-                        String message = getMessageUtil().INFO + "The game " + getGame(manager).getName() + " will start in " + startTimer + " seconds.";
-                        out.writeUTF(message);
-                        player.sendPluginMessage(MiniGamesPlugin.getPluginInstance(), "BungeeCord", out.toByteArray());
-                        Logger.getGlobal().info("Bungee Broadcast sent! " + message);
-                    } else {
-                        getMessageUtil().sendBroadcastMessage("The game " + getGame(manager).getName() + " will start in " + startTimer + " seconds.");
-                    }
-                }
-                startTimer = startTimer - 1;
-            }
-        };
-        timerTask.runTaskTimer(MiniGamesPlugin.getPluginInstance(),1,20);
-    }
-
-    public static FileConfiguration getWerewolfBooks() {return werewolfBooksConfig;}
-
-    public static MessageUtil getMessageUtil() {
-        return messageUtil;
-    }
-
-    public static CreateQuestionConversationFactory getCreateQuestionFactory() {
-        return createQuestionFactory;
-    }
-
-    public static ConfirmationFactory getConfirmationFactory() {
-        return confirmationFactory;
-    }
+    public static FileConfiguration getWerewolfBooks() {return current().werewolfBooksConfig;}
 
     public static List<AbstractGame> getGames() {
-        return games;
+        return games().all();
     }
 
     public static File getQuestionDir() {
-        return questionDir;
+        return new File(dataFolder(), "QuizQuestions");
     }
 
     public static File getWerewolfDir(){
-        return werewolfDir;
+        return new File(dataFolder(), "Werewolf");
     }
 
     public static File getQuestionDataTable() {
-        return questionDataTable;
+        return new File(getQuestionDir(), "questionTable.dat");
     }
 
     public static File getSubmittedQuestionsFile() {
-        return submittedQuestionsFile;
-    }
-
-    public static QuizGame getQuestionSubmitGame() {
-        return questionSubmitGame;
+        return new File(getQuestionDir(), "submitted.json");
     }
 
     public static File getQuestionCategoriesFile() {
-        return questionCategoriesFile;
+        return new File(getQuestionDir(), "questionCategories.dat");
     }
 
+    /** The category lines of questionCategories.dat, read-only. */
     public static List<String> getQuestionCategories() {
-        return questionCategories;
+        return Collections.unmodifiableList(current().questionCategories);
     }
 
     public static File getRaceDir() {
-        return raceDir;
+        return new File(dataFolder(), "Races");
     }
 
-    public static File getGeoGuessrDir(){return geoGuessrDir;}
+    public static File getGeoGuessrDir(){return new File(dataFolder(), "GeoGuessr");}
 
-    public static File getGeoGuessrRestoreDir(){return geoGuessrRestoreDir;}
+    public static File getGeoGuessrRestoreDir(){return new File(dataFolder(), "GeoGuessrRestore");}
 
     public static File getHighscoreDir(){
-        return highscoreDir;
+        return new File(dataFolder(), "Highscore");
     }
 
-    public static File getGolfDir() {
-        return golfDir;
+    private static File getGeoGuessrBlacklist() {
+        return new File(getGeoGuessrDir(), "blacklist.yml");
     }
 
-    public static File getPvpDirectory() {
-        return pvpDirectory;
+    /** All data paths resolve from the current plugin instance, never from a cached File. */
+    private static File dataFolder() {
+        return MiniGamesPlugin.getPluginInstance().getDataFolder();
     }
 
-    public static File getLoadoutDirectory() {
-        return loadoutDirectory;
-    }
-
-    public static void setPvpRunning(boolean pvpRunning) {
-        PluginData.pvpRunning = pvpRunning;
-    }
 }

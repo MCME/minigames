@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
@@ -27,9 +26,16 @@ public class GeoGameSetRounds extends AbstractGameCommand{
         if(game != null && isManager((Player)cs, game) && isCorrectGameType((Player)cs,game, GameType.GEO_GUESSR) && !(game.isAnnounced())) {
             GeoGuessrGame geogame = (GeoGuessrGame) game;
             if(!geogame.isStarted()) {
-                if (Integer.parseInt(args[0]) > 0) {
-                    geogame.setRoundNumber(Integer.parseInt(args[0]));
-                    sendRoundsSet(cs, args[0]);
+                int rounds;
+                try {
+                    rounds = Integer.parseInt(args[0]);
+                } catch (NumberFormatException e) {
+                    sendNotANumberMessage(cs);
+                    return;
+                }
+                if (rounds > 0) {
+                    geogame.setRoundNumber(rounds);
+                    sendRoundsSet(cs, String.valueOf(rounds));
                 } else {
                     sendRoundsMustBePositiveErrorMessage(cs);
                 }
@@ -40,15 +46,18 @@ public class GeoGameSetRounds extends AbstractGameCommand{
         }
 
     }
+    private void sendNotANumberMessage(CommandSender cs) {
+        messages().sendError(cs, "Not a number.");
+    }
     private void sendGameStarted(CommandSender cs){
-        PluginData.getMessageUtil().sendErrorMessage(cs,"The game has already started.");
+        messages().sendError(cs,"The game has already started.");
     }
     private void sendRoundsMustBePositiveErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "The number of rounds must be >= 1.");
+        messages().sendError(cs, "The number of rounds must be >= 1.");
     }
     private void sendRoundsSet(CommandSender cs, String roundNumber){
         String String_area = "You set the round-number to " + roundNumber + ".";
-        PluginData.getMessageUtil().sendInfoMessage(cs,String_area);
+        messages().sendInfo(cs,String_area);
     }
 
 }

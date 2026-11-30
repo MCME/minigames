@@ -5,22 +5,22 @@
  */
 package com.mcmiddleearth.minigames.command;
 
+import com.mcmiddleearth.minigames.text.LegacyText;
+import com.mcmiddleearth.minigames.text.Messages;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
 import com.mcmiddleearth.minigames.Permissions;
-import com.mcmiddleearth.minigames.conversation.quiz.EditQuestionConversationFactory;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import com.mcmiddleearth.minigames.quizQuestion.AbstractQuestion;
 import com.mcmiddleearth.minigames.quizQuestion.QuestionType;
 import com.mcmiddleearth.pluginutil.NumericUtil;
-import com.mcmiddleearth.pluginutil.message.FancyMessage;
-import com.mcmiddleearth.pluginutil.message.MessageType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -34,38 +34,27 @@ public class QuizGameQuestion extends AbstractGameCommand{
         super(0, true, permissionNodes);
         cmdGroup = CmdGroup.LORE_QUIZ;
         setShortDescription(": Manipulates questions of a quiz game.");
-        setUsageDescription(" <questionType>|<manage> [#ID]: Arguments <questionType> may be 'single', 'multi', 'free' or 'number' and will initiate a conversation to create a new question, which will be added to the quiz. Argument <manage> may be 'remove', 'list', 'edit', 'submit', 'review' ,'accept', 'clear' or 'load'. See manual for full description.");
+        setUsageDescription(" <questionType>|<manage> [#ID]: Arguments <questionType> may be 'single', 'multi', 'free' or 'number' and will open a form to create a new question, which will be added to the quiz. Argument <manage> may be 'remove', 'list', 'edit', 'submit', 'review' ,'accept', 'clear' or 'load'. See manual for full description.");
     }
     
     @Override
     protected void execute(CommandSender cs, String... args) {
         if(args.length>0) {
-            String[] newArgs = new String[args.length];
-            System.arraycopy(args, 1, newArgs, 1, args.length-1);
+            String[] rest = java.util.Arrays.copyOfRange(args, 1, args.length);
             if(args[0].equalsIgnoreCase("submit")) {
-                newArgs[0]="submitquestion";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "submitquestion", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("review")) {
-                newArgs[0]="reviewquestions";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "reviewquestions", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("accept")) {
-                newArgs[0]="acceptquestions";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "acceptquestions", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("load")) {
-                newArgs[0]="loadquestions";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "loadquestions", rest);
                 return;
             }else if(args[0].equalsIgnoreCase("clear")) {
-                newArgs[0]="clear";
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().
-                                onCommand(cs, null, "game", newArgs);
+                dispatch(cs, "clear", rest);
                 return;
             }
         }
@@ -81,7 +70,7 @@ public class QuizGameQuestion extends AbstractGameCommand{
             if(args.length>1) {
                 try {
                     questionIndex = Integer.parseInt(args[1])-1;
-                    if(questionIndex <0 || questionIndex > quizGame.getQuestions().size()) {
+                    if(questionIndex <0 || questionIndex >= quizGame.getQuestions().size()) {
                         questionIndex=-1;
                     }
                 }
@@ -109,13 +98,9 @@ public class QuizGameQuestion extends AbstractGameCommand{
                         sendInvalidIdMessage(cs);
                         return;
                     }
-                    if(((Player)cs).isConversing()) {
-                        sendAlreadyConversionMessage(cs);
-                        return;
-                    }
-                    EditQuestionConversationFactory editFactory 
-                             = new EditQuestionConversationFactory(MiniGamesPlugin.getPluginInstance());
-                    editFactory.start((Player)cs, quizGame, questionIndex);
+                    // The form holds the question itself, not its number, so a remove meanwhile can't redirect it.
+                    MiniGamesPlugin.getPluginInstance().questionForms()
+                            .edit((Player)cs, quizGame, quizGame.getQuestions().get(questionIndex));
                     return;
                 }
                 else if (args[0].equalsIgnoreCase("list")) {
@@ -137,56 +122,56 @@ public class QuizGameQuestion extends AbstractGameCommand{
             if(type == null) {
                 type = QuestionType.SINGLE;
             }
-            if(((Player)cs).isConversing()) {
-                sendAlreadyConversionMessage(cs);
-                return;
-            }
-            PluginData.getCreateQuestionFactory().start((Player)cs, quizGame, type, questionIndex);
+            // 2.6.3 refused while the manager was in a conversation. A form replaces any MiniGames dialog the client
+            // may have dropped, and other plugins' chat conversations no longer clash with it.
+            MiniGamesPlugin.getPluginInstance().questionForms().create((Player)cs, quizGame, type, questionIndex);
         }
     }
  
     private void sendInvalidQuestionType(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
+        messages().sendError(cs, "You specified an invalid question type. Valid question types are: /game question [free|number|mulit|single]");
     }
 
     private void sendInvalidIdMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to specify a valid question id");
+        messages().sendError(cs, "You have to specify a valid question id");
     }
 
     private void sendQuestionRemovedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Question removed.");
+        messages().sendInfo(cs, "Question removed.");
     }
 
     private void sendListQuestionsMessage(CommandSender cs, QuizGame quizGame, int page) {
         if(quizGame.getQuestions().isEmpty()) {
-            PluginData.getMessageUtil().sendInfoMessage(cs, "No Questions in this game.");
+            messages().sendInfo(cs, "No Questions in this game.");
             return;
         }
-        FancyMessage header = new FancyMessage(MessageType.INFO,PluginData.getMessageUtil())
-                                    .addSimple("Questions in this game. ");
-        List<FancyMessage> list = new ArrayList<>();
+        Component header = messages().infoLine(Component.text("Questions in this game. "));
+        List<Component> list = new ArrayList<>();
         int id = 1;
         for(AbstractQuestion question : quizGame.getQuestions()) {
-            String questionText = question.getQuestion();//.replaceAll("\"", ";\""); is done by fancy message now
-            //questionText = questionText.replace(';', '\\');
-            String[] detailText = question.getDetails();
-            list.add(new FancyMessage(MessageType.WHITE,PluginData.getMessageUtil())
-                        .addFancy(ChatColor.DARK_GREEN+""+id+ChatColor.AQUA+" ["
-                                    +(question.getId()==0?"-":question.getId())+"]"
-                                    +": ",
-                                "/game question edit "+id,
-                                hoverFormat(detailText))
-                        .addClickable(ChatColor.WHITE+questionText, "/game question edit "+id));
+            String questionText = question.getQuestion();
+            List<Component> detailText = question.detailLines();
+            Component number = messages().withHover(messages().clickable(Component.text().color(NamedTextColor.DARK_GREEN)
+                        .append(Component.text(""+id))
+                        .append(Component.text(" ["+(question.getId()==0?"-":question.getId())+"]"+": ", NamedTextColor.AQUA))
+                        .build(), "/game question edit "+id), hoverFormat(detailText));
+            list.add(Component.text().color(NamedTextColor.WHITE).append(number)
+                        .append(messages().clickable(Component.text(questionText.replace("\\n", "\n")), "/game question edit "+id)).build());
             id++;
         }
-        PluginData.getMessageUtil().sendFancyListMessage((Player)cs, header, list, "/game question list", page);
+        messages().sendList(cs, header, list, "/game question list", page);
     }
 
-    private void sendAlreadyConversionMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You are already in a Conversation.");
-    }
-    
-    private String hoverFormat(String[] hoverMessage) {
+    /**
+     * 2.6.3's hover of the question list: each detail line wrapped at 70 characters, the first line uncoloured and
+     * every later one in the stressed highlight colour, the details' own colours on top. The lines are wrapped as
+     * {@code §} text, as 2.6.3's were, and turned back into components through {@link LegacyText}.
+     */
+    private Component hoverFormat(List<Component> details) {
+        List<String> hoverMessage = new ArrayList<>();
+        for(Component detail : details) {
+            hoverMessage.add(LegacyText.toSection(detail));
+        }
         class MyScanner {
             private final Scanner scanner;
             public String currentToken=null;
@@ -213,7 +198,8 @@ public class QuizGameQuestion extends AbstractGameCommand{
             }
         }
         int LENGTH_OF_LINE = 70;
-        String result = "";
+        TextComponent.Builder result = Component.text();
+        boolean firstLine = true;
         for(String str:hoverMessage) {
             MyScanner scanner = new MyScanner(str);
             while (scanner.hasCurrent()) {
@@ -223,11 +209,13 @@ public class QuizGameQuestion extends AbstractGameCommand{
                     line = line.concat(scanner.currentToken+" ");
                     scanner.next();
                 }
-                line = line.concat("\n"+PluginData.getMessageUtil().HIGHLIGHT_STRESSED);
-                result = result.concat(line);
+                // 2.6.3 started the first line uncoloured and every later line in the stressed highlight colour.
+                Component drawn = LegacyText.fromSection(line + "\n");
+                result.append(firstLine ? drawn : drawn.colorIfAbsent(Messages.HIGHLIGHT_STRESSED));
+                firstLine = false;
             }
         }
-        return result;
+        return result.build();
     }
     
 

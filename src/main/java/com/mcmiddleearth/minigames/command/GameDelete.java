@@ -5,10 +5,11 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.conversation.confirmation.Confirmationable;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import java.io.File;
+import java.util.Optional;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -16,64 +17,57 @@ import org.bukkit.entity.Player;
  *
  * @author Eriol_Eandur
  */
-public class GameDelete extends AbstractCommand implements Confirmationable{
-    
-    private File file;
-    
+public class GameDelete extends AbstractCommand {
+
     public GameDelete(String... permissionNodes) {
         super(2, true, permissionNodes);
         setShortDescription(": Deletes saved minigame files.");
-        setUsageDescription(" quiz|race|marker|golf|pvp <filename>: Deletes a quiz, race, marker, golf or pvp data file with name <filename>.");
+        setUsageDescription(" quiz|race|marker <filename>: Deletes a quiz, race or marker data file with name <filename>.");
     }
     
     @Override
     protected void execute(CommandSender cs, String... args) {
+        Optional<File> resolved;
         if (args[0].equalsIgnoreCase("quiz")) {
-            file = new File(PluginData.getQuestionDir(), args[1] + ".json");
+            resolved = FileNames.resolve(PluginData.getQuestionDir(), args[1], "json");
         } else if(args[0].equalsIgnoreCase("race")) {
-            file = new File(PluginData.getRaceDir(), args[1] + ".json");
+            resolved = FileNames.resolve(PluginData.getRaceDir(), args[1], "json");
         } else if(args[0].equalsIgnoreCase("marker")) {
-            file = new File(Checkpoint.getMarkerDir(), args[1] + "."+ Checkpoint.getMarkerExt());
-        } else if(args[0].equalsIgnoreCase("golf")) {
-            file = new File(PluginData.getGolfDir(), args[1] + ".json");
-        } else if(args[0].equalsIgnoreCase("pvp")) {
-            file = new File(PluginData.getPvpDirectory(), args[1] + ".json");
+            resolved = FileNames.resolve(Checkpoint.getMarkerDir(), args[1], Checkpoint.getMarkerExt());
         } else {
             sendInvalidDataTypeMessage(cs);
             return;
         }
+        if(resolved.isEmpty()) {
+            sendInvalidFileNameMessage(cs);
+            return;
+        }
+        File file = resolved.get();
 
         if(file.exists()) {
-            PluginData.getConfirmationFactory().start((Player) cs, 
-                    "Are you sure to delete "
-                            +PluginData.getMessageUtil().HIGHLIGHT_STRESSED+file.getName()
-                            +PluginData.getMessageUtil().HIGHLIGHT+"? There is no undo.", this);
+            confirm((Player) cs, "Are you sure to delete " + file.getName() + "? There is no undo.",
+                    () -> deleteFile((Player) cs, file),
+                    () -> messages().sendInfo(cs, "You cancelled deletion."));
         } else {
             sendFileNotFoundMessage(cs);
         }
     }
 
-    @Override
-    public void confirmed(Player player) {
+    private void deleteFile(Player player, File file) {
         if(file.delete()) {
-            PluginData.getMessageUtil().sendInfoMessage(player, "File deleted.");
+            messages().sendInfo(player, "File deleted.");
         }
         else {
-            PluginData.getMessageUtil().sendErrorMessage(player, "There was an error deleting the file.");
+            messages().sendError(player, "There was an error deleting the file.");
         }
-    }
-
-    @Override
-    public void cancelled(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "You cancelled deletion.");
     }
 
     private void sendInvalidDataTypeMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid data type. Try /game delete quiz|race|marker");
+        messages().sendError(cs, "Invalid data type. Try /game delete quiz|race|marker");
     }
     
     private void sendFileNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "File not found.");
+        messages().sendError(cs, "File not found.");
     }
     
 }

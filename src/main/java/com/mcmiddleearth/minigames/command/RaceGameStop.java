@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
@@ -39,6 +38,6 @@ public class RaceGameStop extends AbstractGameCommand{
     }
 
     private void sendNotStartedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Race not started yet.");
+        messages().sendError(cs, "Race not started yet.");
     }
 }

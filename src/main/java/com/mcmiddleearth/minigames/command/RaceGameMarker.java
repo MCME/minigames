@@ -5,8 +5,9 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.game.AbstractGame;
+import com.mcmiddleearth.minigames.raceCheckpoint.Checkpoint;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
 import com.mcmiddleearth.minigames.raceCheckpoint.CheckpointManager;
@@ -37,6 +38,10 @@ public class RaceGameMarker extends AbstractGameCommand {
             RaceGame raceGame = (RaceGame) game;
             if(raceGame.isSteady()){
                 sendNotWhileSteadyMessage(cs);
+                return;
+            }
+            if(FileNames.resolve(Checkpoint.getMarkerDir(), args[0], Checkpoint.getMarkerExt()).isEmpty()) {
+                sendInvalidFileNameMessage(cs);
                 return;
             }
             CheckpointManager checkpointManager = raceGame.getCheckpointManager();
@@ -76,39 +81,39 @@ public class RaceGameMarker extends AbstractGameCommand {
     }
 
     private void sendStartMarkerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Start marker loaded.");
+        messages().sendInfo(cs, "Start marker loaded.");
     }
 
     private void sendFinishMarkerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Finish marker loaded.");
+        messages().sendInfo(cs, "Finish marker loaded.");
     }
 
     private void sendCheckMarkerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Markers for all checkpoints loaded.");
+        messages().sendInfo(cs, "Markers for all checkpoints loaded.");
     }
 
     private void sendMarkerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Marker for this Checkpoint loaded.");
+        messages().sendInfo(cs, "Marker for this Checkpoint loaded.");
     }
     
     private void sendInvalidArgumentMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid Argument. Try: /game marker <filename> [start|finish|checkpoint|all]");
+        messages().sendError(cs, "Invalid Argument. Try: /game marker <filename> [start|finish|checkpoint|all]");
     }
 
     private void sendFileNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Marker file not found.");
+        messages().sendError(cs, "Marker file not found.");
     }
 
     private void sendNotNearMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You are not near a checkpoint.");
+        messages().sendError(cs, "You are not near a checkpoint.");
     }
 
     private void sendNotWhileSteadyMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You can't change markers while players are steady.");
+        messages().sendError(cs, "You can't change markers while players are steady.");
     }
 
     private void sendAllMarkerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "All Markers loaded.");
+        messages().sendInfo(cs, "All Markers loaded.");
     }
 
 }

@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.WerewolfGame;
@@ -29,13 +28,19 @@ public class WerewolfGameEliminate extends AbstractGameCommand{
             OfflinePlayer player = game.getPlayer(args[0]);
             if(player == null){
                 sendPlayerNotFoundErrorMessage(cs);
+            }else if(!(player instanceof Player) || !player.isOnline()){
+                sendPlayerOfflineErrorMessage(cs);
             }else{
                 werewolf.eliminate((Player)player);
             }
         }
     }
 
+    private void sendPlayerOfflineErrorMessage(CommandSender cs) {
+        messages().sendError(cs, "That player is not online.");
+    }
+
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
     }
 }

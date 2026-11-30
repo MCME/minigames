@@ -5,13 +5,10 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.*;
 import com.mcmiddleearth.pluginutil.NumericUtil;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
 /**
  *
@@ -21,8 +18,8 @@ public class GameStart extends AbstractGameCommand{
     
     public GameStart(String... permissionNodes) {
         super(0, true, permissionNodes);
-        setShortDescription(": Starts a race, golf course or pvp match.");
-        setUsageDescription(": seconds: Cages the players at the start line, teleports players to start tee or starts a pvp game with the length of <seconds>.");
+        setShortDescription(": Starts a race.");
+        setUsageDescription(": Cages the players at the start line.");
     }
     
     @Override
@@ -47,7 +44,8 @@ public class GameStart extends AbstractGameCommand{
                         return;
                     }
 
-                    if (raceGame.isStarted()) {
+                    // R52: also while the start timer still counts down, which 2.6.3 let start a second time
+                    if (raceGame.isStarted() || raceGame.isStartPending()) {
                         sendAlreadySteadyMessage(cs);
                         return;
                     }
@@ -56,80 +54,11 @@ public class GameStart extends AbstractGameCommand{
                         sendRaceNotEnoughPlayerMessage(cs);
                         return;
                     }
-                    PluginData.startTimerRunnable((Player)cs);
-                    BukkitRunnable waitTask;
-                    waitTask = new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            raceGame.steady();
-                        }
-                    };
-                    waitTask.runTaskLater(MiniGamesPlugin.getPluginInstance(), 20L *(PluginData.getTimer())+1);
-                    break;
-                case GOLF:
-                    GolfGame golfGame = (GolfGame) game;
-
-                    if (!golfGame.hasTeeStart() || !golfGame.hasTeeEnd() || !golfGame.hasHoleStart() || !golfGame.hasHoleEnd()) {
-                        sendNoGolfStartFinishMessage(cs);
-                        return;
-                    }
-
-                    if (golfGame.isReady()) {
-                        sendGolfAlreadyReadyMessage(cs);
-                        return;
-                    }
-
-                    if (golfGame.getPlayers().size() < 2) {
-                        sendGolfNotEnoughPlayerMessage(cs);
-                        return;
-                    }
-
-                    golfGame.ready();
-                    break;
-                case PVP:
-                    if (PluginData.pvpRunning) {
-                        sendPvPRunningMessage(cs);
-                        return;
-                    }
-
-                    PvPGame pvpGame = (PvPGame) game;
-
-                    if (args.length < 1) {
-                        sendNoSecondsMessage(cs);
-                        return;
-                    } else {
-                        if (!NumericUtil.isInt(args[0])) {
-                            sendNoIntegerSecondsMessage(cs);
-                            return;
-                        }
-
-                        if (!pvpGame.hasRedSpawn() || !pvpGame.hasBlueSpawn()) {
-                            sendNoRedBlueSpawnMessage(cs);
-                            return;
-                        }
-
-                        if (!pvpGame.hasArenaMax() || !pvpGame.hasArenaMin()) {
-                            sendNoArenaRegionMessage(cs);
-                            return;
-                        }
-
-                        if (pvpGame.isReady()) {
-                            sendPvPAlreadyReadyMessage(cs);
-                            return;
-                        }
-
-                        if (pvpGame.getPlayers().size() < 2) {
-                            sendPvPNotEnoughPlayerMessage(cs);
-                            return;
-                        }
-
-                        pvpGame.ready(Integer.parseInt(args[0]));
-                    }
-
+                    raceGame.start();
                     break;
                 case WEREWOLF:
                     WerewolfGame werewolf = (WerewolfGame) game;
-                    werewolf.start();
+                    werewolf.start((Player) cs);
                     break;
                 default:
                     sendInvalidGameTypeErrorMessage(cs);
@@ -138,58 +67,18 @@ public class GameStart extends AbstractGameCommand{
     }
 
     private void sendRaceNotEnoughPlayerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You need at least two players for a race.");
-    }
-
-    private void sendGolfNotEnoughPlayerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You need at least two players for a golf course.");
-    }
-
-    private void sendPvPNotEnoughPlayerMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You need at least two players for a pvp match.");
+        messages().sendError(cs, "You need at least two players for a race.");
     }
 
     private void sendAlreadySteadyMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You already started the race.");
-    }
-
-    private void sendGolfAlreadyReadyMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You already started the course.");
-    }
-
-    private void sendPvPAlreadyReadyMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You already started the pvp match.");
+        messages().sendError(cs, "You already started the race.");
     }
 
     private void sendNoRaceStartFinishMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A race needs a start and finish.");
-    }
-
-    private void sendNoGolfStartFinishMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A golf course needs a start tee or hole/end tee or hole.");
-    }
-
-    private void sendNoRedBlueSpawnMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A pvp match needs a spawn for the red and blue team.");
-    }
-
-    private void sendNoArenaRegionMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A pvp match needs arena region.");
-    }
-
-    private void sendNoSecondsMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A pvp match needs an indicated game length in seconds.");
-    }
-
-    private void sendPvPRunningMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A pvp match is already running, try again later.");
-    }
-
-    private void sendNoIntegerSecondsMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "A pvp match length needs to be an integer (seconds).");
+        messages().sendError(cs, "A race needs a start and finish.");
     }
 
     private void sendInvalidGameTypeErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You specified an invalid game type.");
+        messages().sendError(cs, "You specified an invalid game type.");
     }
 }

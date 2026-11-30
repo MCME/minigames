@@ -1,5 +1,7 @@
 package com.mcmiddleearth.minigames.scoreboard;
 
+import net.kyori.adventure.text.Component;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
@@ -8,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
+ * Werewolf's sidebar: the players with the suggestions against them, and during a vote the player up for it with
+ * the yay and nay counts. The entries are the players' names and "yay: " and "nay: ", as in 2.6.3.
  *
  * @author Jubo
  */
@@ -25,24 +29,28 @@ public class WerewolfGameScoreboard extends GameScoreboard{
 
     public WerewolfGameScoreboard(){
         super("Game starting");
-        voteObjective = scoreboard.registerNewObjective("Suggest","dummy");
+        voteObjective = scoreboard.registerNewObjective("Suggest", Criteria.DUMMY, Component.text("Suggest"));
         nayScore = voteObjective.getScore("nay: ");
         yayScore = voteObjective.getScore("yay: ");
 
-        suggestObjective = scoreboard.registerNewObjective("Game starting","dummy");
+        suggestObjective = scoreboard.registerNewObjective("Game starting", Criteria.DUMMY,
+                Component.text("Game starting"));
         suggestObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
     }
     public void start(){
-        suggestObjective.setDisplayName("Game running");
+        suggestObjective.displayName(Component.text("Game running"));
         suggestObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
     }
 
+    /** Puts the player on the sidebar with no suggestions. A player put on again (a revive) is listed once. */
     public void addPlayer(String player){
         if(players.isEmpty()){
             suggestObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
         }
         Score score = suggestObjective.getScore(player);
-        players.add(player);
+        if(!players.contains(player)) {
+            players.add(player);
+        }
         score.setScore(0);
     }
 
@@ -61,7 +69,7 @@ public class WerewolfGameScoreboard extends GameScoreboard{
     }
 
     public void putUpForVote(String player){
-        voteObjective.setDisplayName(voteTitle+player);
+        voteObjective.displayName(Component.text(voteTitle+player));
         yayScore.setScore(0);
         nayScore.setScore(0);
         voteObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
@@ -72,7 +80,7 @@ public class WerewolfGameScoreboard extends GameScoreboard{
             Score score = suggestObjective.getScore(p);
             score.setScore(0);
         }
-        suggestObjective.setDisplayName(voteTitle+"?");
+        suggestObjective.displayName(Component.text(voteTitle+"?"));
         suggestObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
     }
 }

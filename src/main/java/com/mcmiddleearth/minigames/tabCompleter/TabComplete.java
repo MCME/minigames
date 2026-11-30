@@ -39,7 +39,7 @@ public class TabComplete implements TabCompleter {
             ,"signs","points","throwable","save");
     final List<String> commandsPlayer = Arrays.asList("vote","ban","invite","kick","manager","unban"
             ,"tphere","seeker","hunter","eliminate","pardon");
-    final List<String> commandsGametypes = Arrays.asList("geo","hide","race","manhunt");
+    final List<String> commandsGametypes = Arrays.asList("geo","hide","race","quiz","manhunt");
     final List<String> commandsQuestion = Arrays.asList("submit","review","accept","load","clear");
     final List<String> commandsLeaderboard = Arrays.asList("hide","seek","geo","race","hunt","manhunthide");
 
@@ -47,7 +47,7 @@ public class TabComplete implements TabCompleter {
         List<String> commands = new ArrayList<>();
         String input = args[0].toLowerCase();
         List<String> completions = null;
-        AbstractGame game = PluginData.getGame((Player)sender);
+        AbstractGame game = sender instanceof Player ? PluginData.getGame((Player)sender) : null;
         Boolean arg_1 = true;
 
         if(args[0].equalsIgnoreCase("deny") || args[0].equalsIgnoreCase("allow")){
@@ -71,7 +71,7 @@ public class TabComplete implements TabCompleter {
                 }
             }
         }else if(args[0].equalsIgnoreCase("roleinfo")){
-            if(game != null) {
+            if(game instanceof WerewolfGame) {
                 WerewolfGame werewolf = (WerewolfGame) game;
                 Set<String> roleNames = werewolf.getRoleNames();
                 commands.addAll(roleNames);
@@ -84,7 +84,7 @@ public class TabComplete implements TabCompleter {
                 commands.addAll(commandsUser);
                 commands.addAll(commandsManager);
             } else {
-                if (PluginData.isManager((Player) sender)) {
+                if (sender instanceof Player && PluginData.isManager((Player) sender)) {
                     commands.addAll(commandsManagerGame);
                     if (game instanceof GeoGuessrGame) {
                         commands.addAll(commandsManagerGeo);

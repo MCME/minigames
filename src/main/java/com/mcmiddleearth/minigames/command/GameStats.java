@@ -1,7 +1,7 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
-import com.mcmiddleearth.minigames.highscores.gameWinHighscore;
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.HighscoreStore;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -22,13 +22,13 @@ public class GameStats extends AbstractGameCommand{
 
     @Override
     protected void execute(CommandSender cs, String... args) {
-        gameWinHighscore winHighscore = new gameWinHighscore();
+        HighscoreStore winHighscore = MiniGamesPlugin.getPluginInstance().highscores();
         Player player = (Player) cs;
         Map<String,Integer> wins = winHighscore.getWins(player.getUniqueId());
         sendWins((Player)cs,String.valueOf(wins));
     }
 
     private void sendWins(Player player, String wins){
-        PluginData.getMessageUtil().sendInfoMessage(player, "This are the wins you have: "+wins);
+        messages().sendInfo(player, "This are the wins you have: "+wins);
     }
 }

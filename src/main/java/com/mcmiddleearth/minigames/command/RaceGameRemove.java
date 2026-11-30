@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
@@ -61,19 +60,19 @@ public class RaceGameRemove extends AbstractGameCommand{
     }
 
     private void sendRemovedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Checkpoint removed.");
+        messages().sendInfo(cs, "Checkpoint removed.");
     }
 
     private void sendNotNearMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No Checkpoint found near you.");
+        messages().sendError(cs, "No Checkpoint found near you.");
     }
 
     private void sendIdNotValidException(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "No Checkpoint with that ID.");
+        messages().sendError(cs, "No Checkpoint with that ID.");
     }
 
     private void sendNotANumberException(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Not a number.");
+        messages().sendError(cs, "Not a number.");
     }
 
 }

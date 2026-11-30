@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.GeoGuessrGame;
@@ -46,16 +45,16 @@ public class GeoGameSetArea extends AbstractGameCommand{
         }
     }
     private void sendGameStarted(CommandSender cs){
-        PluginData.getMessageUtil().sendErrorMessage(cs,"The game has already started.");
+        messages().sendError(cs,"The game has already started.");
     }
     private void sendInvalidArgumentMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Invalid Argument.");
+        messages().sendError(cs, "Invalid Argument.");
     }
     private void sendNoArea(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "This area does not exist.");
+        messages().sendError(cs, "This area does not exist.");
     }
     private void sendAreaSet(CommandSender cs, String area){
         String String_area = "You set the area to " + area + ".";
-        PluginData.getMessageUtil().sendInfoMessage(cs,String_area);
+        messages().sendInfo(cs,String_area);
     }
 }

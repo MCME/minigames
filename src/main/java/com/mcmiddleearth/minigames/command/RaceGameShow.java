@@ -5,7 +5,6 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.RaceGame;
@@ -66,26 +65,26 @@ public class RaceGameShow extends AbstractGameCommand{
     }
 
     private void sendNotStartedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to start the race first.");
+        messages().sendError(cs, "You have to start the race first.");
     }
 
     private void sendAutoCheckpointMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Automatically showing rank list for most recent checkpont.");
+        messages().sendInfo(cs, "Automatically showing rank list for most recent checkpont.");
     }
 
     private void sendShowStartMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Showing starter list now.");
+        messages().sendInfo(cs, "Showing starter list now.");
     }
 
     private void sendShowFinishMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Showing finish rank list now.");
+        messages().sendInfo(cs, "Showing finish rank list now.");
     }
 
     private void sendShowCheckMessage(CommandSender cs,int id) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Showing intermediate rank list at checkpoint "+id+".");
+        messages().sendInfo(cs, "Showing intermediate rank list at checkpoint "+id+".");
     }
 
     private void sendNotANumberMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to specify the ID of a checkpoint.");
+        messages().sendError(cs, "You have to specify the ID of a checkpoint.");
     }
 }

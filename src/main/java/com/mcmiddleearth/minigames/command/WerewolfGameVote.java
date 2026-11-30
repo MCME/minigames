@@ -1,6 +1,5 @@
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.WerewolfGame;
@@ -31,7 +30,9 @@ public class WerewolfGameVote extends AbstractGameCommand{
                 werewolf.vote(cs,false);
             }else {
                 OfflinePlayer player = game.getPlayer(args[0]);
-                if(player != null){
+                if(player != null && (!(player instanceof Player) || !player.isOnline())){
+                    messages().sendError(cs, "That player is not online.");
+                }else if(player != null){
                     werewolf.suggest(cs,(Player)player);
                 }else{
                     sendPlayerNotFoundErrorMessage(cs);
@@ -41,7 +42,7 @@ public class WerewolfGameVote extends AbstractGameCommand{
     }
 
     private void sendPlayerNotFoundErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Player not found.");
+        messages().sendError(cs, "Player not found.");
     }
 
 }

@@ -6,16 +6,20 @@
 package com.mcmiddleearth.minigames.game;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.scoreboard.HideAndSeekGameScoreboard;
+import com.mcmiddleearth.minigames.text.LegacyText;
+import com.mcmiddleearth.minigames.text.Messages;
 import com.mcmiddleearth.minigames.utils.GameChatUtil;
-import com.mcmiddleearth.pluginutil.DynmapUtil;
-import com.mcmiddleearth.pluginutil.PlayerUtil;
-import com.mcmiddleearth.pluginutil.TitleUtil;
-import org.bukkit.*;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+import net.kyori.adventure.util.Ticks;
+import org.bukkit.Bukkit;
+import org.bukkit.Effect;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.block.Block;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -23,7 +27,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -31,60 +34,115 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Team;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
+ * Hide and Seek (games.md §3.1). {@code /game hide} starts a round: one seeker is caged near the warp for the hiding
+ * time while the others hide inside the radius, then the seeker has the seeking time to come within one block of
+ * each hider.
+ * <p>
+ * The seeker and the hiders are kept by UUID (fix 1.14), so the rules apply to the player who rejoined, and a seeker
+ * who was offline when they were chosen can seek. The game hands out no items, so its snapshots hold no hotbar
+ * slots. What it changes on a player is put back by the snapshot (fix 1.16): the game mode, flight, the seeker's
+ * speed and the silence of the hiders. The game leaves names alone, where 2.6.3 wiped nicknames at the end of a round
+ * (R39). A {@code /game end} decides a running round before anybody is taken out, and a round whose last hiders left
+ * the game gives the seeker no win (R43). Titles go out as Adventure titles with TitleUtil's times.
  *
  * @author Eriol_Eandur
  */
 public class HideAndSeekGame extends AbstractGame implements Listener {
 
-    private final int seekerCageRadius = 5; 
+    /** TitleUtil's times, which 2.6.3's titles used. */
+    private static final Title.Times TITLE_TIMES = Title.Times.times(Ticks.duration(20), Ticks.duration(80),
+                                                                     Ticks.duration(20));
+
+    private final int seekerCageRadius = 5;
     private final int defaultRadius = 10;
-    private final int defaultHideTimeSeconds = 60;
     private final int defaultSeekTimeSeconds = 300;
+    private final int defaultHideTimeSeconds = 60;
     private final int revealDistance = 1;
-    
+
     private int seekTime = defaultSeekTimeSeconds;
     private int hideTime = defaultHideTimeSeconds;
     private int radius;
-    
+
     private boolean seeking = false;
     private boolean hiding = false;
-    
-    public OfflinePlayer seeker;
-    public final List<Player> hiddenPlayers = new ArrayList<>();
-    
-    private BukkitRunnable seekTask, stopTask;
 
-    private BossBar bar;
-    
+    /** The seeker of this or the next round, or null. */
+    private UUID seeker;
+    /** The players who have not been found, in the order they hid. */
+    private final Set<UUID> hidden = new LinkedHashSet<>();
+    /** True when the last hiders of this round left the game or were kicked, so not all were found (R43). */
+    private boolean hidersLeft = false;
+
+    private BukkitTask seekTask, stopTask;
+
+    private final BossBar bar;
+
+    /** What the game does to the Dynmap map; a test replaces it to see the calls (Dynmap is absent in tests). */
+    private MapVisibility map = MiniGamesPlugin.getPluginInstance().mapVisibility();
+
+    void setMapVisibility(MapVisibility map) {
+        this.map = map;
+    }
+
     public HideAndSeekGame(Player manager, String name) {
         super(manager, name, GameType.HIDE_AND_SEEK, new HideAndSeekGameScoreboard());
 
-        Bukkit.getServer().getPluginManager().registerEvents(this, MiniGamesPlugin.getPluginInstance());
+        lifecycle().listen(this);
 
         setTeleportAllowed(false);
         setFlightAllowed(false);
         setGm2Forced(true);
         setCollision(true);
         setGlow(false);
-        announceGame();
 
         BossBar bar = getBossBar();
-        bar.setTitle(ChatColor.YELLOW+"Hide and Seek");
+        bar.setTitle(barTitle(""));
         bar.setProgress(1.0);
         bar.setVisible(true);
         this.bar = bar;
     }
 
+    /** The bar's title: "Hide and Seek" in yellow, with the phase after it. Bukkit's bar takes a § string (R31). */
+    private static String barTitle(String phase) {
+        return LegacyText.toSection(Component.text("Hide and Seek" + phase, NamedTextColor.YELLOW));
+    }
 
-    
+    private static Messages messages() {
+        return MiniGamesPlugin.getPluginInstance().messages();
+    }
+
+    private HideAndSeekGameScoreboard scoreboard() {
+        return (HideAndSeekGameScoreboard) getBoard();
+    }
+
+    private static void showTitle(Player player, Component title, Component subtitle) {
+        player.showTitle(Title.title(title, subtitle, TITLE_TIMES));
+    }
+
+    /** The game's team of players who don't see each other's name tags; the same one whatever board the player is on. */
+    private Team noCollisionTeam() {
+        return getBoard().getScoreboard().getTeam("noCollision");
+    }
+
     public void hiding(int radius) {
+        List<Player> online = getOnlinePlayers();
+        if(seeker == null || Bukkit.getPlayer(seeker) == null) {
+            if(online.isEmpty()) {
+                return;
+            }
+            seeker = online.get(ThreadLocalRandom.current().nextInt(online.size())).getUniqueId();
+        }
         if(radius>0) {
             this.radius = radius;
         }
@@ -93,56 +151,55 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         }
         this.hiding = true;
         this.seeking = false;
+        this.hidersLeft = false;
 
-        bar.setTitle(ChatColor.YELLOW+"Hide and Seek: Hiding");
+        bar.setTitle(barTitle(": Hiding"));
         bar.setProgress(1.0);
 
-        if(seeker == null || PlayerUtil.getOnlinePlayer(seeker)==null) {
-            seeker = getOnlinePlayers().get(new Double(Math.floor(Math.random()*(getPlayers().size()))).intValue());
-        }
-        final PotionEffect effect = new PotionEffect(PotionEffectType.SPEED, 
+        Player seekerPlayer = Bukkit.getPlayer(seeker);
+        final PotionEffect effect = new PotionEffect(PotionEffectType.SPEED,
                                                     (hideTime+seekTime)*20, 3, false, true);
-        ((Player)seeker).addPotionEffect(effect);
-        for(Player player : getOnlinePlayers()) {
-            if(!PlayerUtil.isSame(player,seeker)) {
+        seekerPlayer.addPotionEffect(effect);
+        for(Player player : online) {
+            if(!player.getUniqueId().equals(seeker)) {
                 hidePlayer(player);
             }
         }
-        ((HideAndSeekGameScoreboard)this.getBoard()).startHiding(seeker.getName(), hideTime,bar);
-        sendStartHideMessage();
+        scoreboard().startHiding(seekerPlayer.getName(), hideTime, bar, this);
+        sendStartHideMessage(seekerPlayer);
         sendRadiusMessage();
         Location loc = getWarp().clone();
         loc.setPitch(80);
-        forceTeleport((Player) seeker,loc);
-        seekTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                seeking();
-            }};
-        seekTask.runTaskLater(MiniGamesPlugin.getPluginInstance(), hideTime*20);
+        forceTeleport(seekerPlayer,loc);
+        seekTask = lifecycle().later(this::seeking, hideTime*20L);
     }
-    
+
     public void seeking() {
         this.hiding = false;
         this.seeking = true;
 
-        bar.setTitle(ChatColor.YELLOW+"Hide and Seek: Seeking");
+        bar.setTitle(barTitle(": Seeking"));
         bar.setProgress(1.0);
         for(Player p : getOnlinePlayers()){
             bar.addPlayer(p);
         }
-        hiddenPlayers.forEach(player->player.setSilent(true));
-        ((HideAndSeekGameScoreboard)this.getBoard()).startSeeking(seekTime,bar);
+        for(UUID id : hidden) {
+            Player player = Bukkit.getPlayer(id);
+            if(player != null) {
+                player.setSilent(true);
+            }
+        }
+        scoreboard().startSeeking(seekTime, bar, this);
 
         sendStartSeekingMessage();
-        stopTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                stop();
-            }};
-        stopTask.runTaskLater(MiniGamesPlugin.getPluginInstance(),seekTime*20);
+        stopTask = lifecycle().later(this::stop, seekTime*20L);
     }
-    
+
+    /**
+     * Ends the round. Its titles go out and its wins are recorded only when a round is on (P61): a seeker chosen in
+     * advance who leaves, is kicked or quits, or a {@code /game end} before any round, ended no round, where 2.6.3
+     * gave that seeker a win for finding everybody.
+     */
     public void stop() {
         if(seekTask!=null) {
             seekTask.cancel();
@@ -150,82 +207,143 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         if(stopTask!=null) {
             stopTask.cancel();
         }
-        bar.setTitle(ChatColor.YELLOW+"Hide and Seek");
-        sendStopSeekingMessage();
+        bar.setTitle(barTitle(""));
+        if(seeker != null && (hiding || seeking)) {
+            sendStopSeekingMessage();
+        }
         for(Player player : getOnlinePlayers()) {
-            if(hiddenPlayers.contains(player)) {
+            if(hidden.contains(player.getUniqueId())) {
                 unhidePlayer(player);
             }
-            player.setDisplayName(player.getName());
+            // 2.6.3 reset the display name to the plain name here; names are left alone now (R39)
             forceTeleport(player,getWarp());
             //bar.removePlayer(player);
         }
         this.seeking = false;
         this.hiding = false;
-        Player onlinePlayer = Bukkit.getPlayer(seeker.getUniqueId());
-        if(onlinePlayer!=null) {
-            onlinePlayer.removePotionEffect(PotionEffectType.SPEED);
+        this.hidersLeft = false;
+        Player onlineSeeker = seeker == null ? null : Bukkit.getPlayer(seeker);
+        // A seeker who already left the game was given their own effects back by their snapshot: the speed they
+        // have now is theirs.
+        if(onlineSeeker!=null && isInGame(onlineSeeker)) {
+            onlineSeeker.removePotionEffect(PotionEffectType.SPEED);
         }
         seeker = null;
-        ((HideAndSeekGameScoreboard)this.getBoard()).stop();
+        scoreboard().stop();
     }
-    
+
+    /**
+     * Ends the game. On a {@code /game end}, a round still on is decided first, before anybody is taken out (R43): the
+     * removals would otherwise empty the hidden list and give the seeker, taken out last, a win for finding nobody.
+     * The hiders still hidden win, as at a timeout; 2.6.3's hidden list kept the hiders taken out, so the seeker never
+     * won here. A server stop or the manager going offline closes the round without a result, and drops a seeker
+     * chosen for the next round, so nobody wins (R45).
+     */
+    @Override
+    public void end(Player sender) {
+        if(hasEnded()) return;
+        if(endReason() != EndReason.COMMAND) {
+            closeRound();
+        } else if(hiding || seeking) {
+            stop();
+        }
+        super.end(sender);
+    }
+
+    /** Ends the round without a result: no titles, no wins, nobody teleported (R45). */
+    private void closeRound() {
+        if(seekTask!=null) {
+            seekTask.cancel();
+        }
+        if(stopTask!=null) {
+            stopTask.cancel();
+        }
+        for(Player player : getOnlinePlayers()) {
+            if(hidden.contains(player.getUniqueId())) {
+                unhidePlayer(player);
+            }
+        }
+        hidden.clear();
+        this.seeking = false;
+        this.hiding = false;
+        this.hidersLeft = false;
+        seeker = null;
+        scoreboard().stop();
+    }
+
     private void hidePlayer(Player player) {
-        hiddenPlayers.add(player);
-        DynmapUtil.hide(player);
-        Team team = player.getScoreboard().getTeam("noCollision");
+        hidden.add(player.getUniqueId());
+        map.hide(player);
+        Team team = noCollisionTeam();
         team.addEntry(player.getName());
     }
-    
+
     private void unhidePlayer(Player player) {
-        hiddenPlayers.remove(player);
-        Team team = player.getScoreboard().getTeam("noCollision");
+        hidden.remove(player.getUniqueId());
+        Team team = noCollisionTeam();
         team.removeEntry(player.getName());
-        DynmapUtil.show(player);
+        map.show(player);
         player.setSilent(false);
     }
-    
+
     private void revealPlayer(Player player) {
         unhidePlayer(player);
-        ((HideAndSeekGameScoreboard)this.getBoard()).locatePlayer();
-        if(hiddenPlayers.isEmpty()) {
+        scoreboard().locatePlayer();
+        if(hidden.isEmpty()) {
             stop();
         }
     }
-    
+
     @Override
     public void addPlayer(Player player) {
         super.addPlayer(player);
         forceTeleport(player,getWarp());
         bar.addPlayer(player);
     }
-    
-    @Override 
+
+    @Override
     public void removePlayer(OfflinePlayer player) {
         super.removePlayer(player);
-        if(player.isOnline()){
-            Player player_on = (Player) player;
-            bar.removePlayer(player_on);
+        Player online = Bukkit.getPlayer(player.getUniqueId());
+        if(online != null){
+            bar.removePlayer(online);
         }
-        if(seeker != null && PlayerUtil.isSame(player,seeker)) {
+        // a hider who is out of the game is no longer hidden, so the seeker can still win the round
+        if(hidden.contains(player.getUniqueId())) {
+            hidden.remove(player.getUniqueId());
+            if(online != null) {
+                noCollisionTeam().removeEntry(online.getName());
+                map.show(online);
+            }
+            // the last ones hidden left rather than being found: the seeker can't win this round any more (R43)
+            if(hidden.isEmpty() && (hiding || seeking)) {
+                hidersLeft = true;
+            }
+        }
+        if(player.getUniqueId().equals(seeker)) {
             stop();
         }
     }
-    
+
     public void setSeeker(OfflinePlayer player) {
-        seeker = player;
-        ((HideAndSeekGameScoreboard)getBoard()).setSeeker(seeker.getName());
+        seeker = player.getUniqueId();
+        scoreboard().setSeeker(player.getName());
     }
-    
+
     private boolean isHidden(Player player) {
-        for(Player search : hiddenPlayers) {
-            if(PlayerUtil.isSame(search,player)) {
-                return true;
-            }
-        }
-        return false;
+        return hidden.contains(player.getUniqueId());
     }
-    
+
+    /** True when the player is the seeker of this round, or of the next one. */
+    public boolean isSeeker(UUID player) {
+        return player.equals(seeker);
+    }
+
+    /** True when the player has not been found yet. */
+    public boolean isHiddenPlayer(UUID player) {
+        return hidden.contains(player);
+    }
+
     @Override
     public void playerLeaveServer(PlayerQuitEvent event) {
         super.playerLeaveServer(event);
@@ -233,18 +351,18 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         if(isHidden(player)) {
             revealPlayer(player);
         }
-        if(PlayerUtil.isSame(player,seeker)) {
+        if(isSeeker(player.getUniqueId())) {
             sendSeekerLeavingMessage(player);
             stop();
         }
     }
-    
+
     @Override
     public int allowedRadius(Player player) {
         if(seeking) {
             return Math.abs(radius);
         }
-        if(hiding && seeker != null && PlayerUtil.isSame(seeker,player)) {
+        if(hiding && seeker != null && isSeeker(player.getUniqueId())) {
             return Math.abs(seekerCageRadius);
         }
         if(hiding) {
@@ -256,41 +374,34 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     @Override
     public void playerMove(PlayerMoveEvent event) {
         super.playerMove(event);
-        if(hiding && PlayerUtil.isSame(event.getPlayer(), seeker)) {
+        Player mover = event.getPlayer();
+        if(!isSeeker(mover.getUniqueId())) {
+            return;
+        }
+        if(hiding) {
             if(event.getTo().getPitch()<70) {
                 Location to = event.getTo().clone();
                 to.setPitch(80);
                 event.setCancelled(true);
-                event.getPlayer().teleport(to, TeleportCause_FORCE);
+                mover.teleport(to, TeleportCause_FORCE);
             }
         }
         if(seeking) {
-            if(!PlayerUtil.isSame(event.getPlayer(),seeker)) {
-                //event.getPlayer().setSneaking(true);
-            } else {
-                Player[] myList = hiddenPlayers.toArray(new Player[0]);
-                for(Player hidden : myList) {
-                    if(event.getTo().distance(hidden.getLocation())<revealDistance) {
-                        sendPlayerFoundMessage(hidden);
-                        revealPlayer(hidden);
-                   }
+            for(UUID id : new ArrayList<>(hidden)) {
+                Player found = Bukkit.getPlayer(id);
+                if(found != null && hidden.contains(id) && found.getWorld().equals(event.getTo().getWorld())
+                        && event.getTo().distance(found.getLocation())<revealDistance) {
+                    sendPlayerFoundMessage(mover, found);
+                    revealPlayer(found);
                 }
             }
         }
     }
-    
-    @Override
-    public void playerDamaged(EntityDamageByEntityEvent event) {
-        if(!(event.getDamager() instanceof Player)) {
-            return;
-        }
-        if(!PlayerUtil.isSame(seeker, (Player) event.getDamager())) {
-            return;
-        }
-        Player player = (Player) event.getEntity();
-        if(seeking && hiddenPlayers.contains(player)) {
-            this.revealPlayer(player);
-        }
+
+    /** True when the player is the seeker or has not been found. */
+    private boolean isInRound(Player player) {
+        return !hidden.isEmpty() && seeker != null
+                && (hidden.contains(player.getUniqueId()) || seeker.equals(player.getUniqueId()));
     }
 
     @EventHandler
@@ -299,72 +410,49 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         Action action = event.getAction();
         ItemStack itemInHand = player.getInventory().getItemInMainHand();
 
-        if (!hiddenPlayers.isEmpty() && seeker != null) {
-            if (hiddenPlayers.contains(event.getPlayer()) || seeker.equals(event.getPlayer())) {
-                if (action.equals(Action.RIGHT_CLICK_AIR) || action.equals(Action.RIGHT_CLICK_BLOCK) || action.equals(Action.LEFT_CLICK_AIR) || action.equals(Action.LEFT_CLICK_BLOCK)) {
-                    if (itemInHand.getType().equals(Material.GHAST_TEAR)) {
-                        event.setCancelled(true);
-                    }
+        if (isInRound(player)) {
+            if (action.equals(Action.RIGHT_CLICK_AIR) || action.equals(Action.RIGHT_CLICK_BLOCK) || action.equals(Action.LEFT_CLICK_AIR) || action.equals(Action.LEFT_CLICK_BLOCK)) {
+                if (itemInHand.getType().equals(Material.GHAST_TEAR)) {
+                    event.setCancelled(true);
                 }
             }
         }
     }
 
+    /** True when the block is inside the cube of the radius around the warp. */
+    private boolean inRoundArea(Block block) {
+        Location warp = getWarp();
+        return warp != null && block.getWorld().equals(warp.getWorld())
+                && Math.abs(block.getX() - warp.getBlockX()) <= radius
+                && Math.abs(block.getY() - warp.getBlockY()) <= radius
+                && Math.abs(block.getZ() - warp.getBlockZ()) <= radius;
+    }
+
     @EventHandler
     public void onBlockBreak(BlockBreakEvent event) {
-        List<Block> blocks = new ArrayList<>();
-
-        if (!hiddenPlayers.isEmpty() && seeker != null) {
-            if (hiddenPlayers.contains(event.getPlayer()) || seeker.equals(event.getPlayer())) {
-                for (int x = getWarp().getBlockX() - radius; x <= getWarp().getBlockX() + radius; x++) {
-                    for (int y = getWarp().getBlockY() - radius; y <= getWarp().getBlockY() + radius; y++) {
-                        for (int z = getWarp().getBlockZ() - radius; z <= getWarp().getBlockZ() + radius; z++) {
-                            blocks.add(getWarp().getWorld().getBlockAt(x, y, z));
-                        }
-                    }
-                }
-
-                if (blocks.contains(event.getBlock())) {
-                    if (!getPlayers().contains(event.getPlayer().getUniqueId())) {
-                        PluginData.getMessageUtil().sendErrorMessage(event.getPlayer(), "You can't edit terrain where a minigame is active.");
-                        event.setCancelled(true);
-                    }
-                }
+        if (isInRound(event.getPlayer()) && inRoundArea(event.getBlock())) {
+            if (!isInGame(event.getPlayer().getUniqueId())) {
+                messages().sendError(event.getPlayer(), "You can't edit terrain where a minigame is active.");
+                event.setCancelled(true);
             }
         }
     }
 
     @EventHandler
     public void onBlockPlace(BlockPlaceEvent event) {
-        List<Location> locations = new ArrayList<>();
-
-        if (!hiddenPlayers.isEmpty() && seeker != null) {
-            if (hiddenPlayers.contains(event.getPlayer()) || seeker.equals(event.getPlayer())) {
-                for (int x = getWarp().getBlockX() - radius; x <= getWarp().getBlockX() + radius; x++) {
-                    for (int y = getWarp().getBlockY() - radius; y <= getWarp().getBlockY() + radius; y++) {
-                        for (int z = getWarp().getBlockZ() - radius; z <= getWarp().getBlockZ() + radius; z++) {
-                            locations.add(new Location(event.getPlayer().getWorld(), x, y, z));
-                        }
-                    }
-                }
-
-                if (locations.contains(event.getBlock().getLocation())) {
-                    if (!getPlayers().contains(event.getPlayer().getUniqueId())) {
-                        PluginData.getMessageUtil().sendErrorMessage(event.getPlayer(), "You can't edit terrain where a minigame is active.");
-                        event.setCancelled(true);
-                    }
-                }
+        if (isInRound(event.getPlayer()) && inRoundArea(event.getBlock())) {
+            if (!isInGame(event.getPlayer().getUniqueId())) {
+                messages().sendError(event.getPlayer(), "You can't edit terrain where a minigame is active.");
+                event.setCancelled(true);
             }
         }
     }
 
     @EventHandler
     public void onPlayerCommandPreprocessEvent(PlayerCommandPreprocessEvent event) {
-        if (!hiddenPlayers.isEmpty() && seeker != null) {
-            if (hiddenPlayers.contains(event.getPlayer()) || seeker.equals(event.getPlayer())) {
-                if (event.getMessage().startsWith("/up") || event.getMessage().startsWith("//up")) {
-                    event.setCancelled(true);
-                }
+        if (isInRound(event.getPlayer())) {
+            if (event.getMessage().startsWith("/up") || event.getMessage().startsWith("//up")) {
+                event.setCancelled(true);
             }
         }
     }
@@ -373,11 +461,11 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     public boolean joinAllowed() {
         return isAnnounced() && !(hiding || seeking);
     }
-    
+
     @Override
     public String getGameChatTag(Player player) {
-        if(PlayerUtil.isSame(player,seeker)) {
-            return ChatColor.GOLD + "<Seeker ";
+        if(isSeeker(player.getUniqueId())) {
+            return LegacyText.toSection(Component.text("<Seeker ", NamedTextColor.GOLD));
         }
         else {
             return super.getGameChatTag(player);
@@ -385,9 +473,10 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
     }
 
     public boolean teleportToManager(Player manager, OfflinePlayer player) {
-        if (PlayerUtil.getOnlinePlayer(player) != null) {
-            if (getOnlinePlayers().contains((Player) player)) {
-                forceTeleport((Player) player, manager.getLocation());
+        Player online = Bukkit.getPlayer(player.getUniqueId());
+        if (online != null) {
+            if (isInGame(online.getUniqueId())) {
+                forceTeleport(online, manager.getLocation());
                 return true;
             } else {
                 sendPlayerNotInGame(manager);
@@ -403,49 +492,72 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         player.teleport(getWarp(), TeleportCause_FORCE);
     }
 
-    private void sendStartHideMessage() {
-        TitleUtil.showTitle((Player) seeker, ChatColor.BLUE+" FREEZE!!!"," Wait for other players to hide.");
+    private void sendStartHideMessage(Player seekerPlayer) {
+        showTitle(seekerPlayer, Component.text(" FREEZE!!!", NamedTextColor.BLUE),
+                  Component.text(" Wait for other players to hide."));
         for(Player player : getOnlinePlayers()) {
-            if(!PlayerUtil.isSame(player,seeker)) {
-                TitleUtil.showTitle(player, ChatColor.YELLOW+" HIDE!!!"," ");
+            if(!player.getUniqueId().equals(seeker)) {
+                showTitle(player, Component.text(" HIDE!!!", NamedTextColor.YELLOW), Component.text(" "));
             }
         }
     }
 
     public void sendRadiusMessage(){
         for(Player player : getOnlinePlayers()){
-            PluginData.getMessageUtil().sendInfoMessage(player, "The radius is "+ String.valueOf(radius));
+            messages().sendInfo(player, "The radius is "+ radius);
         }
     }
 
     private void sendStartSeekingMessage() {
-        TitleUtil.showTitle((Player) seeker, ChatColor.YELLOW+" SEEK!!!"," Try to find the other players.");
+        Player seekerPlayer = seeker == null ? null : Bukkit.getPlayer(seeker);
+        if(seekerPlayer != null) {
+            showTitle(seekerPlayer, Component.text(" SEEK!!!", NamedTextColor.YELLOW),
+                      Component.text(" Try to find the other players."));
+        }
         for(Player player : getOnlinePlayers()) {
-            if(!PlayerUtil.isSame(player, seeker)) {
-                TitleUtil.showTitle(player, ChatColor.BLUE+" FREEZE!!!",seeker.getName() + " is seeking you.");
+            if(!player.getUniqueId().equals(seeker)) {
+                showTitle(player, Component.text(" FREEZE!!!", NamedTextColor.BLUE),
+                          Component.text(seekerName() + " is seeking you."));
             }
         }
     }
 
+    /** The seeker's name, whether they are online or not. */
+    private String seekerName() {
+        OfflinePlayer player = Bukkit.getOfflinePlayer(seeker);
+        return player.getName() == null ? "" : player.getName();
+    }
+
     private void sendStopSeekingMessage() {
-        if(hiddenPlayers.isEmpty()) {
-                TitleUtil.showTitle((Player) seeker, ChatColor.GOLD+"YOU WON", "You found all players.");
-                getWinHighscore().setSeekWin(seeker.getUniqueId());
+        Player seekerPlayer = Bukkit.getPlayer(seeker);
+        String seekerName = seekerName();
+        // nobody hidden is left; but when the last ones left the game, the seeker did not find them (R43)
+        boolean foundAll = hidden.isEmpty() && !hidersLeft;
+        if(foundAll) {
+            if(seekerPlayer != null) {
+                showTitle(seekerPlayer, Component.text("YOU WON", NamedTextColor.GOLD),
+                          Component.text("You found all players."));
             }
-            else {
-               TitleUtil.showTitle((Player) seeker, ChatColor.BLUE+"GAME OVER", "You found not all players.");
-            }
+            getWinHighscore().setSeekWin(seeker);
+        }
+        else if(seekerPlayer != null) {
+            showTitle(seekerPlayer, Component.text("GAME OVER", NamedTextColor.BLUE),
+                      Component.text("You found not all players."));
+        }
         for(Player player : getOnlinePlayers()) {
-            if(!PlayerUtil.isSame(player,seeker)) {
-                if(hiddenPlayers.isEmpty()) {
-                    TitleUtil.showTitle(player, ChatColor.BLUE+"GAME OVER", seeker.getName()+" found all players.");
+            if(!player.getUniqueId().equals(seeker)) {
+                if(foundAll) {
+                    showTitle(player, Component.text("GAME OVER", NamedTextColor.BLUE),
+                              Component.text(seekerName+" found all players."));
                 }
                 else if (isHidden(player)) {
-                    TitleUtil.showTitle(player, ChatColor.GOLD+"YOU WON", seeker.getName()+" found you not.");
+                    showTitle(player, Component.text("YOU WON", NamedTextColor.GOLD),
+                              Component.text(seekerName+" found you not."));
                     getWinHighscore().setHideWin(player.getUniqueId());
                 }
                 else {
-                    TitleUtil.showTitle(player, ChatColor.BLUE+"GAME OVER", seeker.getName()+" found you but not all players.");
+                    showTitle(player, Component.text("GAME OVER", NamedTextColor.BLUE),
+                              Component.text(seekerName+" found you but not all players."));
                 }
             }
         }
@@ -455,21 +567,21 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         GameChatUtil.sendAllInfoMessage(player, this, "The seeker left.");
     }
 
-    private void sendPlayerFoundMessage(Player hidden) {
-        Player seeker = (Player) this.seeker;
-        PluginData.getMessageUtil().sendInfoMessage(hidden, seeker.getName() +" found you.");
-        PluginData.getMessageUtil().sendInfoMessage(seeker, "You found "+ hidden.getName() + ".");
-        hidden.playEffect(hidden.getLocation(),Effect.BLAZE_SHOOT,0);
-        seeker.playEffect(seeker.getLocation(),Effect.CLICK2,0);
+    private void sendPlayerFoundMessage(Player seekerPlayer, Player found) {
+        messages().sendInfo(found, seekerPlayer.getName() +" found you.");
+        messages().sendInfo(seekerPlayer, "You found "+ found.getName() + ".");
+        found.playEffect(found.getLocation(),Effect.BLAZE_SHOOT,0);
+        seekerPlayer.playEffect(seekerPlayer.getLocation(),Effect.DISPENSER_DISPENSE,0);
     }
 
     public void sendHiddenList(Player player){
-        List<String> hiddenPlayers = new ArrayList<>();
-        for(Player hidden : this.hiddenPlayers){
-            hiddenPlayers.add(hidden.getName());
+        List<String> names = new ArrayList<>();
+        for(UUID id : hidden){
+            OfflinePlayer hiddenPlayer = Bukkit.getOfflinePlayer(id);
+            names.add(hiddenPlayer.getName());
         }
-        PluginData.getMessageUtil().sendInfoMessage(player, "These are the still hidden players:");
-        PluginData.getMessageUtil().sendInfoMessage(player, hiddenPlayers.toString());
+        messages().sendInfo(player, "These are the still hidden players:");
+        messages().sendInfo(player, names.toString());
     }
 
     public void setSeekTime(int seekTime) {
@@ -490,19 +602,16 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         return hiding;
     }
 
+    /** The seeker of this round, or of the next one, or null. */
     public OfflinePlayer getSeeker() {
-        return seeker;
-    }
-
-    public List<Player> getHiddenPlayers() {
-        return hiddenPlayers;
+        return seeker == null ? null : Bukkit.getOfflinePlayer(seeker);
     }
 
     private void sendPlayerNotInGame(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "You can´t teleport this player, he is not part of your game.");
+        messages().sendInfo(player, "You can´t teleport this player, he is not part of your game.");
     }
 
     private void sendPlayerNotOnline(Player player) {
-        PluginData.getMessageUtil().sendInfoMessage(player, "You can´t teleport this player, he is not online.");
+        messages().sendInfo(player, "You can´t teleport this player, he is not online.");
     }
 }

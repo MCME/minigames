@@ -5,8 +5,11 @@
  */
 package com.mcmiddleearth.minigames.scoreboard;
 
+import com.mcmiddleearth.minigames.text.LegacyText;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
@@ -26,9 +29,11 @@ public class GameScoreboard {
 
     public GameScoreboard(String name) {
         scoreboard = Bukkit.getServer().getScoreboardManager().getNewScoreboard();
-        playerCountObjective = scoreboard.registerNewObjective("PlayerCount", "dummy");
-        playerCountObjective.setDisplayName(name);
-        playerCountScore = playerCountObjective.getScore(ChatColor.BLUE+"players ");
+        // R32: the Criteria overload, with the title as a component
+        playerCountObjective = scoreboard.registerNewObjective("PlayerCount", Criteria.DUMMY, Component.text(name));
+        // a score's entry name: Bukkit's scoreboard takes a § string for it (R31)
+        playerCountScore = playerCountObjective.getScore(
+                LegacyText.toSection(Component.text("players ", NamedTextColor.BLUE)));
         playerCountScore.setScore(0);
         playerCountObjective.setDisplaySlot(DisplaySlot.SIDEBAR);
     }
@@ -51,5 +56,9 @@ public class GameScoreboard {
 
     public Scoreboard getScoreboard() {
         return scoreboard;
+    }
+
+    /** Cancels the repeating tasks this scoreboard started. Called when its game ends. */
+    public void cancelTimers() {
     }
 }

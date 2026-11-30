@@ -6,11 +6,13 @@
 package com.mcmiddleearth.minigames.command;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import java.io.File;
+import java.util.Optional;
 import java.io.FileNotFoundException;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -35,11 +37,16 @@ public class QuizGameLoad extends AbstractGameCommand{
         if(game != null && isManager((Player) cs, game) 
                         && isCorrectGameType((Player) cs, game, GameType.LORE_QUIZ)) {
             if(args.length==0) {
-                MiniGamesPlugin.getPluginInstance().getCommand("game").getExecutor().onCommand(cs, null, "game", new String[]{"files","quiz"});
+                dispatch(cs, "files", "quiz");
                 return;
             }
             QuizGame quizGame = (QuizGame) game;
-            File file = new File(PluginData.getQuestionDir(), args[0] + ".json");
+            Optional<File> resolved = FileNames.resolve(PluginData.getQuestionDir(), args[0], "json");
+            if(resolved.isEmpty()) {
+                sendInvalidFileNameMessage(cs);
+                return;
+            }
+            File file = resolved.get();
             try {
                 quizGame.loadQuestionsFromJson(file);
                 sendQuestionsLoadedMessage(cs);
@@ -52,15 +59,15 @@ public class QuizGameLoad extends AbstractGameCommand{
     }
 
     private void sendQuestionsLoadedMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "Questions loaded from file.");
+        messages().sendInfo(cs, "Questions loaded from file.");
     }
 
     private void sendFileNotFoundMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "File not found.");
+        messages().sendError(cs, "File not found.");
     }
 
     private void sendInvalidFileMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "The file contains invalid data.");
+        messages().sendError(cs, "The file contains invalid data.");
     }
 
 }

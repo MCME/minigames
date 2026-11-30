@@ -1,0 +1,12 @@
+name: "Helm's Deep"
+type: PUBLIC
+location:
+  world: world
+  x: 10.0
+  y: 80.0
+  z: 20.0
+  yaw: 90.0
+  pitch: 0.0
+creatorId: 11111111-1111-1111-1111-111111111111
+creatorName: Builder
+server: survival

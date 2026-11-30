@@ -17,7 +17,8 @@
 package com.mcmiddleearth.minigames.raceCheckpoint;
 
 import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.pluginutil.JSONUtil;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.Location;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -26,10 +27,15 @@ import org.json.simple.parser.ParseException;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileWriter;
+import com.mcmiddleearth.minigames.data.AtomicFiles;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedList;
-import java.util.Scanner;
+import java.util.List;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 
 /**
@@ -260,47 +266,123 @@ public class CheckpointManager {
         jRace.put("start", jStart);
         jRace.put("finish", jFinish);
         jRace.put("checkpoints", jCheckpointArray);
-        try(FileWriter fw = new FileWriter(file)) {
-            jRace.writeJSONString(fw);
-        }
+        AtomicFiles.writeString(file.toPath(), jRace.toJSONString());
     }
     
+    /**
+     * A location as 2.6.3 wrote it: x, y, z, pitch and yaw are always JSON decimals ("100.0", never "100"), because
+     * 2.6.3 casts them all to Double. The float angles keep their float text.
+     */
+    static JSONObject jLocation(Location loc) {
+        JSONObject jLoc = new JSONObject();
+        jLoc.put("world", loc.getWorld().getName());
+        jLoc.put("x", loc.getX());
+        jLoc.put("y", loc.getY());
+        jLoc.put("z", loc.getZ());
+        jLoc.put("pitch", Double.valueOf(Float.toString(loc.getPitch())));
+        jLoc.put("yaw", Double.valueOf(Float.toString(loc.getYaw())));
+        return jLoc;
+    }
+
+    /**
+     * Reads a location written by {@link #jLocation}, or by hand with whole numbers ("x":100): 2.6.3's reader cast
+     * every number to Double and threw on an integer. Null when the world is not loaded, as before.
+     */
+    static Location readLocation(JSONObject jParent, String key) {
+        JSONObject jLoc = (JSONObject) jParent.get(key);
+        World world = Bukkit.getWorld((String) jLoc.get("world"));
+        if(world==null) {
+            return null;
+        }
+        return new Location(world,
+                ((Number) jLoc.get("x")).doubleValue(),
+                ((Number) jLoc.get("y")).doubleValue(),
+                ((Number) jLoc.get("z")).doubleValue(),
+                ((Number) jLoc.get("yaw")).floatValue(),
+                ((Number) jLoc.get("pitch")).floatValue());
+    }
+
     public JSONObject jCheckpoint(Checkpoint check) {
         JSONObject jCheckpoint = new JSONObject();
         jCheckpoint.put("marker",check.getMarkerName());
-        jCheckpoint.put("location",JSONUtil.jLocation(check.getLocation()));
+        jCheckpoint.put("location",jLocation(check.getLocation()));
         return jCheckpoint;
     }
     
-    public void loadRace(File file) throws FileNotFoundException, ParseException{
+    /**
+     * Loads the race file. A name with no file throws FileNotFoundException and logs nothing: the command answers
+     * "File not found.", and 2.6.3's stack trace for it (prod log, 2026-10-03) said nothing more. A file that can't
+     * be read or parsed is still logged.
+     * <p>
+     * Returns false, and changes nothing, when one of the race's locations is {@code inUse} (R37: another live race
+     * holds that area, so a marker placed now would capture that race's marker in its restore data).
+     */
+    public boolean loadRace(File file, Predicate<Location> inUse) throws FileNotFoundException, ParseException{
+        String input;
         try {
-            String input;
-            try (Scanner reader = new Scanner(file)) {
-                input = "";
-                while(reader.hasNext()){
-                    input = input+reader.nextLine();
-                }
-            }
-            JSONObject jInput = (JSONObject) new JSONParser().parse(input);
-            
-            deleteCheckpoints();
-            checkpointCount = 0;
-            
-            start = loadCheckpoint((JSONObject)jInput.get("start"), gameName+"Start");
-            finish = loadCheckpoint((JSONObject)jInput.get("finish"), gameName+"Finish");
-            JSONArray jCheckpoints = (JSONArray) jInput.get("checkpoints");
-            for (Object jCheck : jCheckpoints) {
-                checkpoints.add(loadCheckpoint((JSONObject)jCheck,gameName+nextCheckpointName()));
-            }
-            setLables();
-        } catch (FileNotFoundException | ParseException ex) {
+            input = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        } catch (NoSuchFileException ex) {
+            throw new FileNotFoundException(file+" (No such file)");
+        } catch (IOException ex) {
+            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
+            throw new FileNotFoundException(ex.getMessage());
+        }
+        JSONObject jInput;
+        try {
+            jInput = (JSONObject) new JSONParser().parse(input);
+        } catch (ParseException ex) {
             MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, null, ex);
             throw ex;
         }
+
+        List<Location> wanted = new ArrayList<>();
+        wanted.add(readLocation((JSONObject)jInput.get("start"), "location"));
+        wanted.add(readLocation((JSONObject)jInput.get("finish"), "location"));
+        for (Object jCheck : (JSONArray) jInput.get("checkpoints")) {
+            wanted.add(readLocation((JSONObject)jCheck, "location"));
+        }
+        for (Location loc : wanted) {
+            if (loc != null && inUse.test(loc)) {
+                return false;
+            }
+        }
+
+        deleteCheckpoints();
+        checkpointCount = 0;
+
+        start = loadCheckpoint((JSONObject)jInput.get("start"), gameName+"Start");
+        finish = loadCheckpoint((JSONObject)jInput.get("finish"), gameName+"Finish");
+        JSONArray jCheckpoints = (JSONArray) jInput.get("checkpoints");
+        for (Object jCheck : jCheckpoints) {
+            checkpoints.add(loadCheckpoint((JSONObject)jCheck,gameName+nextCheckpointName()));
+        }
+        setLables();
+        return true;
+    }
+
+    /** The locations of the start, the finish and the checkpoints that are set. */
+    public List<Location> locations() {
+        List<Location> out = new ArrayList<>();
+        if (start != null) out.add(start.getLocation());
+        if (finish != null) out.add(finish.getLocation());
+        for (Checkpoint check : checkpoints) {
+            if (check != null) out.add(check.getLocation());
+        }
+        return out;
+    }
+
+    /** True when the location is within {@link #FAR_DISTANCE} of one of the given locations in its world. */
+    public static boolean nearAny(Location loc, List<Location> others) {
+        for (Location other : others) {
+            if (!isFar(other, loc)) {
+                return true;
+            }
+        }
+        return false;
     }
     
     private Checkpoint loadCheckpoint(JSONObject jCheck, String name) {
-        Location loc = JSONUtil.getLocation(jCheck, "location");
+        Location loc = readLocation(jCheck, "location");
         if(loc!=null) {
             return new Checkpoint(loc, name, (String) jCheck.get("marker"));
         }

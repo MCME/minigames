@@ -5,14 +5,11 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.MiniGamesPlugin;
-import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
 /**
  *
@@ -51,8 +48,8 @@ public class QuizGameSend extends AbstractGameCommand{
             }
             int time = 0;
             if(!quizGame.isStarted()){
-                time = PluginData.getTimer();
-                PluginData.startTimerRunnable((Player)cs);
+                time = quizGame.startTimer();
+                quizGame.startCountdown();
             }
             if(args.length>0) {
                 try{
@@ -60,31 +57,24 @@ public class QuizGameSend extends AbstractGameCommand{
                     quizGame.setAnswerTime(answerTime);
                 } catch(NumberFormatException e) { }
             }
-            BukkitRunnable waitTask;
-            waitTask = new BukkitRunnable() {
-                @Override
-                public void run() {
-                    quizGame.sendQuestion();
-                }
-            };
-            waitTask.runTaskLater(MiniGamesPlugin.getPluginInstance(),(20L*time)+1);
+            quizGame.runLater(quizGame::sendQuestion, (20L*time)+1);
     }
     
  }
 
     /*private void sendNotAnnouncedErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to announce the game first with /game question done.");
+        messages().sendError(cs, "You have to announce the game first with /game question done.");
     }*/
 
     private void sendNoPlayersErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "There are no players in game to send the question to.");
+        messages().sendError(cs, "There are no players in game to send the question to.");
     }
 
     private void sendNoMoreQuestions(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "There are no more questions for this game.");
+        messages().sendError(cs, "There are no more questions for this game.");
     }
 
     private void sendPlayerInQuestionError(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "Wait until all players finished the last question.");
+        messages().sendError(cs, "Wait until all players finished the last question.");
     }
 }

@@ -16,10 +16,11 @@
  */
 package com.mcmiddleearth.minigames.raceCheckpoint;
 
+import com.mcmiddleearth.minigames.MiniGamesPlugin;
+import com.mcmiddleearth.minigames.data.AtomicFiles;
+import com.mcmiddleearth.minigames.data.FileNames;
 import com.mcmiddleearth.minigames.data.PluginData;
 import com.mcmiddleearth.pluginutil.BlockUtil;
-import com.mcmiddleearth.pluginutil.FileUtil;
-import com.mcmiddleearth.pluginutil.NumericUtil;
 import com.mcmiddleearth.pluginutil.plotStoring.IStoragePlot;
 import com.mcmiddleearth.pluginutil.plotStoring.InvalidRestoreDataException;
 import com.mcmiddleearth.pluginutil.plotStoring.MCMEPlotFormat;
@@ -37,11 +38,6 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.Stairs;
 import org.bukkit.block.data.type.WallSign;
-import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemFrame;
-import org.bukkit.entity.Painting;
 
 import java.io.*;
 import java.util.*;
@@ -60,11 +56,15 @@ public class Checkpoint implements IStoragePlot {
     private Location lowCorner;
     private Location highCorner;
     
-    private static final File restoreDir = new File(PluginData.getRaceDir(),"restoreData");
-    private static final File markerDir = new File(PluginData.getRaceDir(),"markerData");
+    private static File restoreDir() { return new File(PluginData.getRaceDir(),"restoreData"); }
+    private static File markerDir() { return new File(PluginData.getRaceDir(),"markerData"); }
+
+    /** The marker file of that name, or empty when the name is not a plain file name (fix 1.20). */
+    private static Optional<File> markerFile(String name) {
+        return FileNames.resolve(markerDir(), name, markerExt);
+    }
     
     private static final String restoreExt = "res";
-    private static final String restoreEntityExt = "ent";
     private static final String markerExt = "mkr";
     
     private String name;
@@ -80,8 +80,7 @@ public class Checkpoint implements IStoragePlot {
     private static final String defaultMarker = "default";
     
     public Checkpoint(Location loc, String name, String markerName) {
-        this.location = loc;
-        this.name = name;
+        this(loc, name);
         try {
             setMarker(markerName,false);
         } catch (FileNotFoundException ex) {
@@ -91,6 +90,25 @@ public class Checkpoint implements IStoragePlot {
                 Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Default marker not found.", ex1);
             }
         }
+    }
+
+    /**
+     * Makes a checkpoint without placing its marker, for tests: MockBukkit can't take the chunk snapshot that
+     * placing needs. {@link #loadMarkerFromFile()} is then called directly.
+     */
+    static Checkpoint withoutPlacing(Location loc, String name, String markerName) {
+        Checkpoint checkpoint = new Checkpoint(loc, name);
+        checkpoint.markerName = markerName;
+        return checkpoint;
+    }
+
+    private Checkpoint(Location loc, String name) {
+        this.location = loc;
+        this.name = name;
+    }
+
+    int markerBlockCount() {
+        return marker.size();
     }
 
     public boolean isCheckLocation(Location loc) {
@@ -125,7 +143,10 @@ public class Checkpoint implements IStoragePlot {
     
     private final void setMarker(String name, boolean removeOldMarker) throws FileNotFoundException {
         if(name != null) {
-            if(! new File(markerDir,markerName+"."+markerExt).exists()) {
+            if(markerFile(name).isEmpty()) {
+                throw new FileNotFoundException(name+".mkr is not a valid marker name.");
+            }
+            if(! markerFile(markerName).map(File::exists).orElse(false)) {
                 throw new FileNotFoundException(markerName+".mkr file not found.");
             }
             markerName = name;
@@ -150,16 +171,24 @@ public class Checkpoint implements IStoragePlot {
     }
     
     private void placeMarker() {
-        if(!restoreDir.exists()) {
-            restoreDir.mkdir();
+        if(!restoreDir().exists()) {
+            restoreDir().mkdir();
         }
-        File restoreFile = new File(restoreDir, name+"."+restoreExt);
+        Optional<File> restoreName = FileNames.resolve(restoreDir(), name, restoreExt);
+        if(restoreName.isEmpty()) {
+            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE,
+                    "Checkpoint name '"+name+"' is not a valid file name. No marker was placed.");
+            return;
+        }
+        File restoreFile = restoreName.get();
         if(restoreFile.exists()) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "RestoreFile already exists.");
             return;
         }
         try {
-            loadMarkerFromFile();
+            if(!loadMarkerFromFile()) {
+                return;
+            }
             lowCorner = null;
             highCorner = null;
             for(BlockState state: marker) {
@@ -191,24 +220,6 @@ public class Checkpoint implements IStoragePlot {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "saving restore data failed.", ex);
             return;
         }
-        /*List<Object> objects = new ArrayList<>();
-        for(BlockState blockState: marker) {
-            Block block = blockState.getBlock();
-            objects.add(block);
-        }
-        List<Entity> nearEntities = getNearEntities(Painting.class);
-        nearEntities.addAll(getNearEntities(ItemFrame.class));
-        nearEntities.addAll(getNearEntities(ArmorStand.class));
-        objects.addAll(nearEntities);
-        try {
-            BlockUtil.store(restoreFile, objects);
-        } catch (IOException ex) {
-            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Error at saving restore data", ex);
-            return;
-        }
-        for(Entity entity: nearEntities) {
-            entity.remove();
-        }*/
         for(BlockState blockState : marker) {
             if (!isSign(blockState.getBlockData()) && !isWallSign(blockState.getBlockData())
                     && !blockState.getType().equals(Material.WALL_TORCH)) {
@@ -227,7 +238,13 @@ public class Checkpoint implements IStoragePlot {
     
     private void removeMarker() {
 //Logger.getGlobal().info("remove Marker");
-        File restoreFile = new File(restoreDir, name+"."+restoreExt);
+        Optional<File> restoreName = FileNames.resolve(restoreDir(), name, restoreExt);
+        if(restoreName.isEmpty()) {
+            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE,
+                    "Checkpoint name '"+name+"' is not a valid file name. Nothing was restored.");
+            return;
+        }
+        File restoreFile = restoreName.get();
         if(!restoreFile.exists()) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "RestoreFile is missing.");
             return;
@@ -238,67 +255,44 @@ public class Checkpoint implements IStoragePlot {
                                 new FileInputStream(restoreFile))))) {
             new MCMEPlotFormat().load(in);
 //Logger.getGlobal().info("done");
-            restoreFile.delete();
         } catch (IOException | InvalidRestoreDataException ex) {
             Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Failed to restore blocks when removing marker!", ex);
+            return;
         }
-        /*for(BlockState state : marker) {
-            if(isSign(state.getBlockData())
-                    || isWallSign(state.getBlockData())
-                    || state.getType().equals(Material.TORCH)) {
-                state.setType(Material.AIR);
-                state.update(true, false);
-            }
+        // Deleted once the stream is closed: Windows can't delete a file that is still open.
+        if(!restoreFile.delete()) {
+            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Restored the blocks of marker "+name
+                    +", but could not delete "+restoreFile.getName()+".");
         }
-        try {
-            BlockUtil.restore(restoreFile, new ArrayList<>(), new ArrayList<>(),true);
-            restoreFile.delete();
-        } catch (IOException | InvalidConfigurationException ex) {
-            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Error at removing marker", ex);
-        }*/
-    }
-
-    private static void addNewEntity(List<Entity> entityList, Entity newEntity) {
-        for(Entity search: entityList) {
-            if(newEntity.getUniqueId().equals(search.getUniqueId())) {
-                return;
-            }
-        }
-        entityList.add(newEntity);
     }
     
-    private List<Entity> getNearEntities(Class entityClass) {
-        List<Entity> entityList = new ArrayList<>();
-        List<Entity> nearEntities = new ArrayList<>();
-        entityList.addAll(location.getWorld().getEntitiesByClass(entityClass));
-        for(Entity entity: entityList) {
-            for(BlockState markerBlock: marker) {
-                if(entity.getLocation().distance(markerBlock.getLocation())<2.1) {
-                    addNewEntity(nearEntities,entity);
-                }
-            }
-        }
-        return nearEntities;
-    }
-    
-    private void loadMarkerFromFile() throws FileNotFoundException{
+    /**
+     * Reads the marker file and builds the blocks to place. Returns false, after one ERROR line naming the file,
+     * when the file can't be read: a pre-1.13 file with legacy lines, an empty or garbled one. Such a file is
+     * never rewritten, and nothing is placed.
+     */
+    boolean loadMarkerFromFile() throws FileNotFoundException{
 //Logger.getGlobal().info("load marker");
-        File file = new File(markerDir,markerName+"."+markerExt);
+        File file = markerFile(markerName).orElseThrow(
+                () -> new FileNotFoundException(markerName+".mkr is not a valid marker name."));
         List<BlockState> checkTemp = new ArrayList<>();
         if(!file.exists()) {
             throw new FileNotFoundException(markerName+".mkr file not found.");
         }
+        FileReader fw = null;
+        Scanner scanner = null;
         try {
-            FileReader fw = new FileReader(file);
-            Scanner scanner = new Scanner(fw);
+            fw = new FileReader(file);
+            scanner = new Scanner(fw);
                 marker.clear();
                 checkLocList.clear();
                 double yaw = readYaw(scanner);
                 double originalYaw = yaw;
                 BlockRotation rotation = getRotation(yaw);
                 if(rotation.isDiagonal()) {
-                    file = new File(markerDir,markerName+"_d."+markerExt);
-                    if(file.exists()) {
+                    Optional<File> diagonalFile = markerFile(markerName+"_d").filter(File::exists);
+                    if(diagonalFile.isPresent()) {
+                        file = diagonalFile.get();
                         marker.clear();
                         scanner.close();
                         fw.close();
@@ -312,7 +306,6 @@ public class Checkpoint implements IStoragePlot {
                 if(rotation.isDiagonal()) {
                     rotation = rotation.subtractRotation(BlockRotation.HALF_RIGHT);
                 }
-                boolean conversion = false;
                 while(scanner.hasNext()) {
                     int x = scanner.nextInt();
                     int y = scanner.nextInt();
@@ -323,18 +316,9 @@ public class Checkpoint implements IStoragePlot {
                     try {
                         blockData = Bukkit.getServer().createBlockData(data);
                     } catch(IllegalArgumentException ex) {
-                        conversion = true;
-                        BlockState state = Bukkit.getWorlds().get(0).getBlockAt(1,1,1).getState();
-                        try {
-                            state.setType(Material.valueOf(data));
-                        } catch(IllegalArgumentException exep) {
-                            state.setType(Material.valueOf("LEGACY_"+data));
-                        }
-                        if(data.equals("WOOD_DOUBLE_STEP")) {
-                            state.setType(Material.OAK_PLANKS);
-                        }
-                        state.setRawData((byte)NumericUtil.getInt(dv));
-                        blockData = state.getBlockData();
+                        //Pre-1.13 marker lines (material name plus data value) are no longer converted.
+                        //The IOException goes to the catch below, which logs it. The file is never rewritten.
+                        throw new IOException("unreadable block line \""+data+"\" (a pre-1.13 marker?)", ex);
                     }
                     BlockData originalData = blockData.clone();
                     Material type = blockData.getMaterial();
@@ -380,8 +364,7 @@ public class Checkpoint implements IStoragePlot {
                             }
 //Logger.getGlobal().info("state: "+block.getBlockData().toString());
 
-                            if (isWallSign(blockData)
-                                    || type.equals(Material.LEGACY_WALL_SIGN)) {
+                            if (isWallSign(blockData)) {
 //Logger.getGlobal().info("Sign: "+((WallSign) blockData).getFacing());
                                 blockData = adaptData(((WallSign) blockData).getFacing(), null, blockData, rotation, new BlockFace[]{BlockFace.SOUTH, BlockFace.WEST, BlockFace.NORTH, BlockFace.EAST});
                             } else if (type.equals(Material.WALL_TORCH)) {
@@ -418,50 +401,25 @@ public class Checkpoint implements IStoragePlot {
                         }
                     }
                 }
-                if(conversion) {
-                    BlockRotation originalRotation;
-                    if(rotation.isDiagonal()) {
-                        originalRotation = rotation.subtractRotation(BlockRotation.HALF_LEFT);
-                    } else {
-                        originalRotation = rotation;
-                    }
-                    try(PrintWriter printer = new PrintWriter(new FileWriter(file))) {
-                        printer.println("YAW "+originalYaw);
-                        writeBlockStates(marker, originalRotation, printer);
-                        writeBlockStates(checkTemp, originalRotation, printer);
-                    }
-                }
-        } catch (IOException ex) {
-            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Loading marker file.", ex);
-        }
-    }
-    
-    private void writeBlockStates(Collection<BlockState> states, BlockRotation originalRotation,
-                                  PrintWriter printer) {
-        states.forEach(state -> {
-            int x,z;
-            int y = state.getY()-location.getBlockY();
-            switch (originalRotation) {
-                case RIGHT:
-                    x = state.getZ() - location.getBlockZ();
-                    z = - state.getX() + location.getBlockX();
-                    break;
-                case TURN_AROUND:
-                    x = - state.getX() + location.getBlockX();
-                    z = - state.getZ() + location.getBlockZ();
-                    break;
-                case LEFT:
-                    x = - state.getZ() + location.getBlockZ();
-                    z =   state.getX() - location.getBlockX();
-                    break;
-                default:
-                    x = state.getX() - location.getBlockX();
-                    z = state.getZ() - location.getBlockZ();
-                    break;
+            return true;
+        } catch (IOException | NoSuchElementException ex) {
+            marker.clear();
+            checkLocList.clear();
+            MiniGamesPlugin.getPluginInstance().getLogger().log(Level.SEVERE, "Marker file "+file.getName()
+                    +" could not be loaded and was not changed: "+ex.getMessage());
+            return false;
+        } finally {
+            if(scanner!=null) {
+                scanner.close();
             }
-            printer.println(x+" "+y+" "+z
-                           +" "+state.getBlockData().getAsString());
-        });
+            if(fw!=null) {
+                try {
+                    fw.close();
+                } catch (IOException ignored) {
+                    // nothing left to read
+                }
+            }
+        }
     }
     
     private void addCheckIfAir(double x, double y, double z) {
@@ -528,23 +486,19 @@ public class Checkpoint implements IStoragePlot {
     }
     
     public static void saveMarkerToFile(Location loc, String markerName, boolean overwrite) throws IOException  {
-        if(!markerDir.exists()) {
-            markerDir.mkdir();
+        if(!markerDir().exists()) {
+            markerDir().mkdir();
         }
-        File file = new File(markerDir, markerName+"."+markerExt);
-        if(file.exists()) {
-            if(!overwrite) {
-                Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "MarkerFile already exisits.");
-                throw new FileNotFoundException(markerName+"."+markerExt+" already exists.");
-            }
-            else {
-                file.delete();
-            }
+        File file = markerFile(markerName).orElseThrow(
+                () -> new IOException("Invalid marker file name: "+markerName));
+        if(file.exists() && !overwrite) {
+            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "MarkerFile already exisits.");
+            throw new FileNotFoundException(markerName+"."+markerExt+" already exists.");
         }
 
-        try(FileWriter fw = new FileWriter(file); 
-            PrintWriter writer = new PrintWriter(fw)) {
-                writer.println("YAW "+loc.getYaw());
+        StringBuilder out = new StringBuilder();
+        {
+                out.append("YAW ").append(loc.getYaw()).append('\n');
 
                 for(int i = -CheckpointManager.NEAR_DISTANCE;
                         i< CheckpointManager.NEAR_DISTANCE; i++) {
@@ -554,40 +508,23 @@ public class Checkpoint implements IStoragePlot {
                                 k< CheckpointManager.NEAR_DISTANCE; k++) {
                             Block block = loc.getBlock().getRelative(i,j,k);
                             if(!block.isEmpty()) {
-                                writer.println(i+" "+j+" "+k+" " + block.getBlockData().getAsString());
+                                out.append(i).append(' ').append(j).append(' ').append(k).append(' ')
+                                   .append(block.getBlockData().getAsString()).append('\n');
                             }
                         }
                     }
                 }
-        } catch (IOException ex) {
-            Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "in saving marker file.", ex);
         }
+        AtomicFiles.writeString(file.toPath(), out.toString());
     }
     
+    /** Restores the blocks of every race marker left over from the last run (fix 1.2): see {@link RestoreCleanup}. */
     public static void cleanup() {
-        if(restoreDir.exists()) {
-            File[] files = restoreDir.listFiles(FileUtil.getFileExtFilter(restoreExt));
-            for(File file: files) {
-                try(DataInputStream in = new DataInputStream(
-                        new BufferedInputStream(
-                                new GZIPInputStream(
-                                        new FileInputStream(file))))) {
-                    new MCMEPlotFormat().load(in);
-                /*try {
-                    if(!BlockUtil.restore(file, new ArrayList<Entity>(), new ArrayList<BlockState>(),true)) {
-                        throw new IOException();
-                    }*/
-                } catch (IOException | InvalidRestoreDataException ex) {
-                    Logger.getLogger(Checkpoint.class.getName()).log(Level.SEVERE, "Exception while deleting race markers. Restore data file is still in minigames/race/restoredata. Will try again to restore with next server start/reload", ex);
-                    return;
-                }
-                file.delete();
-            }
-        }
+        RestoreCleanup.run(restoreDir(), MiniGamesPlugin.getPluginInstance().getLogger());
     }
     
     public static boolean markerExists(String filename) {
-        return new File(markerDir,filename+"."+markerExt).exists();
+        return markerFile(filename).map(File::exists).orElse(false);
     }
     
     public void addIfNotInMarker(List<Location> list, Location loc) {
@@ -624,7 +561,7 @@ public class Checkpoint implements IStoragePlot {
     }
 
     public static File getMarkerDir() {
-        return markerDir;
+        return markerDir();
     }
 
     public static String getMarkerExt() {

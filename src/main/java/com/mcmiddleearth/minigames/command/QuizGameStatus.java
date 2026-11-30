@@ -5,11 +5,11 @@
  */
 package com.mcmiddleearth.minigames.command;
 
-import com.mcmiddleearth.minigames.data.PluginData;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.GameType;
 import com.mcmiddleearth.minigames.game.QuizGame;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -22,8 +22,8 @@ public class QuizGameStatus extends AbstractGameCommand{
     public QuizGameStatus(String... permissionNodes) {
         super(0, true, permissionNodes);
         cmdGroup = CmdGroup.LORE_QUIZ;
-        setShortDescription(": Shows players in question conversation.");
-        setUsageDescription(": Shows all players who are still in the conversation to answer a question. They may have made an invalid input and aren't aware that they are still in the conversation.");
+        setShortDescription(": Shows players who haven't answered the question yet.");
+        setUsageDescription(": Shows all players who haven't answered the question yet. They may have closed its dialog and aren't aware that the question is still open for them.");
     }
     
     @Override
@@ -33,14 +33,15 @@ public class QuizGameStatus extends AbstractGameCommand{
                         && isCorrectGameType((Player) cs, game, GameType.LORE_QUIZ)) {
             QuizGame quizGame = (QuizGame) game;
             if(!quizGame.isPlayerInQuestion()) {
-                PluginData.getMessageUtil().sendInfoMessage(cs, ChatColor.RED+"NO QUESTION running."+ChatColor.AQUA+" Online players:");
+                messages().sendInfo(cs, Component.text().append(Component.text("NO QUESTION running.", NamedTextColor.RED))
+                                                        .append(Component.text(" Online players:", NamedTextColor.AQUA)).build());
                 for(Player player: quizGame.getOnlinePlayers()) {
-                    PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "- "+player.getName());
+                    messages().sendIndentedInfo(cs, "- "+player.getName());
                 }
             } else {
-                PluginData.getMessageUtil().sendInfoMessage(cs, "Players in question conversation:");
-                for(Player player: quizGame.getPlayersInQuestion().keySet()) {
-                    PluginData.getMessageUtil().sendIndentedInfoMessage(cs, "- "+player.getName());
+                messages().sendInfo(cs, "Players who haven't answered the question yet:");
+                for(Player player: quizGame.getPlayersInQuestion()) {
+                    messages().sendIndentedInfo(cs, "- "+player.getName());
                 }
             }
     }
@@ -48,14 +49,14 @@ public class QuizGameStatus extends AbstractGameCommand{
  }
 
     /*private void sendNotAnnouncedErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "You have to announce the game first with /game question done.");
+        messages().sendError(cs, "You have to announce the game first with /game question done.");
     }*/
 
     private void sendNoPlayersErrorMessage(CommandSender cs) {
-        PluginData.getMessageUtil().sendErrorMessage(cs, "There are no players in game to send the question to.");
+        messages().sendError(cs, "There are no players in game to send the question to.");
     }
 
     private void sendNoPlayerInQuestion(CommandSender cs) {
-        PluginData.getMessageUtil().sendInfoMessage(cs, "There are no players in question conversation.");
+        messages().sendInfo(cs, "There are no players who haven't answered the question yet.");
     }
 }
