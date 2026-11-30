@@ -24,6 +24,7 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -38,9 +39,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * from GO the race clock counts seconds, checkpoints count only in order, and the first finisher wins.
  * <p>
  * Racers are kept by UUID (fix 1.14). Everything a race changes on a player is put back by the player's snapshot
- * (fix 1.16): the elytra moved off the chest and the helmet taken at the start come back with the armour, the
- * invisibility with the effects, and the compass and the plain elytra the race hands out are marked and taken back.
- * Titles go out as Adventure titles with TitleUtil's times.
+ * (fix 1.16): the elytra moved off the chest is recorded with it when taken and comes back with it, the invisibility
+ * comes back with the effects, and the compass and the plain elytra the race hands out are marked and taken back. The
+ * helmet taken at the start is held by the race and given back at the finish or when the racer leaves, as it was
+ * when taken; the snapshot puts back no other armour (R51). Titles go out as Adventure titles with TitleUtil's times.
  *
  * @author Eriol_Eandur
  */
@@ -208,8 +210,9 @@ public class RaceGame extends AbstractGame {
     }
 
     /**
-     * Joins the race. The snapshot is taken first (in {@code super.addPlayer}), so it holds the player as they came:
-     * a worn elytra is moved into the inventory as a plain one, and a compass is added, both marked as handed out.
+     * Joins the race. The snapshot is taken first (in {@code super.addPlayer}), so it holds the player as they came.
+     * A worn elytra is taken off the chest and recorded with the snapshot, which gives it back (R51), and a plain one
+     * is put into the inventory; a compass is added. The plain elytra and the compass are marked as handed out.
      */
     @Override
     public void addPlayer(Player player) {
@@ -226,6 +229,7 @@ public class RaceGame extends AbstractGame {
 
         ItemStack chestplate = player.getInventory().getChestplate();
         if(chestplate != null && chestplate.getType() == Material.ELYTRA) {
+            plugin.snapshots().tookArmour(id, EquipmentSlot.CHEST, chestplate);
             player.getInventory().setChestplate(null);
             player.getInventory().addItem(HandedOutItems.mark(new ItemStack(Material.ELYTRA)));
             sendElytraRemoved(player);
@@ -234,11 +238,11 @@ public class RaceGame extends AbstractGame {
     }
 
     /**
-     * Leaves the race. A helmet taken at the start goes back on first, as in 2.6.3 (R36), and whatever the racer
-     * wears by then moves into the inventory. Then the snapshot gives the player back their armour, effects and
-     * compass target, and takes back the items the race handed out: a helmet the player changed after joining moves
-     * into the inventory there, so it is never lost, and the same helmet is not doubled. A racer who leaves during
-     * the countdown also stops seeing the cage.
+     * Leaves the race. A helmet taken at the start goes back on first, as it was when taken (R36, R51), and whatever
+     * the racer wears by then moves into the inventory, so it is never lost. Then the snapshot gives the player back
+     * the elytra taken at join, their effects and compass target, and takes back the items the race handed out. It
+     * puts back no other armour, so a piece the racer stored elsewhere during the race is not doubled. A racer who
+     * leaves during the countdown also stops seeing the cage.
      */
     @Override
     public void removePlayer(OfflinePlayer player) {
@@ -263,8 +267,8 @@ public class RaceGame extends AbstractGame {
     /**
      * A racer who is offline when they are kicked or the race ends: the helmet taken at the start is owed with their
      * snapshot, and goes back on the head when they next join, just before the snapshot is restored, as it would
-     * have on leaving. The snapshot then moves it into the inventory if it isn't the helmet they joined with (R35 f).
-     * The earlier code dropped it with the game.
+     * have on leaving; what they wear by then moves into the inventory (R35 f). The earlier code dropped it with the
+     * game.
      */
     @Override
     protected void oweToAbsent(UUID player) {

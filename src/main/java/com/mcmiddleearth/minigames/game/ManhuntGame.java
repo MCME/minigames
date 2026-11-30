@@ -427,9 +427,10 @@ public class ManhuntGame extends AbstractGame implements Listener {
     }
 
     /**
-     * Leaves the game. What the game took off the player goes back first, then the snapshot gives them back their
-     * game mode, flight, effects and armour, and takes back the game's items. Only this player is touched: the
-     * others keep what they wear. A hider who leaves is no longer hidden, and shows on Dynmap again (R38).
+     * Leaves the game. What the game took off the player goes back first, as it was when taken, then the snapshot
+     * gives them back their game mode, flight and effects, and takes back the game's items, the leather and the skull
+     * among them; it puts back no armour of its own (R51). Only this player is touched: the others keep what they
+     * wear. A hider who leaves is no longer hidden, and shows on Dynmap again (R38).
      */
     @Override
     public void removePlayer(OfflinePlayer player) {

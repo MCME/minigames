@@ -756,7 +756,8 @@ class RaceGameTest extends MiniGamesTest {
         assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1), "the second helmet");
         assertEquals(1, count(p.getInventory(), Material.IRON_HELMET));
         assertEquals(1, count(p.getInventory(), Material.GOLDEN_HELMET));
-        assertNull(nameOf(p.getInventory().getHelmet()), "bareheaded, as at join");
+        // R51: the helmet the first start took is back on the head, as taken; join time doesn't count any more
+        assertEquals("Lid", nameOf(p.getInventory().getHelmet()), "the first helmet taken is back on the head");
     }
 
     /** Fix round 2 (I1, review Minor 1): leaving with a head that is not free doesn't double the join helmet. */
@@ -780,9 +781,13 @@ class RaceGameTest extends MiniGamesTest {
         assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1));
     }
 
-    /** R36: a racer who swaps helmets between joining and the start gets both back, and loses neither. */
+    /**
+     * R51 (was R36's "both back"): a racer who swaps helmets between joining and the start, the Lid going into a
+     * chest, gets back the Cap the start took, on the head, once. The Lid stays in the chest: the earlier snapshot put
+     * the join-time Lid back too, a second Lid.
+     */
     @Test
-    void changedHelmetIsMovedToInventoryNotLost() {
+    void aHelmetSwappedBeforeTheStartComesBackAsTakenAndTheStoredOneIsNotDoubled() {
         RecordingPlayer manager = racer("Mgr");
         raceSetByHand(manager, "r1", TRACK_X);
         run(manager, "game ready");
@@ -798,10 +803,40 @@ class RaceGameTest extends MiniGamesTest {
 
         run(p, "game leave");
 
-        assertEquals("Lid", nameOf(p.getInventory().getHelmet()), "the helmet worn at join is back on the head");
-        assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1),
-                "the Cap taken at the start is in the inventory");
+        assertEquals("Cap", nameOf(p.getInventory().getHelmet()), "the Cap taken at the start is back on the head");
         assertEquals(1, count(p.getInventory(), Material.GOLDEN_HELMET));
+        assertEquals(0, count(p.getInventory(), Material.IRON_HELMET), "the Lid stays in the chest");
+    }
+
+    /**
+     * R51: armour the race never takes is left alone. A racer who stores the chestplate, leggings, boots and helmet
+     * they joined in before the start, or their leggings during the race, gets no second set at the end.
+     */
+    @Test
+    void armourStoredBeforeTheStartOrDuringTheRaceIsNotDoubled() {
+        RecordingPlayer manager = racer("Mgr");
+        raceSetByHand(manager, "r1", TRACK_X);
+        run(manager, "game ready");
+        RecordingPlayer p = racer("P1");
+        RecordingPlayer p2 = racer("P2");
+        p.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        p.getInventory().setChestplate(named(Material.DIAMOND_CHESTPLATE, "Plate"));
+        p.getInventory().setBoots(named(Material.IRON_BOOTS, "Boots"));
+        p2.getInventory().setLeggings(named(Material.GOLDEN_LEGGINGS, "Legs"));
+        run(p, "game join r1");
+        run(p2, "game join r1");
+        p.getInventory().setArmorContents(new ItemStack[4]);   // before the start, into a chest
+        startAndGo(manager);
+        p2.getInventory().setLeggings(null);                    // during the race, into a chest
+
+        run(manager, "game end");
+
+        for (Material own : List.of(Material.IRON_HELMET, Material.DIAMOND_CHESTPLATE, Material.IRON_BOOTS)) {
+            assertEquals(0, count(p.getInventory(), own), "no second " + own);
+        }
+        assertEquals(0, count(p2.getInventory(), Material.GOLDEN_LEGGINGS), "no second leggings");
+        assertNull(p.getInventory().getHelmet());
+        assertNull(p2.getInventory().getLeggings());
     }
 
     /** A racer who joins with the Lid, wears the Cap at the start, which takes it, and then logs off. */
@@ -820,19 +855,17 @@ class RaceGameTest extends MiniGamesTest {
         return p;
     }
 
-    private void assertBothHelmetsBack(RecordingPlayer p) {
-        assertEquals("Lid", nameOf(p.getInventory().getHelmet()), "the helmet worn at join is back on the head");
-        assertTrue(p.getInventory().containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1),
-                "the Cap taken at the start is in the inventory");
+    /** R51: the Cap the start took is back on the head, once, and the Lid put away before the start isn't doubled. */
+    private void assertTakenHelmetBack(RecordingPlayer p) {
+        assertEquals("Cap", nameOf(p.getInventory().getHelmet()), "the Cap taken at the start is back on the head");
         assertEquals(1, count(p.getInventory(), Material.GOLDEN_HELMET), "one Cap");
-        assertEquals(1, count(p.getInventory(), Material.IRON_HELMET), "one Lid");
+        assertEquals(0, count(p.getInventory(), Material.IRON_HELMET), "the Lid stays where the racer put it");
         assertFalse(p.hasPotionEffect(PotionEffectType.INVISIBILITY));
     }
 
     /**
      * R35 (f): a racer who is offline when they're kicked gets the helmet the start took back at their next join, as
-     * leaving would have given it: through the snapshot's displaced-item path, so here the Cap goes into the
-     * inventory and the Lid they joined with onto the head. The earlier code dropped the Cap with the race.
+     * leaving would have given it. The earlier code dropped the Cap with the race.
      */
     @Test
     void anOfflineRacerKickedGetsTheTakenHelmetBackOnRejoin() {
@@ -842,7 +875,7 @@ class RaceGameTest extends MiniGamesTest {
         run(manager, "game kick P1");
         server.addPlayer(p);
 
-        assertBothHelmetsBack(p);
+        assertTakenHelmetBack(p);
     }
 
     /** R35 (f): the same for a racer who is away when the race ends. */
@@ -854,7 +887,7 @@ class RaceGameTest extends MiniGamesTest {
         run(manager, "game end");
         server.addPlayer(p);
 
-        assertBothHelmetsBack(p);
+        assertTakenHelmetBack(p);
     }
 
     @Test

@@ -1032,7 +1032,11 @@ class WerewolfGameTest extends MiniGamesTest {
         assertTrue(game.hasEnded());
     }
 
-    /** R36: a helmet put on after joining, which the snapshot never saw, is not lost under the skull. */
+    /**
+     * R36: a helmet put on after joining, which the snapshot never saw, is not lost under the skull. R51: it comes
+     * back on the head, as it was when the skull took its place; the earlier snapshot moved it into the inventory to
+     * put the join-time bare head back.
+     */
     @Test
     void helmetPutOnAfterJoiningIsNotLost() {
         RecordingPlayer m = member("M", 0, 0);
@@ -1045,9 +1049,59 @@ class WerewolfGameTest extends MiniGamesTest {
         run(a, "game leave");
 
         PlayerInventory inventory = a.getInventory();
-        assertTrue(inventory.containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1), "the Cap is kept");
+        assertEquals("Cap", nameOf(inventory.getHelmet()), "the Cap the skull replaced is back on the head");
         assertEquals(1, count(inventory, Material.GOLDEN_HELMET));
-        assertNull(inventory.getHelmet(), "A joined bareheaded");
+        assertNothingHandedOutLeft(a);
+    }
+
+    /**
+     * R51: Werewolf takes only the helmet under the skull. A player who stores the helmet and chestplate they joined
+     * in before the game starts, and then dies, gets neither back a second time, and the skull goes.
+     */
+    @Test
+    void armourStoredBeforeTheStartIsNotDoubled() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        a.getInventory().setHelmet(named(Material.DIAMOND_HELMET, "A's helmet"));
+        a.getInventory().setChestplate(named(Material.IRON_CHESTPLATE, "A's chestplate"));
+        gameWith("w1", m, a, b);
+        a.getInventory().setArmorContents(new ItemStack[4]);   // into a chest, before the start
+        assign(m, "Seer", "Alpha Wolf");
+        run(m, "game start");
+        run(m, "game eliminate A");
+
+        run(m, "game end");
+
+        PlayerInventory inventory = a.getInventory();
+        assertEquals(0, count(inventory, Material.DIAMOND_HELMET), "no second helmet");
+        assertEquals(0, count(inventory, Material.IRON_CHESTPLATE), "no second chestplate");
+        assertNull(inventory.getHelmet());
+        assertNothingHandedOutLeft(a);
+    }
+
+    /**
+     * R51: a player who swaps their helmet during the game, the first one going into a chest, and then dies gets the
+     * helmet the skull took back on the head once, and not the one they joined in.
+     */
+    @Test
+    void aHelmetSwappedDuringTheGameComesBackAsTakenOnce() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        a.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        a.getInventory().setLeggings(named(Material.GOLDEN_LEGGINGS, "Legs"));
+        gameWith("w1", m, a);
+        a.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));   // the Lid into a chest
+        a.getInventory().setLeggings(null);                                  // the leggings too
+        run(m, "game eliminate A");
+
+        run(m, "game end");
+
+        PlayerInventory inventory = a.getInventory();
+        assertEquals("Cap", nameOf(inventory.getHelmet()));
+        assertEquals(1, count(inventory, Material.GOLDEN_HELMET));
+        assertEquals(0, count(inventory, Material.IRON_HELMET), "the Lid stays in the chest");
+        assertEquals(0, count(inventory, Material.GOLDEN_LEGGINGS), "the leggings too");
         assertNothingHandedOutLeft(a);
     }
 

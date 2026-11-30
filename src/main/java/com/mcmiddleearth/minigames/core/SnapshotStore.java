@@ -2,6 +2,8 @@ package com.mcmiddleearth.minigames.core;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,6 +45,17 @@ public final class SnapshotStore {
             beforeRestore.computeIfAbsent(player, id -> new ArrayList<>()).add(work);
         } else {
             logger.get().warning("Work owed to the player " + player + " was dropped: no saved state is held for them.");
+        }
+    }
+
+    /**
+     * Records an armour piece a game takes off the player, as it is now, with their snapshot, so the restore gives it
+     * back (R51). Only armour recorded here comes back with a snapshot. Nothing is recorded when no snapshot is held.
+     */
+    public void tookArmour(UUID player, EquipmentSlot slot, ItemStack item) {
+        PlayerSnapshot snapshot = held.get(player);
+        if (snapshot != null) {
+            snapshot.took(slot, item);
         }
     }
 

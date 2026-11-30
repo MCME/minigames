@@ -9,7 +9,9 @@ import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.entity.Item;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
@@ -19,6 +21,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,15 +63,29 @@ class SnapshotTest extends MiniGamesTest {
         p.setGlowing(true);
     }
 
-    /** What a game does to a player: other mode, no flight, other armour, extra effect, no glow. */
+    /**
+     * What a game does to a player: other mode, no flight, an extra effect, no glow, and armour: it takes the
+     * player's own pieces, recording each with the snapshot as a game does (R51), and puts its own marked pieces on
+     * two of the slots.
+     */
     private void scramble(PlayerMock p) {
+        scramble(p, (slot, item) -> plugin.snapshots().tookArmour(p.getUniqueId(), slot, item));
+    }
+
+    /** As {@link #scramble(PlayerMock)}, recording the armour taken with {@code took}. */
+    private static void scramble(PlayerMock p, BiConsumer<EquipmentSlot, ItemStack> took) {
         p.setGameMode(GameMode.ADVENTURE);
         p.setFlying(false);
         p.setAllowFlight(false);
-        p.getInventory().setHelmet(new ItemStack(Material.SKELETON_SKULL));
-        p.getInventory().setChestplate(null);
-        p.getInventory().setLeggings(new ItemStack(Material.LEATHER_LEGGINGS));
-        p.getInventory().setBoots(null);
+        PlayerInventory inventory = p.getInventory();
+        took.accept(EquipmentSlot.HEAD, inventory.getHelmet());
+        inventory.setHelmet(HandedOutItems.mark(new ItemStack(Material.SKELETON_SKULL)));
+        took.accept(EquipmentSlot.CHEST, inventory.getChestplate());
+        inventory.setChestplate(null);
+        took.accept(EquipmentSlot.LEGS, inventory.getLeggings());
+        inventory.setLeggings(HandedOutItems.mark(new ItemStack(Material.LEATHER_LEGGINGS)));
+        took.accept(EquipmentSlot.FEET, inventory.getBoots());
+        inventory.setBoots(null);
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 600, 0));
         p.setGlowing(false);
     }
@@ -266,7 +283,8 @@ class SnapshotTest extends MiniGamesTest {
         game.addPlayer(a);
         game.addPlayer(b);
         scramble(a);
-        b.getInventory().setHelmet(new ItemStack(Material.SKELETON_SKULL));
+        plugin.snapshots().tookArmour(b.getUniqueId(), EquipmentSlot.HEAD, b.getInventory().getHelmet());
+        b.getInventory().setHelmet(HandedOutItems.mark(new ItemStack(Material.SKELETON_SKULL)));
 
         a.disconnect();
         game.end(null);
@@ -405,12 +423,19 @@ class SnapshotTest extends MiniGamesTest {
         return n;
     }
 
+    /** The game takes the helmet off the player, as Race takes the elytra, and records it with the snapshot. */
+    private void takeHelmet(PlayerMock p) {
+        plugin.snapshots().tookArmour(p.getUniqueId(), EquipmentSlot.HEAD, p.getInventory().getHelmet());
+        p.getInventory().setHelmet(null);
+    }
+
     @Test
     void restoreNeverDestroysAWornItem() {
         PlayerMock p = player("P1");
         p.getInventory().setHelmet(new ItemStack(Material.DIAMOND_HELMET));
         p.getInventory().setItem(5, new ItemStack(Material.APPLE, 3));
         plugin.snapshots().take(p, Set.of(5));
+        takeHelmet(p);
         ItemStack cap = named(Material.GOLDEN_HELMET, "Cap");
         p.getInventory().setHelmet(cap);
         p.getInventory().setItem(5, new ItemStack(Material.BREAD, 2));
@@ -425,6 +450,7 @@ class SnapshotTest extends MiniGamesTest {
         assertEquals(1, count(p, Material.DIAMOND_HELMET));
     }
 
+    /** A piece the game took that the player wears again at the end (given back to them) stays, and isn't doubled. */
     @Test
     void identicalWornItemIsNotDuplicated() {
         PlayerMock p = player("P1");
@@ -432,6 +458,8 @@ class SnapshotTest extends MiniGamesTest {
         p.getInventory().setLeggings(new ItemStack(Material.IRON_LEGGINGS));
         p.getInventory().setItem(5, new ItemStack(Material.APPLE, 3));
         plugin.snapshots().take(p, Set.of(5));
+        takeHelmet(p);
+        p.getInventory().setHelmet(named(Material.DIAMOND_HELMET, "Crown"));
 
         plugin.snapshots().restoreOrOwe(p.getUniqueId());
 
@@ -447,6 +475,7 @@ class SnapshotTest extends MiniGamesTest {
         p.getInventory().setHelmet(new ItemStack(Material.DIAMOND_HELMET));
         plugin.snapshots().take(p, Set.of());
         ItemStack worn = p.getInventory().getHelmet();
+        takeHelmet(p);
         Damageable damage = (Damageable) worn.getItemMeta();
         damage.setDamage(40);
         worn.setItemMeta(damage);
@@ -467,6 +496,7 @@ class SnapshotTest extends MiniGamesTest {
         }
         p.getInventory().setHelmet(new ItemStack(Material.DIAMOND_HELMET));
         plugin.snapshots().take(p, Set.of());
+        takeHelmet(p);
         ItemStack cap = named(Material.GOLDEN_HELMET, "Cap");
         p.getInventory().setHelmet(cap);
 
@@ -521,7 +551,7 @@ class SnapshotTest extends MiniGamesTest {
         p.setCompassTarget(new org.bukkit.Location(race, 100, 64, 100));
         dress(p);
         PlayerSnapshot snapshot = PlayerSnapshot.take(p, Set.of());
-        scramble(p);
+        scramble(p, snapshot::took);
         p.setCompassTarget(p.getWorld().getSpawnLocation().add(5, 0, 5));
         server.removeWorld(race);
 
@@ -542,11 +572,58 @@ class SnapshotTest extends MiniGamesTest {
         p.setLocation(server.getWorld("world").getSpawnLocation());
         dress(p);
         PlayerSnapshot snapshot = PlayerSnapshot.take(p, Set.of());
-        scramble(p);
+        scramble(p, snapshot::took);
         p.stuck = true;
 
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> snapshot.restore(p));
 
         assertDressed(p);
+    }
+
+    // R51: a restore puts back only the armour the game took
+
+    /**
+     * R51 (m8): Quiz, Hide and Seek and GeoGuessr take no armour, so their restore puts none back. A player who moves
+     * the armour they joined in into a chest during the game doesn't get a second set at the end. The earlier
+     * snapshot put the armour from join time back, once more each game.
+     */
+    @Test
+    void aGameThatTakesNoArmourPutsNoneBack() {
+        for (String type : List.of("quiz", "hide", "geo")) {
+            AbstractGame game = create(player("M" + type), type, "g" + type);
+            PlayerMock p = player("P" + type);
+            dress(p);
+            game.addPlayer(p);
+            PlayerInventory inventory = p.getInventory();
+            inventory.setArmorContents(new ItemStack[4]);   // into a chest
+            inventory.setLeggings(new ItemStack(Material.CHAINMAIL_LEGGINGS));   // and other leggings on
+
+            game.end(null);
+
+            for (Material own : List.of(Material.DIAMOND_HELMET, Material.ELYTRA, Material.IRON_LEGGINGS,
+                    Material.GOLDEN_BOOTS)) {
+                assertEquals(0, count(p, own), type + ": no second " + own);
+            }
+            assertEquals(Material.CHAINMAIL_LEGGINGS, inventory.getLeggings().getType(), type + ": left as worn");
+            assertEquals(GameMode.CREATIVE, p.getGameMode(), type + ": the rest is put back");
+        }
+    }
+
+    /** R51: a piece the game took comes back once, as it was when taken, not as the player joined. */
+    @Test
+    void armourComesBackAsTakenNotAsAtJoin() {
+        PlayerMock p = player("P1");
+        p.getInventory().setHelmet(named(Material.IRON_HELMET, "Lid"));
+        plugin.snapshots().take(p, Set.of());
+        p.getInventory().setHelmet(named(Material.GOLDEN_HELMET, "Cap"));   // the Lid went into a chest
+        takeHelmet(p);
+        plugin.snapshots().tookArmour(p.getUniqueId(), EquipmentSlot.HEAD, named(Material.LEATHER_HELMET, "Later"));
+
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+
+        assertEquals(named(Material.GOLDEN_HELMET, "Cap"), p.getInventory().getHelmet(), "the first piece taken");
+        assertEquals(1, count(p, Material.GOLDEN_HELMET));
+        assertEquals(0, count(p, Material.IRON_HELMET), "the Lid stays in the chest");
+        assertEquals(0, count(p, Material.LEATHER_HELMET));
     }
 }

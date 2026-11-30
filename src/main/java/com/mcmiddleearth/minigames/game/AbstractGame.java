@@ -334,7 +334,9 @@ public abstract class AbstractGame {
     
     /**
      * The inventory slots this game fills with its own items, which a snapshot records and gives back when the
-     * player leaves. Armour is always recorded. Games with hotbar items override it.
+     * player leaves. Games with hotbar items override it. Armour is not recorded at join: a game records a piece
+     * when it takes it ({@link com.mcmiddleearth.minigames.core.SnapshotStore#tookArmour}), or holds and gives it
+     * back itself (R51).
      */
     protected Set<Integer> slotsUsed() {
         return Set.of();

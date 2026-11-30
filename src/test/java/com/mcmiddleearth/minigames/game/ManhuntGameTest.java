@@ -892,8 +892,9 @@ class ManhuntGameTest extends MiniGamesTest {
 
     /**
      * R36: what a hider wears when the round starts, and what they put on during it, is never destroyed. 2.6.3 wrote
-     * the leather and the skull over it. A helmet put on after joining comes back into the inventory, since the
-     * snapshot puts back the armour of the join.
+     * the leather and the skull over it. R51: a helmet put on after joining, which the leather took, comes back on
+     * the head, as it was when taken; the earlier snapshot moved it into the inventory to put the join-time bare head
+     * back.
      */
     @Test
     void armourPutOnAfterJoiningIsNotLost() {
@@ -933,15 +934,74 @@ class ManhuntGameTest extends MiniGamesTest {
         run(m, "game end");
 
         PlayerInventory inventory = a.getInventory();
-        assertTrue(inventory.containsAtLeast(named(Material.GOLDEN_HELMET, "Cap"), 1), "the Cap is kept");
+        assertEquals("Cap", nameOf(inventory.getHelmet()), "the Cap the leather took is back on the head");
         assertEquals(1, count(inventory, Material.GOLDEN_HELMET));
         assertTrue(inventory.containsAtLeast(named(Material.CARVED_PUMPKIN, "Disguise"), 1), "the disguise is kept");
         assertEquals(1, count(inventory, Material.CARVED_PUMPKIN));
         assertTrue(inventory.containsAtLeast(named(Material.IRON_HELMET, "Hat"), 1), "the hat is kept");
         assertEquals(1, count(inventory, Material.IRON_HELMET));
-        assertNull(inventory.getHelmet(), "A joined bareheaded");
         assertNothingHandedOutLeft(a);
         assertTrue(game.hasEnded());
+    }
+
+    /**
+     * R51: Manhunt takes only what the leather replaces. A hider who stores the armour they joined in before the
+     * round gets no second set at the end, and the leather goes; a hunter who stores theirs during the round gets
+     * none back either.
+     */
+    @Test
+    void armourStoredBeforeOrDuringTheRoundIsNotDoubled() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        RecordingPlayer c = member("C", 0, 0);
+        ownArmour(a, "A");
+        ownArmour(b, "B");
+        ManhuntGame game = gameWith("g1", m, a, b, c);
+        a.getInventory().setArmorContents(new ItemStack[4]);   // A, a hider, into a chest before the round
+        run(m, "game hunter B");
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+        assertWhiteLeather(a);
+        b.getInventory().setArmorContents(new ItemStack[4]);   // B, the hunter, during the round
+
+        run(m, "game end");
+
+        for (RecordingPlayer p : List.of(a, b)) {
+            for (Material own : List.of(Material.DIAMOND_HELMET, Material.IRON_CHESTPLATE, Material.GOLDEN_LEGGINGS,
+                    Material.CHAINMAIL_BOOTS)) {
+                assertEquals(0, count(p.getInventory(), own), p.getName() + ": no second " + own);
+            }
+            assertNothingHandedOutLeft(p);
+        }
+        assertTrue(game.hasEnded());
+    }
+
+    /**
+     * R51: a hider who swaps a piece before the round, the first one going into a chest, gets back the piece the
+     * leather took, once, and not the one they joined in.
+     */
+    @Test
+    void armourSwappedBeforeTheRoundComesBackAsTakenOnce() {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        ownArmour(a, "A");
+        gameWith("g1", m, a, b);
+        a.getInventory().setChestplate(named(Material.NETHERITE_CHESTPLATE, "Mail"));   // A's chestplate into a chest
+        run(m, "game hunter B");
+        run(m, "game hunt 20 30 5");
+        ticks(2);
+
+        run(m, "game end");
+
+        PlayerInventory inventory = a.getInventory();
+        assertEquals("Mail", nameOf(inventory.getChestplate()), "the chestplate the leather took is back");
+        assertEquals(1, count(inventory, Material.NETHERITE_CHESTPLATE));
+        assertEquals(0, count(inventory, Material.IRON_CHESTPLATE), "the chestplate A joined in stays in the chest");
+        assertEquals("A's helmet", nameOf(inventory.getHelmet()), "the rest comes back as taken");
+        assertEquals(1, count(inventory, Material.DIAMOND_HELMET));
+        assertNothingHandedOutLeft(a);
     }
 
     /**
