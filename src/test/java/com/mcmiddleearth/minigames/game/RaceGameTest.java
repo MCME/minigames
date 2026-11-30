@@ -423,6 +423,84 @@ class RaceGameTest extends MiniGamesTest {
         assertTrue(go.contains("title §aGO") && go.contains("times 0/30/60"), go.toString());
     }
 
+    // I1 (P57, R52): a double start never leaves a GO task running
+
+    /** A race set by hand and readied, with P1 joined: two racers, the manager among them. */
+    private RaceGame readyRace(RecordingPlayer manager, RecordingPlayer p) {
+        RaceGame game = raceSetByHand(manager, "r1", TRACK_X);
+        run(manager, "game ready");
+        run(p, "game join r1");
+        p.takeTitleParts();
+        plainMessages(manager);
+        return game;
+    }
+
+    private static long gos(RecordingPlayer p) {
+        return p.takeTitleParts().stream().filter(part -> part.equals("title §aGO")).count();
+    }
+
+    /**
+     * R52: {@code /game start} refuses while the start timer counts down, with the text it gives once the race has
+     * started. 2.6.3 refused only after the steady, so a second start in the timer window ran the start twice.
+     */
+    @Test
+    void aSecondStartDuringTheCountdownIsRefused() {
+        RecordingPlayer manager = racer("Mgr");
+        RecordingPlayer p = racer("P1");
+        RaceGame game = readyRace(manager, p);
+        run(manager, "game timer 2");
+        run(manager, "game start");
+        plainMessages(manager);
+
+        run(manager, "game start");
+
+        assertEquals(List.of("[MiniGames] You already started the race."), plainMessages(manager));
+        server.getScheduler().performTicks(41 + 20 * 11 + 200);
+        assertEquals(1, gos(p), "one countdown, one GO");
+        assertTrue(game.isStarted());
+    }
+
+    /**
+     * I1: a second steady (two starts, as 2.6.3 allowed) cancels the first one's GO task, and the GO task cancels
+     * itself: GO comes once, and the board is not rebuilt every second after it. The earlier code cancelled through a
+     * field the second start had overwritten, so the first task fired GO every second for the rest of the game.
+     */
+    @Test
+    void goComesOnceAndTheBoardIsNotRebuiltAfterIt() {
+        RecordingPlayer manager = racer("Mgr");
+        RecordingPlayer p = racer("P1");
+        RaceGame game = readyRace(manager, p);
+
+        game.steady();
+        game.steady();
+        server.getScheduler().performTicks(20 * 11 + 5);
+        assertEquals(1, gos(p));
+        Objective finish = game.getBoard().getScoreboard().getObjective("FINISH");
+        server.getScheduler().performTicks(200);
+
+        assertEquals(0, gos(p), "no GO after the GO");
+        assertTrue(finish == game.getBoard().getScoreboard().getObjective("FINISH"),
+                "the board keeps its FINISH objective, so a finisher's result stays");
+        assertFalse(game.isSteady());
+    }
+
+    /** I1: {@code /game stop} during the steady stops it, after a double steady too: no GO ever comes. */
+    @Test
+    void stopDuringTheSteadyMeansNoGo() {
+        RecordingPlayer manager = racer("Mgr");
+        RecordingPlayer p = racer("P1");
+        RaceGame game = readyRace(manager, p);
+        game.steady();
+        game.steady();
+        server.getScheduler().performTicks(60);
+
+        run(manager, "game stop");
+        server.getScheduler().performTicks(400);
+
+        assertEquals(0, gos(p));
+        assertFalse(game.isStarted());
+    }
+
     /** The parts in the given order when they hold exactly those, else as they came (so the assertion shows them). */
     private static List<String> sorted(List<String> parts, String... order) {
         List<String> expected = List.of(order);

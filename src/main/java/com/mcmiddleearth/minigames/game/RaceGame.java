@@ -30,6 +30,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A race (games.md §3.3). The manager sets a start, checkpoints and a finish, each of which places a marker in the
@@ -64,6 +65,9 @@ public class RaceGame extends AbstractGame {
     
     private BukkitTask goTask;
     
+    /** True from {@code /game start} until its steady begins: the start timer is still counting down. */
+    private boolean startPending = false;
+
     private List<Location> cageLocations = new ArrayList<>();
     
     private final Map<UUID,Integer> nextCheckpoints = new HashMap<>();
@@ -313,6 +317,28 @@ public class RaceGame extends AbstractGame {
         }
     }
     
+    /**
+     * {@code /game start}: the start timer's countdown, then {@link #steady()} when it ends. Until then the start is
+     * pending, and a second {@code /game start} is refused (R52).
+     */
+    public void start() {
+        startCountdown();
+        startPending = runLater(() -> {
+            startPending = false;
+            steady();
+        }, 20L * startTimer() + 1) != null;
+    }
+
+    /** True from {@code /game start} until its steady begins. */
+    public boolean isStartPending() {
+        return startPending;
+    }
+
+    /**
+     * Cages the racers on the start and counts down from 10 to GO. A GO countdown that is still running from an
+     * earlier steady is cancelled first, and the countdown cancels its own task at GO (I1): one cancelled through the
+     * field, which a second steady overwrote, left the first one firing GO every second for the rest of the game.
+     */
     public void steady() {
         steady = true;
         started = true;
@@ -336,17 +362,22 @@ public class RaceGame extends AbstractGame {
         cagePlayer(true);
         showTitleToAll(null, Component.text("start in", NamedTextColor.RED), Component.empty(), times(20,300,0));
         timer = 11;
+        if(goTask != null) {
+            goTask.cancel();
+        }
+        AtomicReference<BukkitTask> self = new AtomicReference<>();
         goTask = lifecycle().repeat(() -> {
             if(timer>1) {
                 timer--;
                 showSubtitleToAll(Component.text(timer+""), times(0,300,0));
             }
             else {
-                goTask.cancel();
+                self.get().cancel();
                 showTitleToAll(null, Component.text("GO", NamedTextColor.GREEN), Component.empty(), times(0,30,60));
                 go();
             }
         }, 20, 20);
+        self.set(goTask);
     }
     
     public void go() {

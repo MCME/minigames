@@ -44,7 +44,8 @@ public class GameStart extends AbstractGameCommand{
                         return;
                     }
 
-                    if (raceGame.isStarted()) {
+                    // R52: also while the start timer still counts down, which 2.6.3 let start a second time
+                    if (raceGame.isStarted() || raceGame.isStartPending()) {
                         sendAlreadySteadyMessage(cs);
                         return;
                     }
@@ -53,8 +54,7 @@ public class GameStart extends AbstractGameCommand{
                         sendRaceNotEnoughPlayerMessage(cs);
                         return;
                     }
-                    raceGame.startCountdown();
-                    raceGame.runLater(raceGame::steady, 20L * raceGame.startTimer() + 1);
+                    raceGame.start();
                     break;
                 case WEREWOLF:
                     WerewolfGame werewolf = (WerewolfGame) game;
