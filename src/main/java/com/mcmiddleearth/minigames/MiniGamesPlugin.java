@@ -48,7 +48,7 @@ public class MiniGamesPlugin extends JavaPlugin{
 
     private final GameRegistry games = new GameRegistry();
     private final PluginData data = new PluginData();
-    private final SnapshotStore snapshots = new SnapshotStore();
+    private final SnapshotStore snapshots = new SnapshotStore(this::getLogger);
     private final Messages messages = new Messages();
     private final Announcer announcer = new Announcer(this);
     private HighscoreStore highscores;

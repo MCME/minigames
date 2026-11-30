@@ -141,6 +141,63 @@ class GameLifecycleTest extends MiniGamesTest {
         assertTrue(g2.isFlightAllowed());
     }
 
+    /** A Hide and Seek game whose taking out of one player fails, as a game's own removal code might. */
+    private static final class FailingRemoval extends HideAndSeekGame {
+        private final java.util.UUID failsFor;
+
+        FailingRemoval(PlayerMock manager, String name, java.util.UUID failsFor) {
+            super(manager, name);
+            this.failsFor = failsFor;
+        }
+
+        @Override
+        public void removePlayer(org.bukkit.OfflinePlayer player) {
+            if (player.getUniqueId().equals(failsFor)) {
+                throw new IllegalStateException("a game's removal failed");
+            }
+            super.removePlayer(player);
+        }
+    }
+
+    /**
+     * I2: a removal that throws for one player doesn't stop the end. The others are taken out and put back, and the
+     * game leaves the registry, cancels its tasks and drops its listeners, with one WARNING naming the game. The
+     * earlier code stopped at the throw and left an ended game registered, which no {@code /game end} could end.
+     */
+    @Test
+    void anEndThatFailsForOnePlayerStillEndsTheGame() {
+        PlayerMock manager = player("M1");
+        PlayerMock a = player("A");
+        PlayerMock b = player("B");
+        a.setGameMode(org.bukkit.GameMode.CREATIVE);
+        b.setGameMode(org.bukkit.GameMode.CREATIVE);
+        long before = pending();
+        FailingRemoval game = new FailingRemoval(manager, "g1", a.getUniqueId());
+        plugin.games().add(game);
+        game.addPlayer(a);   // taken out first, so its failure comes before B's removal
+        game.addPlayer(b);
+        game.setStartTimer(30);
+        game.startCountdown();
+        assertEquals(org.bukkit.GameMode.ADVENTURE, b.getGameMode());
+
+        try (com.mcmiddleearth.minigames.testutil.LogCapture log =
+                     com.mcmiddleearth.minigames.testutil.LogCapture.of(plugin.getLogger())) {
+            game.end(null);
+
+            List<String> warnings = log.messagesAtLeast(java.util.logging.Level.WARNING);
+            assertEquals(1, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(0).contains("A") && warnings.get(0).contains("g1"), warnings.get(0));
+        }
+        assertTrue(game.hasEnded());
+        assertTrue(plugin.games().all().isEmpty(), "the game left the registry");
+        assertEquals(before, pending(), "its countdown and its manager check were cancelled");
+        assertFalse(listensAnywhere(game));
+        assertEquals(org.bukkit.GameMode.CREATIVE, b.getGameMode(), "the other player is put back");
+        assertEquals(org.bukkit.GameMode.CREATIVE, a.getGameMode(), "and so is the one whose removal failed");
+        assertFalse(plugin.games().isInAnyGame(b.getUniqueId()));
+        assertFalse(plugin.games().isInAnyGame(a.getUniqueId()));
+    }
+
     @Test
     void serverStopEndsRunningGames() {
         create(player("M1"), "hide", "g1");

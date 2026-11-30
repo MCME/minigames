@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * The player snapshots of fix 1.16, in memory only and owned by the plugin. A snapshot is held from the moment a
@@ -24,14 +27,22 @@ public final class SnapshotStore {
     private final Map<UUID, PlayerSnapshot> held = new HashMap<>();
     private final Set<UUID> owed = new HashSet<>();
     private final Map<UUID, List<Consumer<Player>>> beforeRestore = new HashMap<>();
+    private final Supplier<Logger> logger;
+
+    /** The logger is asked for only when something goes wrong: the plugin's, once it is loaded. */
+    public SnapshotStore(Supplier<Logger> logger) {
+        this.logger = logger;
+    }
 
     /**
      * Work owed to the player with their snapshot, done just before it is restored, in the order it was added. It is
-     * dropped when no snapshot is held for the player, as there is then nothing to restore it with.
+     * dropped, with a warning, when no snapshot is held for the player, as there is then nothing to restore it with.
      */
     public void oweBeforeRestore(UUID player, Consumer<Player> work) {
         if (held.containsKey(player)) {
             beforeRestore.computeIfAbsent(player, id -> new ArrayList<>()).add(work);
+        } else {
+            logger.get().warning("Work owed to the player " + player + " was dropped: no saved state is held for them.");
         }
     }
 
@@ -72,21 +83,27 @@ public final class SnapshotStore {
         }
     }
 
+    /**
+     * Does the owed work, then puts the player back. Each piece of work runs on its own (M5): one that fails is
+     * logged and the rest still run, and the player always gets their own state back. Nothing is thrown on, so the
+     * join or the end that restores them goes on as well.
+     */
     private void restoreNow(Player p) {
         owed.remove(p.getUniqueId());
         PlayerSnapshot snapshot = held.remove(p.getUniqueId());
         List<Consumer<Player>> work = beforeRestore.remove(p.getUniqueId());
-        try {
-            if (work != null) {
-                for (Consumer<Player> owedWork : work) {
+        if (work != null) {
+            for (Consumer<Player> owedWork : work) {
+                try {
                     owedWork.accept(p);
+                } catch (RuntimeException e) {
+                    logger.get().log(Level.WARNING, "Work a game owed to " + p.getName()
+                            + " failed; the rest of it is done and the player is put back all the same.", e);
                 }
             }
-        } finally {
-            // work that fails never keeps the player from getting their own state back
-            if (snapshot != null) {
-                snapshot.restore(p);
-            }
+        }
+        if (snapshot != null) {
+            snapshot.restore(p);
         }
     }
 }

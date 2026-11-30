@@ -178,22 +178,58 @@ public abstract class AbstractGame {
     /**
      * Ends the game, as a manager's {@code /game end} unless {@link #end(Player, EndReason)} gave another reason.
      * Subclasses that add work check {@link #hasEnded()} first, so a second call does nothing.
+     *
+     * <p>One failure never leaves a half-ended game (I2): each player is taken out on their own, so a removal that
+     * throws is logged and the others are still taken out and put back, and the game always leaves the registry and
+     * stops its listeners and timers.
      */
     public void end(Player sender) {
         if(ended) return;
         ended = true;
-        sendGameEndMessage(sender);
-        for(Player player: getOnlinePlayers()) {
-            removePlayer(player);
+        try {
+            sendGameEndMessage(sender);
+            for(Player player: getOnlinePlayers()) {
+                try {
+                    removePlayer(player);
+                } catch(RuntimeException e) {
+                    warnEndFailed(player.getName(), e);
+                    putBackAfterFailedRemoval(player);
+                }
+            }
+            // players who are offline now: their snapshot, and what the game still holds for them, wait for their
+            // next join
+            for(UUID player: new ArrayList<>(players)) {
+                try {
+                    oweToAbsent(player);
+                    MiniGamesPlugin.getPluginInstance().snapshots().restoreOrOwe(player);
+                } catch(RuntimeException e) {
+                    warnEndFailed(String.valueOf(Bukkit.getOfflinePlayer(player).getName()), e);
+                }
+            }
+        } finally {
+            PluginData.removeGame(this);
+            lifecycle.close();
+            board.cancelTimers();
         }
-        // players who are offline now: their snapshot, and what the game still holds for them, wait for their next join
-        for(UUID player: new ArrayList<>(players)) {
-            oweToAbsent(player);
-            MiniGamesPlugin.getPluginInstance().snapshots().restoreOrOwe(player);
+    }
+
+    /**
+     * A player whose removal failed at the end is out of the game all the same, so its rules no longer hold them, and
+     * gets their snapshot back.
+     */
+    private void putBackAfterFailedRemoval(Player player) {
+        players.remove(player.getUniqueId());
+        try {
+            MiniGamesPlugin.getPluginInstance().snapshots().restoreOrOwe(player.getUniqueId());
+        } catch(RuntimeException e) {
+            warnEndFailed(player.getName(), e);
         }
-        PluginData.removeGame(this);
-        lifecycle.close();
-        board.cancelTimers();
+    }
+
+    private void warnEndFailed(String player, RuntimeException e) {
+        MiniGamesPlugin.getPluginInstance().getLogger().log(java.util.logging.Level.WARNING,
+                "Could not take " + player + " out of the game " + getName() + " cleanly; the game ends all the same.",
+                e);
     }
 
     public int startTimer() {

@@ -2,6 +2,7 @@ package com.mcmiddleearth.minigames.core;
 
 import com.mcmiddleearth.minigames.game.AbstractGame;
 import com.mcmiddleearth.minigames.game.QuizGame;
+import com.mcmiddleearth.minigames.testutil.LogCapture;
 import com.mcmiddleearth.minigames.testutil.MiniGamesTest;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
@@ -198,12 +199,15 @@ class SnapshotTest extends MiniGamesTest {
     }
 
     /**
-     * R35 (f, g): work a game owes with the snapshot runs at the rejoin, before the restore, once. When it fails, the
-     * player is restored all the same.
+     * R35 (f, g), M5: work a game owes with the snapshot runs at the rejoin, before the restore, once, in the order
+     * it was owed. A failing item is logged and skipped: the items after it still run, the player is restored, and
+     * the join goes on, so the "game going on" notice still comes. The earlier code stopped at the failing item and
+     * threw into the join.
      */
     @Test
     void workOwedWithTheSnapshotRunsOnceBeforeTheRestoreAndNeverBlocksIt() {
         AbstractGame game = create(player("M1"), "hide", "g1");
+        create(player("M2"), "hide", "g2");   // still running when P1 comes back
         PlayerMock p = player("P1");
         dress(p);
         game.addPlayer(p);
@@ -211,17 +215,44 @@ class SnapshotTest extends MiniGamesTest {
         p.disconnect();
         game.end(null);
         List<String> done = new java.util.ArrayList<>();
-        plugin.snapshots().oweBeforeRestore(p.getUniqueId(), back -> done.add("before: " + back.getGameMode()));
         plugin.snapshots().oweBeforeRestore(p.getUniqueId(), back -> {
             throw new IllegalStateException("a game's work failed");
         });
+        plugin.snapshots().oweBeforeRestore(p.getUniqueId(), back -> done.add("before: " + back.getGameMode()));
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> server.addPlayer(p));
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            server.addPlayer(p);
 
-        assertEquals(List.of("before: ADVENTURE"), done, "run before the restore");
+            List<java.util.logging.LogRecord> warnings = log.at(java.util.logging.Level.WARNING);
+            assertEquals(1, warnings.size(), log.messagesAtLeast(java.util.logging.Level.INFO).toString());
+            assertTrue(warnings.get(0).getMessage().contains("P1"), warnings.get(0).getMessage());
+            assertTrue(warnings.get(0).getThrown() instanceof IllegalStateException);
+        }
+
+        assertEquals(List.of("before: ADVENTURE"), done, "the item after the failing one still ran, before the restore");
         assertDressed(p);
+        assertTrue(plainMessages(p).stream().anyMatch(m -> m.contains("There is a game going on.")),
+                "the rest of the join still ran");
         server.getPluginManager().callEvent(new PlayerJoinEvent(p, Component.empty()));
         assertEquals(1, done.size(), "once");
+    }
+
+    /** M5: work owed while no snapshot is held is dropped, and the drop is logged. */
+    @Test
+    void workOwedWithoutASnapshotIsDroppedWithAWarning() {
+        PlayerMock p = player("P1");
+        List<String> done = new java.util.ArrayList<>();
+
+        try (LogCapture log = LogCapture.of(plugin.getLogger())) {
+            plugin.snapshots().oweBeforeRestore(p.getUniqueId(), back -> done.add("ran"));
+
+            List<String> warnings = log.messagesAtLeast(java.util.logging.Level.WARNING);
+            assertEquals(1, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(0).contains(p.getUniqueId().toString()), warnings.get(0));
+        }
+        plugin.snapshots().take(p, Set.of());
+        plugin.snapshots().restoreOrOwe(p.getUniqueId());
+        assertTrue(done.isEmpty(), "dropped for good: a later snapshot doesn't run it");
     }
 
     @Test
