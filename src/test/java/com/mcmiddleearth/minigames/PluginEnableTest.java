@@ -53,6 +53,20 @@ class PluginEnableTest extends MiniGamesTest {
         assertEquals("[MiniGames] You specified an invalid game type.", messages.get(messages.size() - 1));
     }
 
+    /**
+     * R50: MiniGames loads after the plugins it can use, so it is disabled before them. At a server stop it puts the
+     * players back before MysqlInventoryBridge saves their inventories, and while Dynmap still runs.
+     */
+    @Test
+    void softdependNamesTheOptionalPluginsAndTheLoadOrder() throws Exception {
+        try (var yml = PluginEnableTest.class.getResourceAsStream("/plugin.yml")) {
+            var description = new org.bukkit.plugin.PluginDescriptionFile(yml);
+            assertEquals(List.of("Guidebook", "DiscordSRV", "MCME-Connect", "MCME-Warps-Paper", "Multiverse-Core",
+                    "MysqlInventoryBridge", "dynmap"), description.getSoftDepend());
+            assertEquals(List.of("PluginUtils"), description.getDepend());
+        }
+    }
+
     @Test
     void noWorldGuardOnTheClasspath() {
         assertThrows(ClassNotFoundException.class, () -> Class.forName("com.sk89q.worldguard.WorldGuard"));
