@@ -116,11 +116,14 @@ public final class Announcer {
                 .build());
     }
 
-    /** The Discord message, worded as in 2.6.3. */
+    /**
+     * The Discord message, worded as in 2.6.3. The emoji and the tag come from config.yml, or from the jar's defaults
+     * when the file has no {@code discord:} block (m2): an explicit fallback in the read would skip those defaults.
+     */
     public String discordText(AbstractGame game) {
-        String emoji = plugin.getConfig().getString("discord.emoji", "");
+        String emoji = configured("discord.emoji");
         emoji = emoji.isEmpty() ? "" : ":" + emoji + ":";
-        String configuredTag = plugin.getConfig().getString("discord.tag", "");
+        String configuredTag = configured("discord.tag");
         String tag;
         if (configuredTag.isEmpty()) {
             tag = "Hey, ";
@@ -133,6 +136,12 @@ public final class Announcer {
                 + "\n        __**World:**__            " + worldName(game)
                 + "\n        __**Time Start:**__ " + londonTime()
                 + "\nTo join the game type in minecraft chat: ```css\n/game join " + game.getName() + "```";
+    }
+
+    /** The value in config.yml, else the jar's default, else empty. */
+    private String configured(String path) {
+        String value = plugin.getConfig().getString(path);
+        return value == null ? "" : value;
     }
 
     /** The game's world. GeoGuessr has none as its warp before round 1, so it keeps its own world. */

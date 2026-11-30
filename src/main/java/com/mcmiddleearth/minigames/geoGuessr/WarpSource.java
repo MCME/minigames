@@ -116,8 +116,9 @@ public final class WarpSource {
         if (!failures.isEmpty()) {
             // R35 (i): the first in path order, with its cause
             Failure first = failures.stream().min(Comparator.comparing(Failure::path)).orElseThrow();
-            plugin.getLogger().warning("GeoGuessr skipped " + failures.size() + " warp file(s) it could not read; "
-                    + "the first was " + first.path().getFileName() + ": " + first.cause() + ".");
+            // M7: a folder the walk couldn't read counts too
+            plugin.getLogger().warning("GeoGuessr skipped " + failures.size() + " warp file(s) or folder(s) it could "
+                    + "not read; the first was " + first.path().getFileName() + ": " + first.cause() + ".");
         }
         return warps;
     }

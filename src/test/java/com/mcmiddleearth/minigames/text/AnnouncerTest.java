@@ -108,6 +108,37 @@ class AnnouncerTest extends MiniGamesTest {
         assertEquals("Global", plugin.announcer().channelKey());
     }
 
+    /**
+     * m2: a config.yml without a {@code discord:} block, as on every prod server, gives the post the jar's emoji.
+     * An explicit fallback in the read skipped the jar's defaults, so the post went out without it.
+     */
+    @Test
+    void postCarriesTheJarsEmojiWhenTheConfigHasNoDiscordBlock() throws IOException {
+        Files.writeString(dataFolder().resolve("config.yml"), "sqlConnection:\n  user: x\n");
+        plugin.reloadConfig();
+        PlayerMock manager = player("Mgr1");
+        run(manager, "game create quiz q1");
+        AbstractGame game = plugin.games().byName("q1").orElseThrow();
+
+        String text = plugin.announcer().discordText(game);
+
+        assertTrue(text.startsWith(":ringmcme: ***Hey,  there is a new game!!!*** :ringmcme:\n"), text);
+    }
+
+    /** m2: an emoji the file sets to empty stays off. */
+    @Test
+    void anEmptyEmojiInTheConfigLeavesItOff() throws IOException {
+        Files.writeString(dataFolder().resolve("config.yml"), "discord:\n  channel: Global\n  emoji: \"\"\n");
+        plugin.reloadConfig();
+        PlayerMock manager = player("Mgr1");
+        run(manager, "game create quiz q1");
+        AbstractGame game = plugin.games().byName("q1").orElseThrow();
+
+        String text = plugin.announcer().discordText(game);
+
+        assertTrue(text.startsWith(" ***Hey,  there is a new game!!!*** \n"), text);
+    }
+
     @Test
     void missingDiscordSrvWarnsOnceAtEnable() {
         try (LogCapture log = LogCapture.of(plugin.getLogger())) {

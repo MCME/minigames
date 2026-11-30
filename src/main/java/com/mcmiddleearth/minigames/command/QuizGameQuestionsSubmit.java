@@ -20,7 +20,7 @@ public class QuizGameQuestionsSubmit extends AbstractGameCommand{
         super(0, true, permissionNodes);
         cmdGroup = CmdGroup.LORE_QUIZ;
         setShortDescription(": Submits a quiz question.");
-        setUsageDescription(" single|multi|free|number: Initiates a conversation to create a new question of the specified type. Without a type a single choice question is created.");
+        setUsageDescription(" single|multi|free|number: Opens a form to create a new question of the specified type. Without a type a single choice question is created.");
     }
     
     /** Any player may submit; no game is needed. The question goes to the plugin's hidden submit quiz (R21). */

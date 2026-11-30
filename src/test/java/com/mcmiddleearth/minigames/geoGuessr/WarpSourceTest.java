@@ -93,8 +93,8 @@ class WarpSourceTest extends MiniGamesTest {
 
         assertEquals(List.of("Crossroads", "Helm's Deep"), names(warps));
         assertEquals(1, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).startsWith("GeoGuessr skipped 1 warp file(s) it could not read; the first was back: "
-                + "could not be read (java.nio.file.FileSystemLoopException"), warnings.get(0));
+        assertTrue(warnings.get(0).startsWith("GeoGuessr skipped 1 warp file(s) or folder(s) it could not read; "
+                + "the first was back: could not be read (java.nio.file.FileSystemLoopException"), warnings.get(0));
     }
 
     @Test
@@ -112,8 +112,8 @@ class WarpSourceTest extends MiniGamesTest {
         }
         assertEquals(1, warnings.size(), warnings.toString());
         // R35 (i): the first failure's cause, not only its name
-        assertEquals("GeoGuessr skipped 3 warp file(s) it could not read; the first was a-broken.yml: not valid YAML "
-                + "(while parsing a flow sequence).", warnings.get(0));
+        assertEquals("GeoGuessr skipped 3 warp file(s) or folder(s) it could not read; the first was a-broken.yml: "
+                + "not valid YAML (while parsing a flow sequence).", warnings.get(0));
     }
 
     /** R35 (i): a file that is YAML but no warp says so. */
@@ -128,8 +128,8 @@ class WarpSourceTest extends MiniGamesTest {
             assertEquals(List.of(), load(folder, "world"));
             warnings = log.messagesAtLeast(Level.WARNING);
         }
-        assertEquals(List.of("GeoGuessr skipped 2 warp file(s) it could not read; the first was a-nolocation.yml: "
-                + "it has no name, type or location (world, x, y and z)."), warnings);
+        assertEquals(List.of("GeoGuessr skipped 2 warp file(s) or folder(s) it could not read; the first was "
+                + "a-nolocation.yml: it has no name, type or location (world, x, y and z)."), warnings);
     }
 
     @Test

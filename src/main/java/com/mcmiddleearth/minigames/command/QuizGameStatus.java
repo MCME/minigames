@@ -22,8 +22,8 @@ public class QuizGameStatus extends AbstractGameCommand{
     public QuizGameStatus(String... permissionNodes) {
         super(0, true, permissionNodes);
         cmdGroup = CmdGroup.LORE_QUIZ;
-        setShortDescription(": Shows players in question conversation.");
-        setUsageDescription(": Shows all players who are still in the conversation to answer a question. They may have made an invalid input and aren't aware that they are still in the conversation.");
+        setShortDescription(": Shows players who haven't answered the question yet.");
+        setUsageDescription(": Shows all players who haven't answered the question yet. They may have closed its dialog and aren't aware that the question is still open for them.");
     }
     
     @Override
@@ -39,7 +39,7 @@ public class QuizGameStatus extends AbstractGameCommand{
                     messages().sendIndentedInfo(cs, "- "+player.getName());
                 }
             } else {
-                messages().sendInfo(cs, "Players in question conversation:");
+                messages().sendInfo(cs, "Players who haven't answered the question yet:");
                 for(Player player: quizGame.getPlayersInQuestion()) {
                     messages().sendIndentedInfo(cs, "- "+player.getName());
                 }
@@ -57,6 +57,6 @@ public class QuizGameStatus extends AbstractGameCommand{
     }
 
     private void sendNoPlayerInQuestion(CommandSender cs) {
-        messages().sendInfo(cs, "There are no players in question conversation.");
+        messages().sendInfo(cs, "There are no players who haven't answered the question yet.");
     }
 }

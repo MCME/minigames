@@ -55,7 +55,10 @@ public abstract class AbstractQuestion {
     
     /**
      * The question's details, in 2.6.3's words and colours: what a manager who isn't playing gets when the question
-     * is sent, and the hover of the question list. Stored text is never parsed.
+     * is sent, and the hover of the question list. The lines hold the stored text as plain text, and MiniMessage
+     * never sees it. The question list's hover wraps each line as {@code §} text and reads it back through
+     * {@link com.mcmiddleearth.minigames.text.LegacyText} (R47), so a {@code §} code in stored text colours that
+     * hover, as it did in 2.6.3.
      */
     public abstract List<Component> detailLines();
 
