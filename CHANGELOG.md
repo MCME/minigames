@@ -47,7 +47,7 @@ at the end before you install it.
 - `config.yml` is written only where none exists. An existing file is never rewritten.
 - Dependencies: WorldGuard, WorldEdit and the database driver are gone. PluginUtils 2.0.6 is required. Guidebook,
   DiscordSRV, MCME-Connect, MCME-Warps-Paper and Multiverse-Core are optional, and MiniGames enables without any of
-  them.
+  them. MiniGames also loads after MysqlInventoryBridge and Dynmap when a server has them.
 - Each answer, form and confirmation checks again, when you click, that its game is still running and that you still
   have the permission. "That game has ended. Nothing was saved." is new.
 - When a dialog can't be shown, the player is told so: "The question couldn't be shown. Click [Answer] in chat to try
@@ -94,9 +94,11 @@ at the end before you install it.
   - Two races can't use the same area at the same time. `raceset` and `loadrace` refuse with "Another race is using
     this area. Wait until it has ended."
   - "You will get your helmet back" goes only to racers who wore a helmet.
+  - `/game start` refuses while the start timer is still counting down, with "You already started the race.", as it
+    does once the race has started.
 - Hide and Seek and Manhunt: only `/game end` decides a running round and records its wins. A server stop, or the
-  game ending because its manager went offline, ends the round without a result. The same goes for the last open
-  quiz question: no winner is announced or recorded then.
+  game ending because its manager went offline, ends the game and its round without a result. The same goes for the
+  last open quiz question: no winner is announced or recorded then.
 - Manhunt: a round needs at least one online hunter ("There needs to be at least 1 online hunter.") and at least one
   hunted player. `/game hunter <count>` refuses a count that would leave nobody to hunt.
 - Werewolf:
@@ -106,7 +108,10 @@ at the end before you install it.
     books go only to the players the confirm covered.
   - `/game revive` refuses a player who is in another game or manages one, and ends their spectating first.
 - The switches screen (`/game switchables`) works for a manager who isn't playing, does nothing once its game has
-  ended, and nothing can be dragged into it. It keeps its layout.
+  ended, and nothing can be dragged into it. Only the game's current manager can change a switch on it: after
+  `/game manager`, a screen the former manager still has open does nothing. It keeps its layout.
+- `/game manager` refuses a player who plays in another game or manages one: "<player> is already part of a mini
+  game." or "<player> is already the manager of an other game."
 
 ### Removed
 - Golf, PvP, Catch and Jump games, with their subcommands: `catch`, `catcher`, `golfset`, `loadgolf`, `savegolf`,
@@ -164,16 +169,18 @@ at the end before you install it.
     during the wait.
   - A private Hide and Seek, Manhunt or Werewolf game is never announced, on the network or on Discord.
 - Players are put back:
-  - When a player joins a game, MiniGames notes their game mode, flight, armour, the hotbar slots the game uses,
-    potion effects, compass target, and whether they glow, are invisible or are silent. All of it is put back when
-    they leave, when the game ends, and when the server stops. A player who is offline at that moment gets it back at
-    their next join while the server keeps running.
+  - When a player joins a game, MiniGames notes their game mode, flight, the hotbar slots the game uses, potion
+    effects, compass target, and whether they glow, are invisible or are silent. All of it is put back when they
+    leave, when the game ends, and when the server stops. A player who is offline at that moment gets it back at their
+    next join while the server keeps running.
+  - Armour a game takes is given back once, as it was when taken. Armour the game doesn't take is left as it is.
   - This ends the cases where players stayed changed: flight switched off for good, Werewolf's adventure mode, skull
     helmets and role books, Manhunt's leather armour and fire charge, Race's elytra and compass, and spectators
     switched to survival.
   - Items a game hands out are taken back wherever the player put them.
-  - Putting a player back never destroys their own items. What they wear, or hold in a slot the game uses, and isn't
-    the game's moves into their inventory, or drops at their feet when the inventory is full.
+  - Putting a player back never destroys their own items. What they wear where an item of theirs goes back, or hold
+    in a slot the game uses, and isn't the game's moves into their inventory, or drops at their feet when the
+    inventory is full.
   - Race gives back the helmet it took at the start without overwriting what the racer wears now, and a second start
     never loses it. A racer who is away when the race ends gets it at their next join. A worn elytra comes back even
     when the inventory is full.
@@ -183,8 +190,8 @@ at the end before you install it.
   - Players hidden on Dynmap by Hide and Seek, Manhunt, GeoGuessr or Werewolf are shown again when they leave, are
     kicked, or the game ends. One who is offline then is shown at their next join.
   - No game changes player names any more, so nicknames and prefixes from other plugins stay as they are.
-  - Stopping the server ends every running game the way `/game end` does. It puts the players back and restores race
-    markers and GeoGuessr signs.
+  - Stopping the server ends every running game, puts the players back, and restores race markers and GeoGuessr
+    signs. A round still on then ends without a result.
 - Games and timers:
   - A game's listeners and timers stop when it ends. An ended race no longer restores its markers again later (the
     repeated "RestoreFile is missing." errors), and an ended GeoGuessr game no longer writes old sign text over later
@@ -222,6 +229,8 @@ at the end before you install it.
   - A hider who leaves or is kicked no longer keeps the seeker from winning the round.
   - `/game end` in the middle of a round no longer gives the seeker a win for hiders who were only removed, and there
     is no seek win when the last hiders left rather than being found.
+  - A seeker chosen before a round gets no win, and nobody sees end-of-round titles, when that seeker leaves, is
+    kicked or logs off, or when the game ends before the round starts.
 - GeoGuessr:
   - The Discord post for a public GeoGuessr game no longer fails, and it names the game's world.
   - GeoGuessr no longer freezes the server when a world has fewer usable warps than rounds. The rounds are capped at
@@ -250,15 +259,14 @@ at the end before you install it.
   - `/game pardon` with nobody up for a vote no longer fails with an error.
   - The role list shows player names.
   - The head counter on the role screen shows the live count.
-- Discord: the "new game" post works (#75). It uses the `discord.channel` from `config.yml`, or `Global` when the
-  file has no `discord:` section. If DiscordSRV is missing or the channel doesn't exist, MiniGames logs one warning at
-  startup instead of failing on every game.
+- Discord: the "new game" post works (#75). It uses `discord.channel`, `discord.emoji` and `discord.tag` from
+  `config.yml`, and the defaults (`Global`, the `ringmcme` emoji and no tag) when the file has no `discord:` section.
+  If DiscordSRV is missing or the channel doesn't exist, MiniGames logs one warning at startup instead of failing on
+  every game.
 
 ### Known issues
 - What a game owes a player who was let go while offline is kept in memory only: their saved state, the Race helmet,
   and being shown on Dynmap again. They get it at their next join, but a server stop before that join loses it.
-- Putting back a player's armour from when they joined can duplicate armour they stored elsewhere during the game.
-  Nothing is lost.
 - While a player has a quiz question or a GeoGuessr guess open, everything they type in public chat is held back,
   until they answer, the time runs out, or the question or round ends. Commands are not held back.
 - What players type into MiniGames dialogs (quiz answers, GeoGuessr guesses and question forms) travels in a Paper
@@ -290,6 +298,8 @@ at the end before you install it.
   - MCME-Warps-Paper supplies GeoGuessr's warps. GeoGuessr can't be readied on a server without its warp folder.
   - Multiverse-Core is listed so that its worlds are loaded before leftover race markers are put back.
   - Dynmap, through PluginUtils, hides players on the map during the games that do that.
+  - MiniGames now loads after MysqlInventoryBridge and Dynmap, so at a server stop players are put back before their
+    inventory is saved, and shown on the map again while Dynmap still runs.
   - WorldGuard, WorldEdit and a database are no longer needed.
 - **Players** need a Minecraft client that can show dialogs: 1.21.6 or newer.
 - **Data files are read as before.** Everything under `plugins/MiniGames/` keeps its name and format: quiz files,
@@ -317,7 +327,7 @@ at the end before you install it.
   - New key `geoguessr.warps-folder`, default `plugins/MCME-Warps-Paper/warps`. A relative path starts at the server
     folder.
   - `discord.channel`, `discord.emoji` and `discord.tag` are unchanged. `discord.channel` must name a DiscordSRV
-    channel; the default is `Global`.
+    channel; the default is `Global`, and the default emoji is `ringmcme`.
   - An existing `config.yml` is never rewritten, so the new key won't appear in it, but its default applies.
 - **GeoGuessr's blacklist** entries are now compared like guesses. Check that each entry still matches a warp name in
   MCME-Warps.
@@ -339,4 +349,6 @@ at the end before you install it.
   - a warning that the question table holds bytes that aren't valid UTF-8, when questions are loaded from it;
   - a SEVERE error for a marker file in the old format, when a race uses it;
   - one warning per GeoGuessr warp read that names the first warp file or folder it couldn't read, and why;
-  - one warning per server run when the Discord channel can't be reached for a post.
+  - one warning per server run when the Discord channel can't be reached for a post;
+  - a warning when a player can't be taken out of an ending game cleanly, or when something a game owed a returning
+    player fails. The rest goes ahead, and the player is put back.
