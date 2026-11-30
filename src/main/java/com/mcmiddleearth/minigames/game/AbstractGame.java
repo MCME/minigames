@@ -187,7 +187,12 @@ public abstract class AbstractGame {
         if(ended) return;
         ended = true;
         try {
-            sendGameEndMessage(sender);
+            try {
+                sendGameEndMessage(sender);
+            } catch(RuntimeException e) {
+                MiniGamesPlugin.getPluginInstance().getLogger().log(java.util.logging.Level.WARNING,
+                        "Could not announce the end of the game " + getName() + "; it ends all the same.", e);
+            }
             for(Player player: getOnlinePlayers()) {
                 try {
                     removePlayer(player);

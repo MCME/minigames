@@ -198,6 +198,34 @@ class GameLifecycleTest extends MiniGamesTest {
         assertFalse(plugin.games().isInAnyGame(a.getUniqueId()));
     }
 
+    /** I2: an end message that can't be sent doesn't stop the end either: the players are still put back. */
+    @Test
+    void anEndWhoseMessageFailsStillPutsThePlayersBack() {
+        PlayerMock manager = player("M1");
+        PlayerMock a = player("A");
+        a.setGameMode(org.bukkit.GameMode.CREATIVE);
+        HideAndSeekGame game = new HideAndSeekGame(manager, "g1") {
+            @Override
+            public void sendGameEndMessage(org.bukkit.entity.Player sender) {
+                throw new IllegalStateException("the chat failed");
+            }
+        };
+        plugin.games().add(game);
+        game.addPlayer(a);
+
+        try (com.mcmiddleearth.minigames.testutil.LogCapture log =
+                     com.mcmiddleearth.minigames.testutil.LogCapture.of(plugin.getLogger())) {
+            game.end(null);
+
+            List<String> warnings = log.messagesAtLeast(java.util.logging.Level.WARNING);
+            assertEquals(1, warnings.size(), warnings.toString());
+            assertTrue(warnings.get(0).contains("g1"), warnings.get(0));
+        }
+        assertEquals(org.bukkit.GameMode.CREATIVE, a.getGameMode());
+        assertTrue(plugin.games().all().isEmpty());
+        assertFalse(listensAnywhere(game));
+    }
+
     @Test
     void serverStopEndsRunningGames() {
         create(player("M1"), "hide", "g1");
