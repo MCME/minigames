@@ -195,6 +195,11 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
         stopTask = lifecycle().later(this::stop, seekTime*20L);
     }
 
+    /**
+     * Ends the round. Its titles go out and its wins are recorded only when a round is on (P61): a seeker chosen in
+     * advance who leaves, is kicked or quits, or a {@code /game end} before any round, ended no round, where 2.6.3
+     * gave that seeker a win for finding everybody.
+     */
     public void stop() {
         if(seekTask!=null) {
             seekTask.cancel();
@@ -203,7 +208,7 @@ public class HideAndSeekGame extends AbstractGame implements Listener {
             stopTask.cancel();
         }
         bar.setTitle(barTitle(""));
-        if(seeker != null) {
+        if(seeker != null && (hiding || seeking)) {
             sendStopSeekingMessage();
         }
         for(Player player : getOnlinePlayers()) {

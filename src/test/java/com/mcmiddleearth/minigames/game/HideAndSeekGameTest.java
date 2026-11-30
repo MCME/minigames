@@ -1075,4 +1075,52 @@ class HideAndSeekGameTest extends MiniGamesTest {
         assertTrue(game.hasEnded(), "the game ended on its own");
         assertNoWins(m, a, b, c);
     }
+
+    // ------------------------------------------------- final wave (P61)
+
+    /**
+     * P61 (m6): M with A and B in a game, B chosen as the next seeker, and no round started. Whatever takes B or the
+     * game away now, there was no round, so nobody wins and no round-end titles go out. The earlier code recorded a
+     * seek win for B, as if B had found everybody.
+     */
+    private void assertNoRoundEnd(java.util.function.BiConsumer<RecordingPlayer, RecordingPlayer> away) {
+        RecordingPlayer m = member("M", 0, 0);
+        RecordingPlayer a = member("A", 0, 0);
+        RecordingPlayer b = member("B", 0, 0);
+        HideAndSeekGame game = gameWith("g1", m, a, b);
+        run(m, "game seeker B");
+        assertTrue(game.isSeeker(b.getUniqueId()));
+        for (RecordingPlayer p : List.of(m, a, b)) {
+            p.takeTitleParts();
+        }
+
+        away.accept(m, b);
+
+        assertNoWins(m, a, b);
+        for (RecordingPlayer p : List.of(m, a, b)) {
+            List<String> titles = p.takeTitleParts();
+            assertTrue(titles.stream().noneMatch(t -> t.contains("YOU WON") || t.contains("GAME OVER")),
+                    p.getName() + ": " + titles);
+        }
+    }
+
+    @Test
+    void aSeekerChosenInAdvanceWhoLeavesGetsNoSeekWin() {
+        assertNoRoundEnd((m, b) -> run(b, "game leave"));
+    }
+
+    @Test
+    void aSeekerChosenInAdvanceWhoIsKickedGetsNoSeekWin() {
+        assertNoRoundEnd((m, b) -> run(m, "game kick B"));
+    }
+
+    @Test
+    void aSeekerChosenInAdvanceWhoQuitsGetsNoSeekWin() {
+        assertNoRoundEnd((m, b) -> b.disconnect());
+    }
+
+    @Test
+    void aGameEndWithASeekerChosenInAdvanceGivesNoSeekWin() {
+        assertNoRoundEnd((m, b) -> run(m, "game end"));
+    }
 }
