@@ -3,7 +3,7 @@
 All notable changes to MiniGames are recorded here, in the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## [Unreleased]
+## [3.0.0] — 2026-12-01
 
 MiniGames 3.0.0 brings the plugin to Paper 26.2 and Java 25. The six games keep their commands, permissions and data
 files, all player and staff input goes through Paper dialogs, and a long list of bugs is fixed. Read the upgrade notes
@@ -331,9 +331,10 @@ at the end before you install it.
   - An existing `config.yml` is never rewritten, so the new key won't appear in it, but its default applies.
 - **GeoGuessr's blacklist** entries are now compared like guesses. Check that each entry still matches a warp name in
   MCME-Warps.
-- **Guidebook:** 3.0 uses only Guidebook's public send event, never its internal classes. Earlier MiniGames versions
-  do use those, so a Guidebook update that changes them can break those versions. Keep that in mind before going
-  back after a Guidebook update.
+- **Guidebook:** 3.0 uses only Guidebook's public send event, never its internal classes, and works with Guidebook
+  2.0.1 and 2.1.0. Earlier MiniGames versions do use those internal classes, and Guidebook 2.1.0 removes them: a
+  GeoGuessr round on MiniGames 2.6.x then fails. So install 3.0 on every server before Guidebook 2.1.0, and don't
+  go back to 2.6.x on a server that runs Guidebook 2.1.0.
 - **Questions** still need `QuizQuestions/questionCategories.dat`: without it no question can be created or submitted,
   as before.
 - **Permissions** are unchanged: `minigames.user`, `minigames.manager` and `minigames.staff`.
